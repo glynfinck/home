@@ -72,6 +72,7 @@ export default async function ProjectPage({ params }: Props) {
         }}
         sizes="(min-width: 1024px) 976px, 100vw"
         priority
+        zoomable
         fit="meet"
         className={cn(
           "mt-10 rounded-lg border border-border/60",

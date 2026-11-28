@@ -8,7 +8,7 @@ import {
   SidenotePreview,
   TablePreview,
 } from "@/components/admin/preview-components";
-import { Figure } from "@/components/site/mdx/figure";
+import { Figure, MdxImage } from "@/components/site/mdx/figure";
 import { requireAdmin } from "@/lib/actions/guard";
 import { mdxOptions } from "@/lib/mdx";
 
@@ -42,6 +42,7 @@ export async function POST(request: Request) {
         PaperCard: PaperCardPreview,
         Sidenote: SidenotePreview,
         Table: TablePreview,
+        img: MdxImage,
       },
       options: mdxOptions,
     });
