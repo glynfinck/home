@@ -25,6 +25,7 @@ export function ProjectCover({
   className,
   priority,
   fit = "slice",
+  zoomable,
 }: {
   project: Pick<
     Project,
@@ -41,18 +42,44 @@ export function ProjectCover({
    * centred, so it is not blown up to the width of the page.
    */
   fit?: "slice" | "meet";
+  /**
+   * The project page's banner: an uploaded image opens fullscreen on click
+   * (see `image-lightbox.tsx`). Never on cards, which are links.
+   */
+  zoomable?: boolean;
 }) {
   if (project.cover_image_url) {
+    const image = (
+      <Image
+        src={project.cover_image_url}
+        priority={priority}
+        alt=""
+        fill
+        sizes={sizes}
+        className="object-cover object-top"
+      />
+    );
+    if (zoomable) {
+      return (
+        <button
+          type="button"
+          data-lightbox
+          // The full upload, not the resized copy the banner shows
+          data-lightbox-src={project.cover_image_url}
+          data-lightbox-alt={project.title}
+          aria-label={`View image fullscreen: ${project.title}`}
+          className={cn(
+            "relative block w-full cursor-zoom-in overflow-hidden bg-muted focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
+            className,
+          )}
+        >
+          {image}
+        </button>
+      );
+    }
     return (
       <div className={cn("relative overflow-hidden bg-muted", className)}>
-        <Image
-          src={project.cover_image_url}
-          priority={priority}
-          alt=""
-          fill
-          sizes={sizes}
-          className="object-cover object-top"
-        />
+        {image}
       </div>
     );
   }

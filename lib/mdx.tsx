@@ -8,7 +8,7 @@ import remarkMath from "remark-math";
 
 import { Callout } from "@/components/site/mdx/callout";
 import { Chart } from "@/components/site/mdx/chart";
-import { Figure } from "@/components/site/mdx/figure";
+import { Figure, MdxImage } from "@/components/site/mdx/figure";
 import { PaperCard } from "@/components/site/mdx/paper-card";
 import { Pre } from "@/components/site/mdx/pre";
 import { Sidenote } from "@/components/site/mdx/sidenote";
@@ -30,6 +30,8 @@ export const mdxComponents = {
   PaperCard,
   Sidenote,
   Table,
+  // Markdown `![alt](src)` images open fullscreen like <Figure>.
+  img: MdxImage,
   // Overriding `pre` adds the filename tab and copy button to every fenced
   // block without touching the rehype-pretty-code output.
   pre: Pre,

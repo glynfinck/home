@@ -77,7 +77,7 @@ describe("admin MDX preview", () => {
       "",
       '<PaperCard slug="ou-pairs-limits-of-arbitrage" />',
       "",
-      "```python title=\"x.py\" {1}",
+      '```python title="x.py" {1}',
       "x = 1",
       "```",
       "",
@@ -92,7 +92,7 @@ describe("admin MDX preview", () => {
     expect(html).toContain("Chart"); // the ChartPreview placeholder
     // Both <Chart> interfaces and <Table> need a preview twin; the real ones
     // are async server components that renderToStaticMarkup cannot invoke.
-    expect(html).toContain('slug=&quot;pairs-equity&quot;');
+    expect(html).toContain("slug=&quot;pairs-equity&quot;");
     expect(html).toContain("Data table");
     expect(html).toContain("data-rehype-pretty-code-figure");
     expect(html).toContain("katex");
@@ -104,6 +104,17 @@ describe("admin MDX preview", () => {
     // next-mdx-remote v6 silently strips expression attributes when blockJS
     // is on, so the width would vanish with no error.
     expect(html).toContain("320px");
+  });
+
+  it("makes Figure and Markdown images open the fullscreen viewer", async () => {
+    const res = await preview(
+      '<Figure src="/a.png" alt="A" caption="Cap" />\n\n![B](/b.png "Title")',
+    );
+    const { html } = (await res.json()) as { html: string };
+    expect(html).toContain('data-lightbox-src="/a.png"');
+    expect(html).toContain('data-lightbox-caption="Cap"');
+    expect(html).toContain('data-lightbox-src="/b.png"');
+    expect(html).toContain('data-lightbox-caption="Title"');
   });
 
   it("reports compile errors instead of 500ing", async () => {
