@@ -1,10 +1,10 @@
 import Link from "next/link";
 
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
 import { VisitsChart } from "@/components/admin/visits-chart";
 import { adminGetAnalytics } from "@/lib/data/admin";
 import { adminGetVisits, adminListShareLinks, type Ranked } from "@/lib/data/visits";
-import { cn } from "@/lib/utils";
 
 const RANGES = [7, 30, 90] as const;
 
@@ -35,20 +35,15 @@ export default async function AnalyticsPage({
           title="Analytics"
           description="Cookieless. Bots and your own browser are left out."
         />
-        <nav className="flex rounded-md border border-border/70 bg-card p-0.5 font-mono text-xs">
-          {RANGES.map((range) => (
-            <Link
-              key={range}
-              href={`/admin/analytics?days=${range}`}
-              className={cn(
-                "rounded px-2.5 py-1",
-                range === days ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {range}d
-            </Link>
-          ))}
-        </nav>
+        <Tabs value={String(days)}>
+          <TabsList aria-label="Date range">
+            {RANGES.map((range) => (
+              <TabsTrigger key={range} value={String(range)} className="px-2.5 font-mono text-xs" asChild>
+                <Link href={`/admin/analytics?days=${range}`}>{range}d</Link>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </div>
 
       <section className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/70 bg-border/70 lg:grid-cols-4">

@@ -1,15 +1,12 @@
 import { KindManager } from "@/components/admin/kind-manager";
-import { adminListContentTags, adminListTagKinds } from "@/lib/data/admin";
+import { adminListTagKinds, adminStackTagCounts } from "@/lib/data/admin";
 
 export default async function AdminKindsPage() {
-  const [kinds, contentTags] = await Promise.all([
-    adminListTagKinds(),
-    adminListContentTags(),
-  ]);
+  const [kinds, usage] = await Promise.all([adminListTagKinds(), adminStackTagCounts()]);
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <KindManager kinds={kinds} contentTags={contentTags} />
+    <div className="mx-auto max-w-4xl">
+      <KindManager kinds={kinds} usage={usage} />
     </div>
   );
 }

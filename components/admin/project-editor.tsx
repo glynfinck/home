@@ -8,6 +8,7 @@ import { GitHubIcon } from "@/components/site/social-icons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
@@ -219,12 +220,12 @@ export function ProjectEditor({
                 className="field-sizing-content w-full resize-none bg-transparent font-serif text-[26px] leading-tight font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50"
               />
               <Field label="Summary" aside={<CharCount value={values.summary} max={SUMMARY_MAX} />}>
-                <textarea
+                <Textarea
                   rows={2}
                   value={values.summary}
                   placeholder="One or two sentences for the card."
                   onChange={(e) => set("summary", e.target.value)}
-                  className="field-sizing-content min-h-16 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="min-h-16 resize-none text-sm leading-relaxed md:text-sm"
                 />
               </Field>
               <Field
@@ -386,12 +387,12 @@ export function ProjectEditor({
                 />
               </Field>
               <Field label="Description" aside="plain text, under the title">
-                <textarea
+                <Textarea
                   rows={3}
                   value={values.description}
                   placeholder="Optional. A longer paragraph than the card's summary."
                   onChange={(e) => set("description", e.target.value)}
-                  className="field-sizing-content min-h-20 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="min-h-20 resize-none text-sm leading-relaxed md:text-sm"
                 />
               </Field>
             </div>

@@ -18,6 +18,7 @@ import {
   useUnsavedGuard,
 } from "@/components/admin/editor-shell";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -362,11 +363,11 @@ export function ChartEditor({
         ) : null}
       </div>
       <Field label="Caption" aside="MDX can override it">
-        <textarea
+        <Textarea
           rows={2}
           value={values.caption}
           onChange={(event) => set("caption", event.target.value)}
-          className="field-sizing-content min-h-14 w-full resize-none rounded-md border border-input bg-background px-3 py-2 font-serif text-sm italic outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="min-h-14 resize-none font-serif text-sm italic md:text-sm"
         />
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">

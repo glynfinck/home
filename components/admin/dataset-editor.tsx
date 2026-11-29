@@ -17,6 +17,7 @@ import {
   useUnsavedGuard,
 } from "@/components/admin/editor-shell";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -476,11 +477,11 @@ export function DatasetEditor({
                 />
               </Field>
               <Field label="Description">
-                <textarea
+                <Textarea
                   rows={2}
                   value={values.description}
                   onChange={(event) => set("description", event.target.value)}
-                  className="field-sizing-content min-h-16 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="min-h-16 resize-none text-sm md:text-sm"
                 />
               </Field>
               <Field label="Source" aside="printed under every figure">

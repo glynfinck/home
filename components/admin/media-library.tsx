@@ -27,7 +27,7 @@ import {
 } from "@/lib/media";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
 
-type MediaItem = {
+export type MediaItem = {
   path: string;
   name: string;
   folder: string;
@@ -38,7 +38,7 @@ type MediaItem = {
 };
 
 /** Recursively list the `media` bucket (folders come back as id-less rows). */
-async function listFolder(
+export async function listFolder(
   supabase: ReturnType<typeof createClient>,
   prefix: string,
   depth = 0,
