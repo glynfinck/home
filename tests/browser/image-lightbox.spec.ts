@@ -49,3 +49,45 @@ test("image viewer opens, moves between images and closes", async ({
   await dialog.getByRole("button", { name: "Close" }).tap();
   await expect(dialog).toBeHidden();
 });
+
+test("image viewer zooms in place instead of closing", async ({ page }) => {
+  await page.goto("/about");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => {
+    // A real-size image so there is something to zoom into
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 800;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.lightbox = "";
+    button.dataset.lightboxSrc = canvas.toDataURL();
+    button.dataset.lightboxAlt = "big";
+    button.setAttribute("aria-label", "View image fullscreen: big");
+    button.textContent = "big";
+    document.body.prepend(button);
+  });
+
+  await page.getByRole("button", { name: "View image fullscreen: big" }).tap();
+  const dialog = page.getByRole("dialog");
+  const image = dialog.locator("img").first();
+  await expect(image).toBeVisible();
+
+  // Double-tap zooms in and must not close the viewer
+  await image.dblclick();
+  await expect(dialog.getByRole("button", { name: "Zoom out" })).toBeVisible();
+  await expect(image).toHaveAttribute("style", /scale\((?!1\))/);
+  await page.waitForTimeout(400);
+  await expect(dialog).toBeVisible();
+
+  // A single tap while zoomed leaves it open too
+  await image.tap();
+  await page.waitForTimeout(400);
+  await expect(dialog).toBeVisible();
+
+  // The zoom button goes back to fit; then a tap closes
+  await dialog.getByRole("button", { name: "Zoom out" }).tap();
+  await expect(image).toHaveAttribute("style", /scale\(1\)/);
+  await image.tap();
+  await expect(dialog).toBeHidden();
+});
