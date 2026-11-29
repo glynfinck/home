@@ -266,6 +266,7 @@ export type Database = {
         Row: {
           country: string | null
           downloaded_at: string
+          flag: string | null
           id: number
           paper_id: string
           referrer: string | null
@@ -274,6 +275,7 @@ export type Database = {
         Insert: {
           country?: string | null
           downloaded_at?: string
+          flag?: string | null
           id?: never
           paper_id: string
           referrer?: string | null
@@ -282,6 +284,7 @@ export type Database = {
         Update: {
           country?: string | null
           downloaded_at?: string
+          flag?: string | null
           id?: never
           paper_id?: string
           referrer?: string | null
@@ -520,6 +523,7 @@ export type Database = {
         Row: {
           country: string | null
           downloaded_at: string
+          flag: string | null
           id: number
           referrer: string | null
           user_id: string | null
@@ -527,6 +531,7 @@ export type Database = {
         Insert: {
           country?: string | null
           downloaded_at?: string
+          flag?: string | null
           id?: never
           referrer?: string | null
           user_id?: string | null
@@ -534,6 +539,7 @@ export type Database = {
         Update: {
           country?: string | null
           downloaded_at?: string
+          flag?: string | null
           id?: never
           referrer?: string | null
           user_id?: string | null
@@ -663,11 +669,16 @@ export type Database = {
         Returns: boolean
       }
       log_paper_download: {
-        Args: { p_country?: string; p_referrer?: string; paper_slug: string }
+        Args: {
+          p_country?: string
+          p_flag?: string
+          p_referrer?: string
+          paper_slug: string
+        }
         Returns: undefined
       }
       log_resume_download: {
-        Args: { p_country?: string; p_referrer?: string }
+        Args: { p_country?: string; p_flag?: string; p_referrer?: string }
         Returns: undefined
       }
       open_share_link: { Args: { p_code: string }; Returns: string }

@@ -23,10 +23,11 @@ export async function GET() {
   }
 
   const supabase = await createClient();
-  const { referrer, country } = downloadContext(await headers());
+  const { referrer, country, flag } = downloadContext(await headers());
   await supabase.rpc("log_resume_download", {
     p_referrer: referrer,
     p_country: country,
+    p_flag: flag,
   });
 
   return NextResponse.redirect(resumeUrl, 302);
