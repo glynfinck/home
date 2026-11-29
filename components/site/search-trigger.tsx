@@ -65,13 +65,28 @@ export function SearchTrigger({
       className={cn("gap-2 text-muted-foreground", className)}
     >
       <Search className="size-4" />
-      {/* Rendered only after mount: the label depends on the platform, and
-          guessing it on the server would hydrate wrong half the time. */}
-      {shortcut ? (
-        <kbd className="hidden rounded border border-border/60 px-1.5 py-0.5 font-mono text-[10px] lg:inline">
-          {shortcut}
-        </kbd>
-      ) : null}
+      {/* The label depends on the platform, which the server cannot know,
+          so it is filled in after hydration. Its box is not: both labels sit
+          in one grid cell, so the key hint is always as wide as the longer of
+          the two and the pill never grows on load. A pill that grew would
+          push the nav links beside it sideways on every refresh. */}
+      <kbd
+        className="hidden rounded border border-border/60 px-1.5 py-0.5 font-mono text-[10px] lg:inline-grid"
+        aria-hidden={shortcut ? undefined : true}
+      >
+        {SHORTCUT_LABELS.map((label) => (
+          <span
+            key={label}
+            className={cn(
+              "col-start-1 row-start-1 text-center",
+              label !== shortcut && "invisible",
+            )}
+            aria-hidden={label !== shortcut ? true : undefined}
+          >
+            {label}
+          </span>
+        ))}
+      </kbd>
     </Button>
   );
 }
@@ -79,8 +94,13 @@ export function SearchTrigger({
 /** No-op subscribe: the platform never changes for the life of the page. */
 const subscribeNever = () => () => {};
 
+/** Every label the key hint can show; its box is sized to fit them all. */
+const SHORTCUT_LABELS = ["⌘K", "Ctrl K"] as const;
+
 const getShortcutLabel = () =>
-  /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? "⌘K" : "Ctrl K";
+  /Mac|iPhone|iPad|iPod/.test(navigator.userAgent)
+    ? SHORTCUT_LABELS[0]
+    : SHORTCUT_LABELS[1];
 
 /** The server has no platform to detect, so it renders no key hint. */
 const getServerShortcutLabel = () => null;
