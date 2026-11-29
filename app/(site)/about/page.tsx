@@ -4,12 +4,14 @@ import type { Metadata } from "next";
 import { FileDown, Mail, MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { CommandLine } from "@/components/site/command-line";
 import {
   GitHubIcon,
   LinkedInIcon,
   XIcon,
 } from "@/components/site/social-icons";
 import { getProfileSettings, getSocialLinks } from "@/lib/data/settings";
+import { SITE_COMMANDS } from "@/lib/commands";
 import { profileFacts } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 import { Mdx } from "@/lib/mdx";
@@ -79,12 +81,10 @@ export default async function AboutPage() {
           >
             {facts.length > 0 ? (
               <div className="font-mono text-sm">
-                <p>
-                  <span aria-hidden className="text-brand select-none">
-                    ${" "}
-                  </span>
-                  whoami
-                </p>
+                <CommandLine
+                  command={SITE_COMMANDS.about}
+                  className="text-sm text-foreground"
+                />
                 <dl className="mt-3 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
                   {facts.map((fact) => (
                     <div key={fact.key} className="contents">

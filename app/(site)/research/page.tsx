@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { CardGridSkeleton } from "@/components/site/loading-shell";
+import { ResearchGridSkeleton } from "@/components/site/loading-shell";
+import { PageHeader } from "@/components/site/page-header";
 import { ResearchCard } from "@/components/site/research-card";
+import { SITE_COMMANDS } from "@/lib/commands";
 import { getPublishedPapers } from "@/lib/data/research";
 
 export const metadata: Metadata = {
@@ -14,14 +16,14 @@ export const metadata: Metadata = {
 export default function ResearchPage() {
   return (
     <section className="mx-auto w-full max-w-5xl px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">Research</h1>
-      <p className="mt-3 max-w-2xl text-muted-foreground">
-        Write-ups and empirical studies. Every paper is a free PDF, no sign-up
-        required.
-      </p>
+      <PageHeader
+        command={SITE_COMMANDS.research}
+        title="Research"
+        description="Write-ups and empirical studies. Every paper is a free PDF, no sign-up required."
+      />
       {/* Inline rather than a loading.tsx, which would sit above [slug] and
           turn its notFound() into a soft 404. */}
-      <Suspense fallback={<CardGridSkeleton command="ls research/" />}>
+      <Suspense fallback={<ResearchGridSkeleton />}>
         <PaperGrid />
       </Suspense>
     </section>

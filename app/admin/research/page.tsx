@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 import { AdminList, AdminListRow } from "@/components/admin/admin-list";
 import { adminListPapers } from "@/lib/data/admin";
 import { formatDate } from "@/lib/format";
@@ -14,8 +15,7 @@ export default async function AdminResearchPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <AdminPageHeader
-        command="ls research"
-        title="Research"
+        {...ADMIN_PAGES.research}
         actions={
           <Button asChild size="sm">
             <Link href="/admin/research/new">

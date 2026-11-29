@@ -3,6 +3,7 @@ import { Plus, Star } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 import { AdminList, AdminListRow } from "@/components/admin/admin-list";
 import { ProjectCover } from "@/components/site/project-cover";
 import { adminListProjects } from "@/lib/data/admin";
@@ -14,9 +15,7 @@ export default async function AdminProjectsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <AdminPageHeader
-        command="ls projects --sort order"
-        title="Projects"
-        description="Listed by sort order. Featured projects show on the home page."
+        {...ADMIN_PAGES.projects}
         actions={
           <Button asChild size="sm">
             <Link href="/admin/projects/new">

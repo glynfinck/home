@@ -16,7 +16,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { createClient } from "@/lib/supabase/client";
 import { formatBytes, formatDate } from "@/lib/format";
@@ -26,6 +25,8 @@ import {
   uploadToMediaBucket,
 } from "@/lib/media";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { MediaGridSkeleton } from "@/components/admin/admin-skeletons";
+import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 
 export type MediaItem = {
   path: string;
@@ -138,7 +139,7 @@ export function MediaLibrary() {
   return (
     <>
       <div className="flex items-end justify-between gap-3">
-        <AdminPageHeader command="ls media" title="Media" />
+        <AdminPageHeader {...ADMIN_PAGES.media} />
         <input
           ref={inputRef}
           type="file"
@@ -164,11 +165,7 @@ export function MediaLibrary() {
       </p>
 
       {items === null ? (
-        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-48 rounded-lg" />
-          ))}
-        </div>
+        <MediaGridSkeleton />
       ) : items.length === 0 ? (
         <p className="mt-6 rounded-lg border p-8 text-center text-sm text-muted-foreground">
           Nothing here yet — upload a plot, diagram, or PDF.

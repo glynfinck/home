@@ -8,7 +8,6 @@ import { ArrowUpRight, FileText } from "lucide-react";
 import { Suspense } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ArticleEnd } from "@/components/site/article-end";
 import { Chip } from "@/components/site/chip";
 import { TagIcon } from "@/components/site/tag-icon";
@@ -33,18 +32,10 @@ import { extractToc } from "@/lib/toc";
 type Props = { params: Promise<{ slug: string }> };
 
 /**
- * The slugs this route would prerender — currently it does not.
- *
- * `<Comments>` reads the session to decide whether to show the composer, and
- * Next 16 removed per-route PPR (`experimental_ppr`) in favour of the app-wide
- * `cacheComponents` flag. Without that flag a single cookie read anywhere in
- * the tree marks the whole route dynamic, so `next build` reports this one as ƒ
- * while /projects/[slug], /research/[slug] and /blog/tag/[tag] report ●.
- *
- * Left in place because it is correct and inert: the moment the session read
- * moves out of the server tree — or `cacheComponents` is turned on — this route
- * prerenders with no further change. Until then the route's speed comes from
- * ./loading.tsx and the boundaries below, not from here.
+ * Every published post is prerendered, like projects and papers, so a click on
+ * a post opens a page that is already built (and already prefetched when its
+ * link was on screen). Nothing in the tree reads the session on the server:
+ * the comment thread is fetched in the browser (see `fetchPostComments`).
  */
 export async function generateStaticParams() {
   const posts = await getPublishedPosts();
@@ -218,16 +209,7 @@ export default async function BlogPostPage({ params }: Props) {
             ) : null}
 
             <div className="print:hidden">
-              <Suspense
-                fallback={
-                  <div className="mt-12 space-y-3 border-t border-border/60 pt-8">
-                    <Skeleton className="h-4 w-28" />
-                    <Skeleton className="h-20 w-full" />
-                  </div>
-                }
-              >
-                <Comments postId={post.id} postSlug={post.slug} />
-              </Suspense>
+              <Comments postId={post.id} postSlug={post.slug} />
             </div>
           </article>
         </div>

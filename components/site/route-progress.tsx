@@ -117,7 +117,7 @@ export function RouteProgress() {
   }, [navigating]);
 
   // Decorative, and deliberately silent: the route's `loading.tsx` shell
-  // already announces "Loading" through `TerminalLoader`, and a second live
+  // already announces "Loading" through its `CommandLine`, and a second live
   // region saying the same thing is noise on a screen reader.
   return (
     <div

@@ -1,4 +1,5 @@
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 import { CommentThreads } from "@/components/admin/comment-threads";
 import { adminListComments } from "@/lib/data/admin";
 
@@ -11,9 +12,7 @@ export default async function AdminCommentsPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <AdminPageHeader
-        command="ls comments --threads"
-        title="Comments"
-        description="Comments go live straight away. Hide or delete anything that doesn't belong."
+        {...ADMIN_PAGES.comments}
       />
       <div className="mt-6">
         <CommentThreads comments={comments} now={now} />

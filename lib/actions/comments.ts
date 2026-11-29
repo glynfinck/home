@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
@@ -44,7 +43,6 @@ export async function addComment(
 
   if (error) return { error: "Could not post comment. Please try again." };
 
-  revalidatePath(`/blog/${input.postSlug}`);
   return null;
 }
 
@@ -63,7 +61,6 @@ export async function editComment(
 
   if (error || count === 0) return { error: "Could not update comment." };
 
-  revalidatePath(`/blog/${input.postSlug}`);
   return null;
 }
 
@@ -79,6 +76,5 @@ export async function deleteOwnComment(input: {
 
   if (error || count === 0) return { error: "Could not delete comment." };
 
-  revalidatePath(`/blog/${input.postSlug}`);
   return null;
 }

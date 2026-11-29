@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { useReloadComments } from "@/components/site/comments/comments";
 import { addComment } from "@/lib/actions/comments";
 
 export function CommentForm({
@@ -25,6 +26,7 @@ export function CommentForm({
 }) {
   const [body, setBody] = React.useState("");
   const [pending, startTransition] = React.useTransition();
+  const reload = useReloadComments();
 
   function submit() {
     startTransition(async () => {
@@ -34,6 +36,7 @@ export function CommentForm({
         return;
       }
       setBody("");
+      reload();
       onDone?.();
     });
   }

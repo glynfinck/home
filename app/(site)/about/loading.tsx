@@ -1,9 +1,9 @@
-import { TerminalLoader } from "@/components/site/terminal-loader";
+import { AboutSkeleton } from "@/components/site/loading-shell";
 
+/**
+ * About has no slug beneath it, so it can have a route-level loading file
+ * without the soft-404 problem described in components/site/loading-shell.
+ */
 export default function AboutLoading() {
-  return (
-    <section className="mx-auto w-full max-w-5xl px-6 py-16">
-      <TerminalLoader command="whoami" />
-    </section>
-  );
+  return <AboutSkeleton />;
 }
