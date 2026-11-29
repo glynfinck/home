@@ -42,7 +42,7 @@ export default async function AdminOverviewPage() {
         <StatTile
           label="Paper downloads"
           value={stats.totalDownloads}
-          hint="all time"
+          hint="people, all time"
           chip={`+${analytics.recentPaperDownloads} in ${analytics.days}d`}
           trend={paperTrend}
           color="var(--series-1)"
@@ -67,7 +67,11 @@ export default async function AdminOverviewPage() {
           label="Comments"
           value={stats.comments}
           hint="all posts"
-          chip={stats.hiddenComments > 0 ? `${stats.hiddenComments} hidden` : undefined}
+          chip={
+            stats.hiddenComments > 0
+              ? `${stats.hiddenComments} hidden`
+              : undefined
+          }
         />
       </section>
 
@@ -150,14 +154,16 @@ export default async function AdminOverviewPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b">
-                  {["What", "Who", "From", "Country", "When (UTC)"].map((head) => (
-                    <th
-                      key={head}
-                      className="px-(--card-spacing) pb-2 text-left font-mono text-[10px] font-normal tracking-widest whitespace-nowrap text-muted-foreground uppercase"
-                    >
-                      {head}
-                    </th>
-                  ))}
+                  {["What", "Who", "From", "Country", "When (UTC)"].map(
+                    (head) => (
+                      <th
+                        key={head}
+                        className="px-(--card-spacing) pb-2 text-left font-mono text-[10px] font-normal tracking-widest whitespace-nowrap text-muted-foreground uppercase"
+                      >
+                        {head}
+                      </th>
+                    ),
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">

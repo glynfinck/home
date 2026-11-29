@@ -165,7 +165,9 @@ export async function adminListPapers() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("research_papers")
-    .select("id, slug, title, abstract, status, published_at, download_count, updated_at")
+    .select(
+      "id, slug, title, abstract, status, published_at, download_count, updated_at",
+    )
     .order("updated_at", { ascending: false });
   if (error) throw error;
   return data;
@@ -225,10 +227,12 @@ export async function adminGetStats() {
         .eq("status", "hidden"),
       supabase
         .from("paper_downloads")
-        .select("id", { count: "exact", head: true }),
+        .select("id", { count: "exact", head: true })
+        .is("flag", null),
       supabase
         .from("resume_downloads")
-        .select("id", { count: "exact", head: true }),
+        .select("id", { count: "exact", head: true })
+        .is("flag", null),
     ]);
 
   const totalViews = (posts.data ?? []).reduce(
@@ -296,34 +300,49 @@ export async function adminGetAnalytics(days = 30) {
   since.setUTCHours(0, 0, 0, 0);
   const sinceIso = since.toISOString();
 
-  const [papers, resume, allPapers, posts] = await Promise.all([
-    supabase
-      .from("paper_downloads")
-      .select(
-        "id, downloaded_at, country, referrer, user_id, research_papers(slug, title)",
-      )
-      .gte("downloaded_at", sinceIso)
-      .order("downloaded_at", { ascending: false }),
-    supabase
-      .from("resume_downloads")
-      .select("id, downloaded_at, country, referrer, user_id")
-      .gte("downloaded_at", sinceIso)
-      .order("downloaded_at", { ascending: false }),
-    // Published only: an unpublished draft can't have been downloaded, so it
-    // would only ever pad the list with zeroes.
-    supabase
-      .from("research_papers")
-      .select("slug, title, download_count")
-      .eq("status", "published")
-      .order("download_count", { ascending: false })
-      .limit(5),
-    supabase
-      .from("posts")
-      .select("slug, title, view_count, status")
-      .eq("status", "published")
-      .order("view_count", { ascending: false })
-      .limit(5),
-  ]);
+  // People only: rows flagged as bots, bursts or the owner are counted
+  // separately so the page can say how many were left out.
+  const [papers, resume, allPapers, posts, botPapers, botResume] =
+    await Promise.all([
+      supabase
+        .from("paper_downloads")
+        .select(
+          "id, downloaded_at, country, referrer, user_id, research_papers(slug, title)",
+        )
+        .gte("downloaded_at", sinceIso)
+        .is("flag", null)
+        .order("downloaded_at", { ascending: false }),
+      supabase
+        .from("resume_downloads")
+        .select("id, downloaded_at, country, referrer, user_id")
+        .gte("downloaded_at", sinceIso)
+        .is("flag", null)
+        .order("downloaded_at", { ascending: false }),
+      // Published only: an unpublished draft can't have been downloaded, so it
+      // would only ever pad the list with zeroes.
+      supabase
+        .from("research_papers")
+        .select("slug, title, download_count")
+        .eq("status", "published")
+        .order("download_count", { ascending: false })
+        .limit(5),
+      supabase
+        .from("posts")
+        .select("slug, title, view_count, status")
+        .eq("status", "published")
+        .order("view_count", { ascending: false })
+        .limit(5),
+      supabase
+        .from("paper_downloads")
+        .select("id", { count: "exact", head: true })
+        .gte("downloaded_at", sinceIso)
+        .not("flag", "is", null),
+      supabase
+        .from("resume_downloads")
+        .select("id", { count: "exact", head: true })
+        .gte("downloaded_at", sinceIso)
+        .not("flag", "is", null),
+    ]);
 
   if (papers.error) throw papers.error;
   if (resume.error) throw resume.error;
@@ -399,6 +418,8 @@ export async function adminGetAnalytics(days = 30) {
     events,
     recentPaperDownloads: papers.data.length,
     recentResumeDownloads: resume.data.length,
+    /** Downloads in the window tagged as bots, bursts or the owner. */
+    botDownloads: (botPapers.count ?? 0) + (botResume.count ?? 0),
     topPapers: allPapers.data,
     topPosts: posts.data,
     topCountries: [...countries.entries()]
@@ -544,22 +565,38 @@ export async function adminNavCounts() {
   unstable_noStore();
   const supabase = await createClient();
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const count = (table: "posts" | "projects" | "research_papers" | "datasets" | "charts" | "tag_kinds" | "share_links") =>
-    supabase.from(table).select("id", { count: "exact", head: true });
-  const [posts, projects, research, datasets, charts, kinds, newComments, links] =
-    await Promise.all([
-      count("posts"),
-      count("projects"),
-      count("research_papers"),
-      count("datasets"),
-      count("charts"),
-      count("tag_kinds"),
-      supabase
-        .from("comments")
-        .select("id", { count: "exact", head: true })
-        .gte("created_at", weekAgo),
-      count("share_links"),
-    ]);
+  const count = (
+    table:
+      | "posts"
+      | "projects"
+      | "research_papers"
+      | "datasets"
+      | "charts"
+      | "tag_kinds"
+      | "share_links",
+  ) => supabase.from(table).select("id", { count: "exact", head: true });
+  const [
+    posts,
+    projects,
+    research,
+    datasets,
+    charts,
+    kinds,
+    newComments,
+    links,
+  ] = await Promise.all([
+    count("posts"),
+    count("projects"),
+    count("research_papers"),
+    count("datasets"),
+    count("charts"),
+    count("tag_kinds"),
+    supabase
+      .from("comments")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", weekAgo),
+    count("share_links"),
+  ]);
   return {
     posts: posts.count ?? 0,
     projects: projects.count ?? 0,

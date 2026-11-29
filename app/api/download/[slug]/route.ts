@@ -35,18 +35,22 @@ export async function GET(
   }
 
   // Attributes user_id via auth.uid() when a session exists
-  const { referrer, country } = downloadContext(await headers());
+  // Bots are served too (Google Scholar should keep indexing) but tagged,
+  // so they don't count and don't email.
+  const { referrer, country, flag } = downloadContext(await headers());
   await supabase.rpc("log_paper_download", {
     paper_slug: paper.slug,
     p_referrer: referrer,
     p_country: country,
+    p_flag: flag,
   });
-  after(() =>
-    sendAlert(
-      `Paper downloaded: ${paper.slug}`,
-      `Someone downloaded ${paper.slug}.pdf${country ? ` from ${country}` : ""}${referrer ? ` via ${referrer}` : ""}.`,
-    ),
-  );
+  if (!flag)
+    after(() =>
+      sendAlert(
+        `Paper downloaded: ${paper.slug}`,
+        `Someone downloaded ${paper.slug}.pdf${country ? ` from ${country}` : ""}${referrer ? ` via ${referrer}` : ""}.`,
+      ),
+    );
 
   const admin = createAdminClient();
   const { data: signed, error } = await admin.storage
