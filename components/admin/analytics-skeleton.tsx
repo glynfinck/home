@@ -26,7 +26,7 @@ export function AnalyticsSkeleton() {
           style={{ width: `${ANALYTICS_RANGES.length * 2.75 + 0.5}rem` }}
         />
       </div>
-      <AnalyticsBodySkeleton />
+      <AnalyticsBodySkeleton announce={false} />
     </div>
   );
 }
