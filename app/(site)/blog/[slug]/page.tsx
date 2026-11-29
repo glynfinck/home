@@ -109,7 +109,7 @@ export default async function BlogPostPage({ params }: Props) {
                 {post.title}
               </h1>
               {post.excerpt ? (
-                <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+                <p className="mt-4 text-lg leading-relaxed wrap-break-word text-muted-foreground">
                   {post.excerpt}
                 </p>
               ) : null}

@@ -178,7 +178,7 @@ function Thread({
               <span className="font-mono text-[11px] text-muted-foreground">deleted by author</span>
             ) : null}
           </div>
-          <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
+          <p className="mt-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-muted-foreground">
             {comment.body}
           </p>
         </div>

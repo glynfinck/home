@@ -237,7 +237,7 @@ export function ChartEditor({
         note="by name in the spec"
       >
         {bindings.map(([name, binding]) => (
-          <div key={name} className="grid gap-1.5 rounded-md border border-border/70 bg-background p-2.5">
+          <div key={name} className="grid grid-cols-1 gap-1.5 rounded-md border border-border/70 bg-background p-2.5">
             <div className="flex items-center gap-2">
               <Input
                 aria-label="Binding name"
@@ -277,7 +277,7 @@ export function ChartEditor({
                 }))
               }
             >
-              <SelectTrigger className="h-8 w-full text-sm">
+              <SelectTrigger className="h-8 w-full min-w-0 text-sm *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate">
                 <SelectValue placeholder="Choose a dataset" />
               </SelectTrigger>
               <SelectContent>
