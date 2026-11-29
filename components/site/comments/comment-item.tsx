@@ -149,7 +149,7 @@ export function CommentItem({
               </div>
             </div>
           ) : (
-            <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap">
+            <p className="mt-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
               {comment.body}
             </p>
           )}

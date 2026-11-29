@@ -219,7 +219,7 @@ export function DatasetEditor({
             }}
             className="field-sizing-content w-full resize-none bg-transparent font-serif text-[24px] leading-tight font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50"
           />
-          <p className="mt-1 font-mono text-xs text-muted-foreground">
+          <p className="mt-1 font-mono text-xs wrap-anywhere text-muted-foreground">
             {values.slug || "slug"}
             {values.source ? ` · source: ${values.source}` : ""}
           </p>
