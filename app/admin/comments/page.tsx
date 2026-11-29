@@ -5,19 +5,20 @@ import { ModerationActions } from "@/components/admin/comment-moderation";
 import { adminListComments } from "@/lib/data/admin";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { AdminPageHeader } from "@/components/admin/admin-chrome";
 
 export default async function AdminCommentsPage() {
   const comments = await adminListComments();
 
   return (
     <div className="mx-auto max-w-4xl">
-      <h1 className="text-2xl font-semibold tracking-tight">Comments</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Post-moderation: comments are live immediately — hide or delete
-        anything that doesn&apos;t belong.
-      </p>
+      <AdminPageHeader
+        command="ls comments --new"
+        title="Comments"
+        description="Comments go live straight away. Hide or delete anything that doesn't belong."
+      />
 
-      <div className="mt-6 divide-y divide-border/60 rounded-lg border">
+      <div className="admin-rise mt-6 divide-y divide-border/60 rounded-xl border border-border/70 bg-card">
         {comments.map((comment) => (
           <div
             key={comment.id}

@@ -36,6 +36,7 @@ import {
   uploadToMediaBucket,
 } from "@/lib/media";
 import type { Tables } from "@/types/helpers";
+import { AdminPageHeader } from "@/components/admin/admin-chrome";
 
 type TagKind = Tables<"tag_kinds">;
 
@@ -90,8 +91,8 @@ export function KindManager({
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Tag icons</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <AdminPageHeader command="ls tag-icons" title="Tag icons" />
+      <p className="mt-2 text-sm text-muted-foreground">
         Every technology logo on the site comes from here. Pick a tag
         that&apos;s in use and upload a small square icon (SVG works best).
         Turn on <span className="font-medium text-foreground">Mono</span> for

@@ -25,6 +25,7 @@ import {
   altFromFileName,
   uploadToMediaBucket,
 } from "@/lib/media";
+import { AdminPageHeader } from "@/components/admin/admin-chrome";
 
 type MediaItem = {
   path: string;
@@ -136,8 +137,8 @@ export function MediaLibrary() {
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Media</h1>
+      <div className="flex items-end justify-between gap-3">
+        <AdminPageHeader command="ls media" title="Media" />
         <input
           ref={inputRef}
           type="file"

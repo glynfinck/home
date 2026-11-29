@@ -863,3 +863,44 @@
 .vega-embed svg {
   user-select: none;
 }
+
+/* ------------------------------------------------------------------ admin
+   The admin is the site's root shell: same type, brand and status line, plus
+   a plotting grid behind the work area and a short rise-in on page content.
+   `--i` staggers siblings; motion is dropped for reduced-motion users. */
+.admin-grid {
+  background-image:
+    linear-gradient(var(--admin-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--admin-grid-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: -1px -1px;
+  --admin-grid-line: color-mix(in oklch, var(--foreground) 5%, transparent);
+}
+.dark .admin-grid {
+  --admin-grid-line: color-mix(in oklch, var(--foreground) 3.5%, transparent);
+}
+
+@keyframes admin-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.admin-rise {
+  animation: admin-rise 0.38s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+@keyframes admin-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.admin-pulse {
+  animation: admin-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-rise,
+  .admin-pulse {
+    animation: none;
+  }
+}

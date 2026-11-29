@@ -9,6 +9,7 @@ import {
   seoSettingsSchema,
   socialLinksSchema,
 } from "@/lib/settings";
+import { AdminPageHeader } from "@/components/admin/admin-chrome";
 
 export default async function AdminSettingsPage() {
   const settings = await adminGetSettings();
@@ -19,10 +20,11 @@ export default async function AdminSettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Everything here is data-driven — saves go live without a redeploy.
-      </p>
+      <AdminPageHeader
+        command="vim ~/.profile"
+        title="Settings"
+        description="Everything here goes live without a redeploy."
+      />
       <div className="mt-6 space-y-6">
         <ProfileSettingsForm initial={profile} />
         <SocialLinksForm initial={socialLinks} />
