@@ -288,7 +288,7 @@ export function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="grid gap-1.5">
+    <label className="grid min-w-0 gap-1.5">
       <span className="flex items-baseline justify-between gap-3">
         <span className="font-mono text-[11px] text-muted-foreground uppercase">{label}</span>
         {aside ? (

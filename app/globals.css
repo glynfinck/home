@@ -904,3 +904,21 @@
     animation: none;
   }
 }
+
+/* Admin: chart bars grow up from the baseline, one after another. */
+@keyframes admin-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+.admin-grow {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: admin-grow 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 15ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-grow {
+    animation: none;
+  }
+}

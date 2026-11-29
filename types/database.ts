@@ -540,6 +540,69 @@ export type Database = {
         }
         Relationships: []
       }
+      page_views: {
+        Row: {
+          country: string | null
+          created_at: string
+          device: string | null
+          id: number
+          path: string
+          ref_code: string | null
+          referrer: string | null
+          visitor: string
+        }
+        Insert: {
+          country?: string | null
+          created_at?: string
+          device?: string | null
+          id?: never
+          path: string
+          ref_code?: string | null
+          referrer?: string | null
+          visitor: string
+        }
+        Update: {
+          country?: string | null
+          created_at?: string
+          device?: string | null
+          id?: never
+          path?: string
+          ref_code?: string | null
+          referrer?: string | null
+          visitor?: string
+        }
+        Relationships: []
+      }
+      share_links: {
+        Row: {
+          clicks: number
+          code: string
+          created_at: string
+          id: string
+          label: string
+          last_clicked_at: string | null
+          target_path: string
+        }
+        Insert: {
+          clicks?: number
+          code: string
+          created_at?: string
+          id?: string
+          label: string
+          last_clicked_at?: string | null
+          target_path: string
+        }
+        Update: {
+          clicks?: number
+          code?: string
+          created_at?: string
+          id?: string
+          label?: string
+          last_clicked_at?: string | null
+          target_path?: string
+        }
+        Relationships: []
+      }
       site_settings: {
         Row: {
           key: string
@@ -607,6 +670,7 @@ export type Database = {
         Args: { p_country?: string; p_referrer?: string }
         Returns: undefined
       }
+      open_share_link: { Args: { p_code: string }; Returns: string }
       moderate_comment: {
         Args: {
           comment_id: string

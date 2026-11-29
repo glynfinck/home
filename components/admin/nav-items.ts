@@ -1,5 +1,7 @@
 import {
+  Activity,
   ChartSpline,
+  Link2,
   FileText,
   FolderKanban,
   Images,
@@ -17,6 +19,8 @@ import {
  */
 export const ADMIN_NAV = [
   { href: "/admin", label: "Overview", file: "overview", icon: LayoutDashboard, group: 0 },
+  { href: "/admin/analytics", label: "Analytics", file: "analytics", icon: Activity, group: 0 },
+  { href: "/admin/links", label: "Share links", file: "links/", icon: Link2, group: 0, count: "links" },
   { href: "/admin/posts", label: "Posts", file: "posts/", icon: PenSquare, group: 1, count: "posts" },
   { href: "/admin/projects", label: "Projects", file: "projects/", icon: FolderKanban, group: 1, count: "projects" },
   { href: "/admin/research", label: "Research", file: "research/", icon: FileText, group: 1, count: "research" },

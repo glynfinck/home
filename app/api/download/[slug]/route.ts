@@ -1,5 +1,7 @@
 import { headers } from "next/headers";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+
+import { sendAlert } from "@/lib/alerts";
 
 import { downloadContext } from "@/lib/download-context";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -39,6 +41,12 @@ export async function GET(
     p_referrer: referrer,
     p_country: country,
   });
+  after(() =>
+    sendAlert(
+      `Paper downloaded: ${paper.slug}`,
+      `Someone downloaded ${paper.slug}.pdf${country ? ` from ${country}` : ""}${referrer ? ` via ${referrer}` : ""}.`,
+    ),
+  );
 
   const admin = createAdminClient();
   const { data: signed, error } = await admin.storage
