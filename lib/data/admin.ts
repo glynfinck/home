@@ -532,9 +532,9 @@ export async function adminNavCounts() {
   unstable_noStore();
   const supabase = await createClient();
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const count = (table: "posts" | "projects" | "research_papers" | "datasets" | "charts" | "tag_kinds") =>
+  const count = (table: "posts" | "projects" | "research_papers" | "datasets" | "charts" | "tag_kinds" | "share_links") =>
     supabase.from(table).select("id", { count: "exact", head: true });
-  const [posts, projects, research, datasets, charts, kinds, newComments] =
+  const [posts, projects, research, datasets, charts, kinds, newComments, links] =
     await Promise.all([
       count("posts"),
       count("projects"),
@@ -546,6 +546,7 @@ export async function adminNavCounts() {
         .from("comments")
         .select("id", { count: "exact", head: true })
         .gte("created_at", weekAgo),
+      count("share_links"),
     ]);
   return {
     posts: posts.count ?? 0,
@@ -555,6 +556,7 @@ export async function adminNavCounts() {
     charts: charts.count ?? 0,
     kinds: kinds.count ?? 0,
     newComments: newComments.count ?? 0,
+    links: links.count ?? 0,
   };
 }
 

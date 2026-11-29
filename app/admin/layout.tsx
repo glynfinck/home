@@ -6,7 +6,9 @@ import { AdminExit, AdminMobileNav, AdminTree } from "@/components/admin/admin-n
 import { AdminStatusLine } from "@/components/admin/admin-chrome";
 import { Wordmark } from "@/components/site/wordmark";
 import { adminNavCounts } from "@/lib/data/admin";
+import { SelfExclusion } from "@/components/admin/self-exclusion";
 import { getProfileSettings } from "@/lib/data/settings";
+import { adminOnSiteNow } from "@/lib/data/visits";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -38,9 +40,10 @@ export default async function AdminLayout({
     .maybeSingle();
   if (!profile?.is_admin) redirect("/");
 
-  const [counts, settings] = await Promise.all([
+  const [counts, settings, onSite] = await Promise.all([
     adminNavCounts(),
     getProfileSettings(),
+    adminOnSiteNow().catch(() => 0),
   ]);
 
   return (
@@ -70,7 +73,8 @@ export default async function AdminLayout({
         <div className="admin-grid min-h-0 flex-1 overflow-y-auto">
           <main className="px-4 py-5 sm:px-6 sm:py-7 lg:px-8">{children}</main>
         </div>
-        <AdminStatusLine location={settings.location} timezone={settings.timezone} />
+        <SelfExclusion />
+        <AdminStatusLine location={settings.location} timezone={settings.timezone} onSite={onSite} />
       </div>
     </div>
   );

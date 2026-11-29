@@ -10,9 +10,12 @@ import { cn } from "@/lib/utils";
 export function AdminStatusLine({
   location,
   timezone,
+  onSite = 0,
 }: {
   location: string;
   timezone: string;
+  /** Distinct visitors on the public site in the last five minutes. */
+  onSite?: number;
 }) {
   const sha = process.env.BUILD_SHA;
   const ref = process.env.BUILD_REF;
@@ -39,6 +42,11 @@ export function AdminStatusLine({
         <span aria-hidden className="admin-pulse size-1.5 rounded-full bg-brand" />
         root
       </span>
+      {onSite > 0 ? (
+        <a href="/admin/analytics" className="shrink-0 text-foreground hover:text-brand">
+          {onSite} on site
+        </a>
+      ) : null}
       <span className="flex-1" />
       {timezone ? (
         <span className="shrink-0">
