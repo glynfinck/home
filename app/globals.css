@@ -5,6 +5,8 @@
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
+/* Set on <html> before first paint by PLATFORM_SCRIPT (lib/platform.ts). */
+@custom-variant platform-mac (&:where([data-platform="mac"] *));
 
 @theme inline {
   --color-background: var(--background);

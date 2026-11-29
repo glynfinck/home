@@ -1,6 +1,5 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import { Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -32,8 +31,6 @@ export function SearchTrigger({
    */
   onActivate?: () => void;
 }) {
-  const shortcut = useShortcutLabel();
-
   function activate() {
     onActivate?.();
     openCommandPalette();
@@ -65,37 +62,15 @@ export function SearchTrigger({
       className={cn("gap-2 text-muted-foreground", className)}
     >
       <Search className="size-4" />
-      {/* Rendered only after mount: the label depends on the platform, and
-          guessing it on the server would hydrate wrong half the time. */}
-      {shortcut ? (
-        <kbd className="hidden rounded border border-border/60 px-1.5 py-0.5 font-mono text-[10px] lg:inline">
-          {shortcut}
-        </kbd>
-      ) : null}
+      {/* Both labels are in the server HTML and CSS shows one. The platform
+          is set on <html> by a script that runs before first paint (see
+          lib/platform.ts), so the pill is its final width from the start.
+          Filling the label in after hydration made the pill grow on every
+          load and pushed the nav links beside it sideways. */}
+      <kbd className="hidden rounded border border-border/60 px-1.5 py-0.5 font-mono text-[10px] lg:inline">
+        <span className="platform-mac:hidden">Ctrl K</span>
+        <span className="hidden platform-mac:inline">⌘K</span>
+      </kbd>
     </Button>
-  );
-}
-
-/** No-op subscribe: the platform never changes for the life of the page. */
-const subscribeNever = () => () => {};
-
-const getShortcutLabel = () =>
-  /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? "⌘K" : "Ctrl K";
-
-/** The server has no platform to detect, so it renders no key hint. */
-const getServerShortcutLabel = () => null;
-
-/**
- * The ⌘K vs Ctrl K label is client-only knowledge.
- *
- * `useSyncExternalStore` rather than an effect: it gives React an explicit
- * server snapshot, so the markup is stable through hydration instead of
- * flipping via a setState that triggers a second render pass.
- */
-function useShortcutLabel(): string | null {
-  return useSyncExternalStore(
-    subscribeNever,
-    getShortcutLabel,
-    getServerShortcutLabel,
   );
 }

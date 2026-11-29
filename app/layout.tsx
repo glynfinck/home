@@ -5,6 +5,7 @@ import { RouteProgress } from "@/components/site/route-progress";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { getSeoSettings } from "@/lib/data/settings";
+import { PLATFORM_SCRIPT } from "@/lib/platform";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -64,6 +65,9 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
+        {/* Before anything paints, so the search pill's ⌘K / Ctrl K hint
+            renders at its final width. */}
+        <script dangerouslySetInnerHTML={{ __html: PLATFORM_SCRIPT }} />
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
