@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ExternalLink } from "lucide-react";
 
-import { AdminMobileNav, AdminNavLinks } from "@/components/admin/admin-nav";
+import { AdminExit, AdminMobileNav, AdminTree } from "@/components/admin/admin-nav";
+import { AdminStatusLine } from "@/components/admin/admin-chrome";
+import { Wordmark } from "@/components/site/wordmark";
+import { adminNavCounts } from "@/lib/data/admin";
+import { getProfileSettings } from "@/lib/data/settings";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -13,6 +16,11 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
+/**
+ * The admin as the site's root shell. It shares the site's typed address bar,
+ * fonts, brand and status line; only the admin has the ROOT chip, the
+ * `~/admin` file tree, the plotting grid and the `#` prompt on each page.
+ */
 export default async function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -30,38 +38,39 @@ export default async function AdminLayout({
     .maybeSingle();
   if (!profile?.is_admin) redirect("/");
 
+  const [counts, settings] = await Promise.all([
+    adminNavCounts(),
+    getProfileSettings(),
+  ]);
+
   return (
     <div className="flex h-dvh overflow-hidden">
-      <aside className="hidden w-52 shrink-0 flex-col border-r border-border/60 sm:flex">
-        <div className="flex h-14 shrink-0 items-center border-b border-border/60 px-5">
+      <aside className="hidden w-56 shrink-0 flex-col border-r border-border/60 bg-card/40 sm:flex">
+        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-4">
           <Link href="/admin" className="font-mono text-sm font-medium">
             glyn<span className="text-brand">.dev</span>
-            <span className="ml-2 text-xs text-muted-foreground">admin</span>
           </Link>
+          <span className="rounded-[4px] border border-brand/50 px-1.5 py-px font-mono text-[10px] font-medium tracking-wider text-brand">
+            ROOT
+          </span>
         </div>
-        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-3">
-          <AdminNavLinks />
-        </nav>
-        <div className="shrink-0 border-t border-border/60 p-3">
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
-          >
-            <ExternalLink className="size-4" /> View site
-          </Link>
+        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
+          <AdminTree counts={counts} />
+        </div>
+        <div className="shrink-0 border-t border-border/60 px-2 py-3">
+          <AdminExit />
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 overflow-y-auto">
-        {/* Mobile top bar */}
-        <div className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-border/60 bg-background/80 px-4 backdrop-blur-md sm:hidden">
-          <Link href="/admin" className="font-mono text-sm font-medium">
-            glyn<span className="text-brand">.dev</span>
-            <span className="ml-2 text-xs text-muted-foreground">admin</span>
-          </Link>
-          <AdminMobileNav />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-md sm:px-6">
+          <Wordmark />
+          <AdminMobileNav counts={counts} />
+        </header>
+        <div className="admin-grid min-h-0 flex-1 overflow-y-auto">
+          <main className="px-4 py-5 sm:px-6 sm:py-7 lg:px-8">{children}</main>
         </div>
-        <main className="p-6 lg:p-8">{children}</main>
+        <AdminStatusLine location={settings.location} timezone={settings.timezone} />
       </div>
     </div>
   );

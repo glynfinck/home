@@ -44,7 +44,9 @@ export async function adminListProjects() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("projects")
-    .select("id, slug, title, status, featured, sort_order, updated_at")
+    .select(
+      "id, slug, title, summary, status, featured, sort_order, updated_at, year, tech_stack, cover_image_url",
+    )
     .order("sort_order", { ascending: true });
   if (error) throw error;
   return data;
@@ -521,3 +523,39 @@ export async function adminDatasetOptions() {
       )?.columns ?? [],
   }));
 }
+
+/**
+ * Counts for the admin sidebar tree. Head-only queries, so this costs a round
+ * trip per table but no rows. "New" comments are the last seven days'.
+ */
+export async function adminNavCounts() {
+  unstable_noStore();
+  const supabase = await createClient();
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const count = (table: "posts" | "projects" | "research_papers" | "datasets" | "charts" | "tag_kinds") =>
+    supabase.from(table).select("id", { count: "exact", head: true });
+  const [posts, projects, research, datasets, charts, kinds, newComments] =
+    await Promise.all([
+      count("posts"),
+      count("projects"),
+      count("research_papers"),
+      count("datasets"),
+      count("charts"),
+      count("tag_kinds"),
+      supabase
+        .from("comments")
+        .select("id", { count: "exact", head: true })
+        .gte("created_at", weekAgo),
+    ]);
+  return {
+    posts: posts.count ?? 0,
+    projects: projects.count ?? 0,
+    research: research.count ?? 0,
+    datasets: datasets.count ?? 0,
+    charts: charts.count ?? 0,
+    kinds: kinds.count ?? 0,
+    newComments: newComments.count ?? 0,
+  };
+}
+
+export type AdminNavCounts = Awaited<ReturnType<typeof adminNavCounts>>;

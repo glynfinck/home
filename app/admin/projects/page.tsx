@@ -2,109 +2,63 @@ import Link from "next/link";
 import { Plus, Star } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { MobileListCard } from "@/components/admin/mobile-list-card";
-import { StatusBadge } from "@/components/admin/status-badge";
+import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { AdminList, AdminListRow } from "@/components/admin/admin-list";
+import { ProjectCover } from "@/components/site/project-cover";
 import { adminListProjects } from "@/lib/data/admin";
 
 export default async function AdminProjectsPage() {
   const projects = await adminListProjects();
+  const featured = projects.filter((project) => project.featured).length;
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
-        <Button asChild size="sm">
-          <Link href="/admin/projects/new">
-            <Plus className="size-4" /> New project
-          </Link>
-        </Button>
-      </div>
-
-      {/* Mobile: stacked cards */}
-      <div className="mt-6 space-y-3 sm:hidden">
+    <div className="mx-auto max-w-5xl space-y-6">
+      <AdminPageHeader
+        command="ls projects --sort order"
+        title="Projects"
+        description="Listed by sort order. Featured projects show on the home page."
+        actions={
+          <Button asChild size="sm">
+            <Link href="/admin/projects/new">
+              <Plus className="size-4" /> New project
+            </Link>
+          </Button>
+        }
+      />
+      <AdminList
+        summary={`${projects.length} projects · ${featured} featured`}
+        empty="No projects yet."
+      >
         {projects.map((project) => (
-          <MobileListCard
+          <AdminListRow
             key={project.id}
             href={`/admin/projects/${project.id}`}
-            title={project.title}
-            slug={project.slug}
             status={project.status}
-          >
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              <span className="font-mono tabular-nums">
-                Order {project.sort_order}
-              </span>
-              {project.featured ? (
-                <span className="inline-flex items-center gap-1 text-brand">
-                  <Star className="size-3 fill-brand text-brand" /> Featured
-                </span>
-              ) : null}
-            </div>
-          </MobileListCard>
-        ))}
-        {projects.length === 0 ? (
-          <p className="rounded-lg border p-4 text-center text-sm text-muted-foreground">
-            No projects yet.
-          </p>
-        ) : null}
-      </div>
-
-      {/* Desktop: table */}
-      <div className="mt-6 hidden rounded-lg border sm:block">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Title</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Order</TableHead>
-              <TableHead className="w-12">Featured</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {projects.map((project) => (
-              <TableRow key={project.id}>
-                <TableCell className="max-w-72">
-                  <Link
-                    href={`/admin/projects/${project.id}`}
-                    className="block truncate font-medium hover:text-brand"
-                  >
-                    {project.title}
-                  </Link>
-                  <span className="font-mono text-xs text-muted-foreground">
-                    /{project.slug}
+            lead={
+              <ProjectCover
+                project={project}
+                sizes="80px"
+                className="relative block h-10 w-16 overflow-hidden rounded-md border border-border/70 sm:h-11 sm:w-20"
+              />
+            }
+            title={project.title}
+            meta={[
+              project.year ? String(project.year) : null,
+              (project.tech_stack ?? []).slice(0, 3).join(" · "),
+            ]}
+            aside={
+              <>
+                {project.featured ? (
+                  <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                    <Star className="size-3 fill-current" /> featured
                   </span>
-                </TableCell>
-                <TableCell>
-                  <StatusBadge status={project.status} />
-                </TableCell>
-                <TableCell className="text-right font-mono text-sm tabular-nums">
-                  {project.sort_order}
-                </TableCell>
-                <TableCell>
-                  {project.featured ? (
-                    <Star className="size-4 fill-brand text-brand" />
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-            {projects.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center text-muted-foreground">
-                  No projects yet.
-                </TableCell>
-              </TableRow>
-            ) : null}
-          </TableBody>
-        </Table>
-      </div>
+                ) : null}
+                <span>#{project.sort_order}</span>
+              </>
+            }
+          />
+        ))}
+      </AdminList>
     </div>
   );
 }
