@@ -1,4 +1,5 @@
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 import { ShareLinks } from "@/components/admin/share-links";
 import { adminListPapers, adminListPosts, adminListProjects } from "@/lib/data/admin";
 import { adminGetVisits, adminListShareLinks } from "@/lib/data/visits";
@@ -28,9 +29,7 @@ export default async function LinksPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <AdminPageHeader
-        command="ln -s"
-        title="Share links"
-        description="A short link for each place you share the site, so you can see which one brought people in."
+        {...ADMIN_PAGES.links}
       />
       <div className="mt-6">
         <ShareLinks

@@ -2,6 +2,11 @@ import Link from "next/link";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import {
+  ANALYTICS_RANGES,
+  analyticsDays,
+  analyticsPage,
+} from "@/components/admin/admin-pages";
 import { VisitsChart } from "@/components/admin/visits-chart";
 import { adminGetAnalytics } from "@/lib/data/admin";
 import {
@@ -10,17 +15,12 @@ import {
   type Ranked,
 } from "@/lib/data/visits";
 
-const RANGES = [7, 30, 90] as const;
-
 export default async function AnalyticsPage({
   searchParams,
 }: {
   searchParams: Promise<{ days?: string }>;
 }) {
-  const requested = Number((await searchParams).days);
-  const days = RANGES.includes(requested as (typeof RANGES)[number])
-    ? requested
-    : 30;
+  const days = analyticsDays((await searchParams).days);
   const [visits, downloads, links] = await Promise.all([
     adminGetVisits(days),
     adminGetAnalytics(days),
@@ -40,13 +40,11 @@ export default async function AnalyticsPage({
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <AdminPageHeader
-          command={`tail -f visits --days ${days}`}
-          title="Analytics"
-          description="Cookieless. Bots and your own browser are left out."
+          {...analyticsPage(days)}
         />
         <Tabs value={String(days)}>
           <TabsList aria-label="Date range">
-            {RANGES.map((range) => (
+            {ANALYTICS_RANGES.map((range) => (
               <TabsTrigger
                 key={range}
                 value={String(range)}

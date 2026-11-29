@@ -11,6 +11,7 @@ import {
   socialLinksSchema,
 } from "@/lib/settings";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 
 export default async function AdminSettingsPage() {
   const settings = await adminGetSettings();
@@ -22,9 +23,7 @@ export default async function AdminSettingsPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <AdminPageHeader
-        command="vim ~/.profile"
-        title="Settings"
-        description="Everything here goes live without a redeploy."
+        {...ADMIN_PAGES.settings}
       />
       <div className="mt-6">
         <SettingsTabs

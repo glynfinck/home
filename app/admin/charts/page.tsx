@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 import { AdminList, AdminListRow } from "@/components/admin/admin-list";
 import { adminListCharts } from "@/lib/data/admin";
 import { formatDate } from "@/lib/format";
@@ -13,14 +14,7 @@ export default async function AdminChartsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <AdminPageHeader
-        command="ls charts"
-        title="Charts"
-        description={
-          <>
-            Figure specs. Drop one into an article with{" "}
-            <code className="font-mono text-xs">&lt;Chart slug=&quot;…&quot; /&gt;</code>.
-          </>
-        }
+        {...ADMIN_PAGES.charts}
         actions={
           <Button asChild size="sm">
             <Link href="/admin/charts/new">

@@ -13,6 +13,7 @@ import {
 import { formatDate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 
 export default async function AdminOverviewPage() {
   const [stats, analytics, comments] = await Promise.all([
@@ -29,9 +30,7 @@ export default async function AdminOverviewPage() {
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <AdminPageHeader
-          command="status --today"
-          title="Overview"
-          description="Traffic and downloads for glyn.dev"
+          {...ADMIN_PAGES.overview}
         />
         <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
           last {analytics.days} days

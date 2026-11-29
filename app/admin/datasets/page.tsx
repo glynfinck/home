@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 import { AdminList, AdminListRow } from "@/components/admin/admin-list";
 import { adminListDatasets } from "@/lib/data/admin";
 import { formatDate } from "@/lib/format";
@@ -13,9 +14,7 @@ export default async function AdminDatasetsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <AdminPageHeader
-        command="ls datasets"
-        title="Datasets"
-        description="The tables figures are drawn from. Import a CSV or JSON file and every chart bound to the dataset picks it up."
+        {...ADMIN_PAGES.datasets}
         actions={
           <Button asChild size="sm">
             <Link href="/admin/datasets/new">

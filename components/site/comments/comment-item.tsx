@@ -26,6 +26,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { CommentForm } from "@/components/site/comments/comment-form";
+import { useReloadComments } from "@/components/site/comments/comments";
 import { deleteOwnComment, editComment } from "@/lib/actions/comments";
 import { formatDate } from "@/lib/format";
 import type { CommentWithAuthor } from "@/lib/data/comments";
@@ -48,6 +49,7 @@ export function CommentItem({
   const [editBody, setEditBody] = React.useState(comment.body);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [pending, startTransition] = React.useTransition();
+  const reload = useReloadComments();
 
   const isOwn = userId !== null && userId === comment.user_id;
   const name = comment.profiles?.display_name ?? "Anonymous";
@@ -67,6 +69,7 @@ export function CommentItem({
         return;
       }
       setEditing(false);
+      reload();
     });
   }
 
@@ -77,6 +80,7 @@ export function CommentItem({
         postSlug,
       });
       if (result?.error) toast.error(result.error);
+      else reload();
       setConfirmDelete(false);
     });
   }

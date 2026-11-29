@@ -1,5 +1,5 @@
 import { DeployAge, LocalClock } from "@/components/site/status-clock";
-import { TypedText } from "@/components/site/typed-text";
+import { CommandLine } from "@/components/site/command-line";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -59,21 +59,30 @@ export function AdminStatusLine({
 }
 
 /**
- * Every admin page opens the same way: the shell command it stands for, typed
- * after a `#` root prompt, then the title in the article serif and the page's
- * actions on the right (below the title on a phone).
+ * Every admin page opens the same way: the shell command it stands for after a
+ * `#` root prompt, then the title in the article serif and the page's actions
+ * on the right (below the title on a phone).
+ *
+ * Its `loading.tsx` draws this same header with `loading` set: the command
+ * types out with the caret left blinking while the data comes in, and the
+ * action buttons are skeletons. The loaded page then draws it settled, with
+ * nothing typed or faded in a second time, so the header holds still through
+ * the swap and only the content below it changes. Both read the command and
+ * title from `ADMIN_PAGES`, so they cannot drift apart.
  */
 export function AdminPageHeader({
   command,
   title,
   description,
   actions,
+  loading = false,
   className,
 }: {
   command: string;
   title: React.ReactNode;
   description?: React.ReactNode;
   actions?: React.ReactNode;
+  loading?: boolean;
   className?: string;
 }) {
   return (
@@ -84,28 +93,27 @@ export function AdminPageHeader({
       )}
     >
       <div className="min-w-0">
-        <p className="font-mono text-xs text-muted-foreground">
-          <span className="text-brand"># </span>
-          <TypedText text={command} caret="hide" speedMs={22} delayMs={80} />
-        </p>
-        <h1
-          className="admin-rise mt-1 font-serif text-3xl font-semibold tracking-tight text-balance sm:text-[34px]"
-          style={{ "--i": 1 } as React.CSSProperties}
-        >
+        <CommandLine
+          prompt="#"
+          command={command}
+          mode={loading ? "loading" : "static"}
+          className="text-xs"
+        />
+        <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight text-balance sm:text-[34px]">
           {title}
         </h1>
         {description ? (
-          <p
-            className="admin-rise mt-1 max-w-2xl text-sm text-muted-foreground"
-            style={{ "--i": 2 } as React.CSSProperties}
-          >
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             {description}
           </p>
         ) : null}
       </div>
       {actions ? (
         <div
-          className="admin-rise flex shrink-0 flex-wrap items-center gap-2"
+          className={cn(
+            "flex shrink-0 flex-wrap items-center gap-2",
+            !loading && "admin-rise",
+          )}
           style={{ "--i": 2 } as React.CSSProperties}
         >
           {actions}

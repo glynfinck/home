@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -117,6 +117,18 @@ export function AdminMobileNav({ counts }: { counts: AdminNavCounts }) {
     setOpen(false);
     setOpenedAt(pathname);
   }
+
+  // On a laptop the sidebar's links are on screen, so Next prefetches each
+  // section's loading state and a click shows its skeleton at once. On a phone
+  // they sit in this closed menu, nothing prefetches, and a tap waited for the
+  // whole page with nothing on screen. Prefetching here gives the phone the
+  // same instant skeleton; for these dynamic routes it fetches only the
+  // loading shell, not the data.
+  const router = useRouter();
+  React.useEffect(() => {
+    if (!window.matchMedia("(max-width: 639px)").matches) return;
+    for (const item of ADMIN_NAV) router.prefetch(item.href);
+  }, [router]);
 
   React.useEffect(() => {
     if (!open) return;

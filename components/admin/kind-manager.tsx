@@ -34,6 +34,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 import { listFolder, type MediaItem } from "@/components/admin/media-library";
 import { deleteTagKind, mergeTagKinds, upsertTagKind } from "@/lib/actions/admin";
 import {
@@ -415,9 +416,7 @@ export function KindManager({
   return (
     <>
       <AdminPageHeader
-        command="ls tag-icons"
-        title="Tag icons"
-        description="The logo beside each technology on the site. One row per technology; other spellings go in as aliases."
+        {...ADMIN_PAGES.kinds}
       />
 
       {missing.length > 0 ? (

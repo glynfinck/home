@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { PostRowsSkeleton } from "@/components/site/loading-shell";
+import { PostListSkeleton } from "@/components/site/loading-shell";
+import { PageHeader } from "@/components/site/page-header";
 import { PostLog } from "@/components/site/post-log";
 import { TagFilter } from "@/components/site/tag-filter";
+import { SITE_COMMANDS } from "@/lib/commands";
 import { getAllTags, getPublishedPosts } from "@/lib/data/posts";
 
 export const metadata: Metadata = {
@@ -18,15 +20,16 @@ export default function BlogPage() {
     // the list line up with the bars above and below it. The excerpts cap
     // their own measure inside the rows.
     <section className="mx-auto w-full max-w-5xl px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">Writing</h1>
-      <p className="mt-3 max-w-2xl text-muted-foreground">
-        Software engineering, research, and the experiments in between.
-      </p>
+      <PageHeader
+        command={SITE_COMMANDS.blog}
+        title="Writing"
+        description="Software engineering, research, and the experiments in between."
+      />
 
       {/* Inline rather than a loading.tsx: a route-level loading file here
           would sit above [slug] and tag/[tag] and commit HTTP 200 before
           either could call notFound(). See components/site/loading-shell. */}
-      <Suspense fallback={<PostRowsSkeleton command="ls blog/" />}>
+      <Suspense fallback={<PostListSkeleton />}>
         <PostList />
       </Suspense>
     </section>
