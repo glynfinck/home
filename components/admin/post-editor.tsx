@@ -3,12 +3,19 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ExternalLink, PanelRight, X } from "lucide-react";
+import { ExternalLink, PanelRight } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { DeleteButton } from "@/components/admin/delete-button";
 import {
@@ -268,30 +275,17 @@ export function PostEditor({
       )}
 
       {/* Laptop drawer */}
-      {drawer ? (
-        <div className="fixed inset-0 z-50 hidden lg:block" role="dialog" aria-label="Post details">
-          <button
-            type="button"
-            aria-label="Close details"
-            className="absolute inset-0 bg-black/30"
-            onClick={() => setDrawer(false)}
-          />
-          <div className="admin-rise absolute inset-y-0 right-0 flex w-[400px] flex-col border-l border-border/70 bg-card shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border/70 px-5 py-3 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+      <Sheet open={drawer} onOpenChange={setDrawer}>
+        <SheetContent side="right" className="w-[400px] gap-0 sm:max-w-[400px]">
+          <SheetHeader className="border-b border-border/70 px-5 py-3">
+            <SheetTitle className="font-mono text-[11px] font-normal tracking-wider text-muted-foreground uppercase">
               Post details
-              <button
-                type="button"
-                aria-label="Close details"
-                onClick={() => setDrawer(false)}
-                className="grid size-7 place-items-center rounded-md border border-border/70 hover:text-foreground"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-5">{details}</div>
-          </div>
-        </div>
-      ) : null}
+            </SheetTitle>
+            <SheetDescription className="sr-only">Slug, tags, cover and publishing.</SheetDescription>
+          </SheetHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto px-5">{details}</div>
+        </SheetContent>
+      </Sheet>
     </EditorFrame>
   );
 }

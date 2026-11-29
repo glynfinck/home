@@ -7,6 +7,13 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { Field } from "@/components/admin/editor-shell";
@@ -97,19 +104,18 @@ export function ShareLinks({
               onChange={(e) => setTarget(e.target.value)}
               className="font-mono text-sm sm:flex-1"
             />
-            <select
-              aria-label="Pick a page"
-              value=""
-              onChange={(e) => e.target.value && setTarget(e.target.value)}
-              className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm sm:w-64"
-            >
-              <option value="">Pick a page…</option>
-              {targets.map((t) => (
-                <option key={t.path} value={t.path}>
-                  {t.title}
-                </option>
-              ))}
-            </select>
+            <Select value="" onValueChange={(path) => setTarget(path)}>
+              <SelectTrigger aria-label="Pick a page" className="h-9 w-full min-w-0 sm:w-64">
+                <SelectValue placeholder="Pick a page…" />
+              </SelectTrigger>
+              <SelectContent>
+                {targets.map((t) => (
+                  <SelectItem key={t.path} value={t.path}>
+                    {t.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </Field>
         <div className="flex min-w-0 flex-wrap items-center gap-3">

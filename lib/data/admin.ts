@@ -137,6 +137,18 @@ export async function adminTagOptions(
   }));
 }
 
+/** Technologies in use with how many posts and projects use each (lowercased). */
+export async function adminStackTagCounts(): Promise<Record<string, number>> {
+  unstable_noStore();
+  const supabase = await createClient();
+  const counts: Record<string, number> = {};
+  for (const tag of await tagsInUse(supabase, "stack")) {
+    const key = tag.toLowerCase();
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+}
+
 /** Distinct tags in use across projects, posts and papers (lowercased, sorted). */
 export async function adminListContentTags(): Promise<string[]> {
   unstable_noStore();

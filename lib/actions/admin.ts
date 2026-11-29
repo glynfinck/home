@@ -6,6 +6,7 @@ import { z } from "zod";
 import { CACHE_TAGS } from "@/lib/data/settings";
 import { estimateReadingMinutes } from "@/lib/format";
 import { highlightsSchema } from "@/lib/highlights";
+import { tagKey } from "@/lib/tag-icons";
 import { requireAdmin } from "@/lib/actions/guard";
 import {
   profileSettingsSchema,
@@ -220,6 +221,24 @@ export async function upsertTagKind(
       aliases: [...new Set(fields.aliases)],
     };
 
+    // "tinah board" and "tinahboard" are the same tag on the site (both fold
+    // to one tagKey), so a second kind for it would only fight the first.
+    const { data: others, error: othersError } = await supabase
+      .from("tag_kinds")
+      .select("id, name, aliases");
+    if (othersError) return { ok: false, error: othersError.message };
+    const mine = new Set([row.name, ...row.aliases].map(tagKey).filter(Boolean));
+    for (const other of others ?? []) {
+      if (other.id === id) continue;
+      const clash = [other.name, ...other.aliases].find((n) => mine.has(tagKey(n)));
+      if (clash) {
+        return {
+          ok: false,
+          error: `“${clash}” already has an icon under ${other.name}. Add it there as an alias, or merge the two.`,
+        };
+      }
+    }
+
     const query = id
       ? supabase.from("tag_kinds").update(row).eq("id", id).select("id")
       : supabase.from("tag_kinds").insert(row).select("id");
@@ -250,6 +269,44 @@ export async function deleteTagKind(id: string): Promise<ActionResult> {
     return { ok: true };
   } catch (error) {
     return failure(error, "Could not delete tag icon");
+  }
+}
+
+/**
+ * Folds one kind into another: the dropped kind's name and aliases become
+ * aliases of the kept one, then the dropped row goes. Its icon file is left
+ * for the caller to remove.
+ */
+export async function mergeTagKinds(
+  keepId: string,
+  dropId: string,
+): Promise<ActionResult> {
+  try {
+    const { supabase } = await requireAdmin();
+    if (keepId === dropId) return { ok: false, error: "Pick two different icons" };
+    const { data, error } = await supabase
+      .from("tag_kinds")
+      .select("id, name, aliases")
+      .in("id", [keepId, dropId]);
+    if (error) return { ok: false, error: error.message };
+    const keep = data?.find((k) => k.id === keepId);
+    const drop = data?.find((k) => k.id === dropId);
+    if (!keep || !drop) return { ok: false, error: "Icon not found" };
+
+    const aliases = [...new Set([...keep.aliases, drop.name, ...drop.aliases])].filter(
+      (a) => a !== keep.name,
+    );
+    const { error: deleteError } = await supabase.from("tag_kinds").delete().eq("id", dropId);
+    if (deleteError) return { ok: false, error: deleteError.message };
+    const { error: updateError } = await supabase
+      .from("tag_kinds")
+      .update({ aliases })
+      .eq("id", keepId);
+    if (updateError) return { ok: false, error: updateError.message };
+    updateTag(CACHE_TAGS.tagKinds);
+    return { ok: true, id: keepId };
+  } catch (error) {
+    return failure(error, "Could not merge tag icons");
   }
 }
 

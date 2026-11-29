@@ -2,9 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, History } from "lucide-react";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Field as ShadField, FieldLabel } from "@/components/ui/field";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { cn } from "@/lib/utils";
 
@@ -65,7 +68,7 @@ export function EditorBar({
   );
 }
 
-/** A small segmented control in the editor bar. */
+/** A small segmented control in the editor bar, built on shadcn Tabs. */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -78,32 +81,19 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div
-      role="tablist"
-      className={cn(
-        "inline-flex rounded-md border border-border/70 bg-card p-0.5 font-mono text-xs",
-        className,
-      )}
-    >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="tab"
-          aria-selected={value === option.value}
-          onClick={() => onChange(option.value)}
-          className={cn(
-            "rounded px-2.5 py-1 whitespace-nowrap transition-colors duration-150",
-            value === option.value
-              ? "bg-accent text-foreground"
-              : "text-muted-foreground hover:text-foreground",
-            option.className,
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <Tabs value={value} onValueChange={(next) => onChange(next as T)}>
+      <TabsList className={className}>
+        {options.map((option) => (
+          <TabsTrigger
+            key={option.value}
+            value={option.value}
+            className={cn("px-2.5 text-xs", option.className)}
+          >
+            {option.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }
 
@@ -256,28 +246,34 @@ export function DraftBanner<T>({
     timeStyle: "short",
   });
   return (
-    <div className="flex flex-wrap items-center gap-3 border-b border-amber-500/40 bg-amber-500/10 px-4 py-2 font-mono text-xs text-amber-700 sm:px-6 dark:text-amber-300">
-      Unsaved changes from {at} were kept in this browser.
-      <span className="flex gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            onRestore(draft.stored!.values);
-            draft.accept();
-          }}
-        >
-          Restore
-        </Button>
-        <Button size="sm" variant="ghost" onClick={draft.discard}>
-          Discard
-        </Button>
-      </span>
-    </div>
+    <Alert className="rounded-none border-x-0 border-t-0 border-amber-500/40 bg-amber-500/10 px-4 text-amber-800 sm:px-6 dark:text-amber-200">
+      <History />
+      <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-2 text-inherit">
+        Unsaved changes from {at} were kept in this browser.
+        <span className="flex gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              onRestore(draft.stored!.values);
+              draft.accept();
+            }}
+          >
+            Restore
+          </Button>
+          <Button size="sm" variant="ghost" onClick={draft.discard}>
+            Discard
+          </Button>
+        </span>
+      </AlertDescription>
+    </Alert>
   );
 }
 
-/** A labelled field: small mono label, optional note on the right. */
+/**
+ * A labelled field on shadcn Field: the label points at the one control
+ * inside it (its own id, or one made here).
+ */
 export function Field({
   label,
   aside,
@@ -287,15 +283,25 @@ export function Field({
   aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const madeId = React.useId();
+  // Point the label at a single control; a wrapper div gets no id.
+  const child =
+    React.isValidElement<{ id?: string }>(children) &&
+    !(typeof children.type === "string" && !["input", "textarea", "select"].includes(children.type))
+      ? children
+      : null;
+  const id = child?.props.id ?? madeId;
   return (
-    <label className="grid min-w-0 gap-1.5">
-      <span className="flex items-baseline justify-between gap-3">
-        <span className="font-mono text-[11px] text-muted-foreground uppercase">{label}</span>
+    <ShadField className="min-w-0 gap-1.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <FieldLabel htmlFor={id} className="font-mono text-[11px] font-normal text-muted-foreground uppercase">
+          {label}
+        </FieldLabel>
         {aside ? (
           <span className="font-mono text-[11px] text-muted-foreground">{aside}</span>
         ) : null}
-      </span>
-      {children}
-    </label>
+      </div>
+      {child && !child.props.id ? React.cloneElement(child, { id }) : children}
+    </ShadField>
   );
 }

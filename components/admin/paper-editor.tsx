@@ -7,6 +7,7 @@ import { ExternalLink, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -139,13 +140,13 @@ export function PaperEditor({
             />
             {filled.length > 0 ? <Highlights items={filled} className="mt-4" /> : null}
             <p className="mt-5 mb-1.5 font-mono text-[11px] text-muted-foreground uppercase">Abstract</p>
-            <textarea
+            <Textarea
               aria-label="Abstract"
               rows={4}
               value={values.abstract}
               placeholder="Shown on the research card and at the top of the paper page."
               onChange={(e) => set("abstract", e.target.value)}
-              className="field-sizing-content min-h-24 w-full resize-none rounded-md border border-input bg-background px-3 py-2 font-serif text-[15px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="min-h-24 resize-none font-serif text-[15px] leading-relaxed md:text-[15px]"
             />
           </div>
           <div className="flex items-center justify-between gap-3 border-y border-border/70 px-4 py-2 sm:px-6">
