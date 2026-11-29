@@ -15,8 +15,9 @@ Supabase (Postgres + Auth + Storage) · Vercel
   with cache tags.
 - **No-redeploy updates** — admin server actions call `updateTag()`
   (read-your-own-writes). Edits made directly in Supabase Studio propagate
-  via a Database Webhook → `POST /api/revalidate` (secured by
-  `x-revalidate-secret`). Time-based ISR (1h) is the safety net.
+  via the `revalidate_site` database trigger (pg_net) → `POST /api/revalidate`
+  (secured by `x-revalidate-secret`). The **Refresh site** button in the admin
+  header expires everything at once. Time-based ISR (1h) is the safety net.
 - **Secure PDF downloads** — research PDFs sit in a **private** bucket.
   `GET /api/download/[slug]` verifies the paper is published (RLS), logs the
   download, and 302s to a 60-second signed URL. Free for everyone; the raw
@@ -55,6 +56,7 @@ npm run dev
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `ANON_KEY` from `supabase start` |
 | `SUPABASE_SERVICE_ROLE_KEY` | `SERVICE_ROLE_KEY` from `supabase start` (server-only) |
 | `REVALIDATE_SECRET` | any strong random string |
+| `REVALIDATE_DB_SECRET` | optional second secret the database trigger sends (see Revalidation trigger) |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` |
 
 Useful commands:
@@ -175,12 +177,15 @@ These run in CI on every push and pull request (see below).
    `https://glyn.dev/auth/callback` to Redirect URLs.
 3. **Vercel** — import the repo, set the five env vars (production values;
    `NEXT_PUBLIC_SITE_URL=https://glyn.dev`).
-4. **Revalidation webhook** — dashboard → Database → Webhooks: one webhook
-   per content table (`site_settings`, `posts`, `projects`,
-   `research_papers`, `post_papers`) on INSERT/UPDATE/DELETE →
-   `https://glyn.dev/api/revalidate` with header
-   `x-revalidate-secret: <REVALIDATE_SECRET>`. (Only needed for edits made
-   directly in Studio — the admin UI revalidates inline.)
+4. **Revalidation trigger** — the `revalidate_site` trigger (migration
+   `20261129190000_revalidate_on_change.sql`) is installed on every content
+   table and reads its target from Vault. Set a Vercel env var
+   `REVALIDATE_DB_SECRET` (any strong random string) and store the same
+   values in Supabase:
+   `select vault.create_secret('https://glyn.dev/api/revalidate', 'site_revalidate_url');`
+   `select vault.create_secret('<REVALIDATE_DB_SECRET>', 'site_revalidate_secret');`
+   (Only needed for edits made directly in Studio — the admin UI revalidates
+   inline.)
 5. **Domain** — add `glyn.dev` in Vercel.
 6. **Admin** — sign in once on production, run the bootstrap SQL above.
 

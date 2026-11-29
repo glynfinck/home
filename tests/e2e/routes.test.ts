@@ -24,6 +24,28 @@ describe("revalidate webhook auth", () => {
     });
     expect(res.status).toBe(401);
   });
+
+  it("expires a table's tags, and everything when no table is named", async () => {
+    const post = (body: object) =>
+      fetch(`${BASE}/api/revalidate`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-revalidate-secret": process.env.REVALIDATE_SECRET ?? "",
+        },
+        body: JSON.stringify(body),
+      });
+
+    const one = await post({ table: "tag_kinds" });
+    expect(one.status).toBe(200);
+    expect((await one.json()).revalidated).toEqual(["tag-kinds"]);
+
+    const all = await post({});
+    expect(all.status).toBe(200);
+    expect((await all.json()).revalidated).toEqual(
+      expect.arrayContaining(["settings", "projects", "posts", "research", "tag-kinds", "charts", "datasets"]),
+    );
+  });
 });
 
 // Admin-route RBAC across user types lives in rbac.test.ts.

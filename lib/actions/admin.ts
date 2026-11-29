@@ -3,7 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 
-import { CACHE_TAGS } from "@/lib/data/settings";
+import { ALL_CACHE_TAGS, CACHE_TAGS } from "@/lib/data/settings";
 import { estimateReadingMinutes } from "@/lib/format";
 import { highlightsSchema } from "@/lib/highlights";
 import { tagKey } from "@/lib/tag-icons";
@@ -451,5 +451,23 @@ export async function saveSettings(
     return { ok: true };
   } catch (error) {
     return failure(error, "Could not save settings");
+  }
+}
+
+/* ------------------------------- refresh -------------------------------- */
+
+/**
+ * The "Refresh site" button: expires every cached read and every rendered
+ * page at once, for edits made outside the admin (Supabase Studio, a script)
+ * or anything else that looks stale.
+ */
+export async function refreshSite(): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    for (const tag of ALL_CACHE_TAGS) updateTag(tag);
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (error) {
+    return failure(error, "Could not refresh the site");
   }
 }
