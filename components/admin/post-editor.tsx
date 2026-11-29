@@ -29,7 +29,7 @@ import { deletePost, upsertPost, type PostInput } from "@/lib/actions/admin";
 import { slugify } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type Option = { id: string; slug: string; title: string };
+type Option = { id: string; slug: string; title: string; abstract?: string };
 
 type PostFormValues = {
   id?: string;
@@ -180,6 +180,35 @@ export function PostEditor({
       </div>
 
       <DraftBanner draft={draft} onRestore={setValues} />
+
+      {!saved.id && papers.length > 0 && !values.title && !values.content ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/70 bg-brand/5 px-4 py-2.5 sm:px-6">
+          <span className="font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+            Start from a paper
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {papers.slice(0, 4).map((paper) => (
+              <button
+                key={paper.id}
+                type="button"
+                onClick={() =>
+                  setValues((v) => ({
+                    ...v,
+                    title: paper.title,
+                    slug: slugify(paper.title),
+                    excerpt: (paper.abstract ?? "").slice(0, EXCERPT_MAX),
+                    paperIds: [paper.id],
+                    content: `What the paper set out to do, in a paragraph.\n\n## What it found\n\n## What I'd do differently\n\n<PaperCard slug="${paper.slug}" />\n`,
+                  }))
+                }
+                className="max-w-64 truncate rounded-full border border-border/70 bg-background px-2.5 py-1 text-xs hover:border-brand hover:text-brand"
+              >
+                {paper.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {view === "details" ? (
         <div className="bg-card px-4 sm:px-6 lg:hidden">{details}</div>

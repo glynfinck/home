@@ -153,7 +153,7 @@ export async function adminListPapers() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("research_papers")
-    .select("id, slug, title, status, published_at, download_count, updated_at")
+    .select("id, slug, title, abstract, status, published_at, download_count, updated_at")
     .order("updated_at", { ascending: false });
   if (error) throw error;
   return data;

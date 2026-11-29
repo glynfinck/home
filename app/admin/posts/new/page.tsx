@@ -23,7 +23,7 @@ export default async function NewPostPage() {
         published_at: null,
         paperIds: [],
       }}
-      papers={papers.map((p) => ({ id: p.id, slug: p.slug, title: p.title }))}
+      papers={papers.map((p) => ({ id: p.id, slug: p.slug, title: p.title, abstract: p.abstract }))}
       charts={charts.map((c) => ({ slug: c.slug, title: c.title }))}
       tagOptions={tagOptions}
       stackOptions={stackOptions}

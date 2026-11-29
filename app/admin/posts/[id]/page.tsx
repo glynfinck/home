@@ -38,7 +38,7 @@ export default async function EditPostPage({
         published_at: post.published_at,
         paperIds: post.paperIds,
       }}
-      papers={papers.map((p) => ({ id: p.id, slug: p.slug, title: p.title }))}
+      papers={papers.map((p) => ({ id: p.id, slug: p.slug, title: p.title, abstract: p.abstract }))}
       charts={charts.map((c) => ({ slug: c.slug, title: c.title }))}
       tagOptions={tagOptions}
       stackOptions={stackOptions}

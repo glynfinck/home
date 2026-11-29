@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Star } from "lucide-react";
+import { GitHubIcon } from "@/components/site/social-icons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ import {
   upsertProject,
   type ProjectInput,
 } from "@/lib/actions/admin";
+import { fetchGithubRepo } from "@/lib/actions/github-repo";
 import type { Project } from "@/lib/data/projects";
 import { slugify } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -187,6 +189,23 @@ export function ProjectEditor({
           </aside>
 
           <div className="px-4 sm:px-6 lg:order-1">
+            {!saved.id ? (
+              <FillFromGithub
+                onFill={(repo) => {
+                  setValues((v) => ({
+                    ...v,
+                    title: repo.title,
+                    slug: repo.slug,
+                    summary: repo.summary || v.summary,
+                    github_url: repo.github_url,
+                    live_url: repo.live_url || v.live_url,
+                    topics: repo.topics.length ? repo.topics : v.topics,
+                    tech_stack: repo.languages.length ? repo.languages : v.tech_stack,
+                    year: repo.year ?? v.year,
+                  }));
+                }}
+              />
+            ) : null}
             <DetailSection title="Card">
               <textarea
                 aria-label="Title"
@@ -413,5 +432,54 @@ export function ProjectEditor({
         </div>
       )}
     </EditorFrame>
+  );
+}
+
+/** New projects only: start from a public GitHub repository. */
+function FillFromGithub({
+  onFill,
+}: {
+  onFill: (repo: Extract<Awaited<ReturnType<typeof fetchGithubRepo>>, { ok: true }>["repo"]) => void;
+}) {
+  const [repo, setRepo] = React.useState("");
+  const [pending, startTransition] = React.useTransition();
+  function fill() {
+    startTransition(async () => {
+      const result = await fetchGithubRepo(repo);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      onFill(result.repo);
+      toast.success("Filled from GitHub. Check the summary and tags.");
+    });
+  }
+  return (
+    <DetailSection title="Start from a repo" note="optional">
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          fill();
+        }}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-input bg-background px-3">
+          <GitHubIcon className="size-4 shrink-0 text-muted-foreground" />
+          <input
+            aria-label="GitHub repository"
+            value={repo}
+            onChange={(e) => setRepo(e.target.value)}
+            placeholder="glynfinck/repo or a github.com link"
+            className="min-w-0 flex-1 bg-transparent py-2 font-mono text-sm outline-none"
+          />
+        </div>
+        <Button type="submit" size="sm" variant="outline" className="h-auto" disabled={pending || !repo.trim()}>
+          {pending ? <Spinner /> : null} Fill
+        </Button>
+      </form>
+      <p className="text-xs text-muted-foreground">
+        Takes the name, description, homepage, topics, main languages and the year it started.
+      </p>
+    </DetailSection>
   );
 }
