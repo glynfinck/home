@@ -1,9 +1,10 @@
 import { PostEditor } from "@/components/admin/post-editor";
-import { adminListPapers, adminTagOptions } from "@/lib/data/admin";
+import { adminListCharts, adminListPapers, adminTagOptions } from "@/lib/data/admin";
 
 export default async function NewPostPage() {
-  const [papers, tagOptions, stackOptions] = await Promise.all([
+  const [papers, charts, tagOptions, stackOptions] = await Promise.all([
     adminListPapers(),
+    adminListCharts(),
     adminTagOptions("topics"),
     adminTagOptions("stack"),
   ]);
@@ -22,7 +23,8 @@ export default async function NewPostPage() {
         published_at: null,
         paperIds: [],
       }}
-      papers={papers.map((p) => ({ id: p.id, title: p.title }))}
+      papers={papers.map((p) => ({ id: p.id, slug: p.slug, title: p.title, abstract: p.abstract }))}
+      charts={charts.map((c) => ({ slug: c.slug, title: c.title }))}
       tagOptions={tagOptions}
       stackOptions={stackOptions}
     />

@@ -19,6 +19,7 @@ export default async function EditPaperPage({
   return (
     <PaperEditor
       tagOptions={tagOptions}
+      downloads={paper.download_count}
       initial={{
         id: paper.id,
         title: paper.title,

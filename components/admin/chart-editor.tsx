@@ -6,9 +6,19 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { DeleteButton } from "@/components/admin/delete-button";
+import {
+  DetailSection,
+  DraftBanner,
+  EditorBar,
+  EditorFrame,
+  Field,
+  Segmented,
+  useLocalDraft,
+  useShortcuts,
+  useUnsavedGuard,
+} from "@/components/admin/editor-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -17,17 +27,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { deleteChart, upsertChart, type ChartInput } from "@/lib/actions/charts";
 import { LABEL_EXPRESSIONS } from "@/lib/charts/expr";
 import type { ColumnDef } from "@/lib/charts/dataset";
 import { slugify } from "@/lib/format";
 
+type Pane = "data" | "chart" | "spec";
+
 export type DatasetOption = { slug: string; name: string; columns: ColumnDef[] };
 
 /**
- * Chart editor: a starter form for the common cases, a raw spec editor for
- * everything else, and a live preview rendered by the real renderer.
+ * Chart studio: the data on the left, the live chart in the middle (drawn by
+ * the real renderer), and the spec on the right, as a short form for the
+ * common cases or the raw JSON for everything else. On a phone the three are
+ * tabs.
  *
  * The stored spec is Vega-Lite, verbatim. The form writes one rather than
  * standing in front of it, so nothing the grammar can express is out of reach
@@ -42,6 +55,9 @@ export function ChartEditor({
 }) {
   const router = useRouter();
   const [values, setValues] = React.useState<ChartInput>(initial);
+  const [saved, setSaved] = React.useState<ChartInput>(initial);
+  const [pane, setPane] = React.useState<Pane>("chart");
+  const [specMode, setSpecMode] = React.useState<"form" | "json">("form");
   const [slugTouched, setSlugTouched] = React.useState(Boolean(initial.slug));
   const [pending, startTransition] = React.useTransition();
   const [preview, setPreview] = React.useState<string | null>(null);
@@ -85,18 +101,26 @@ export function ChartEditor({
     return () => clearTimeout(timer);
   }, [values.spec, values.bindings]);
 
+  const dirty = JSON.stringify(values) !== JSON.stringify(saved);
+  useUnsavedGuard(dirty);
+  const draft = useLocalDraft(`admin-draft:chart:${initial.id ?? "new"}`, values, saved);
+
   function save() {
+    const next = values;
     startTransition(async () => {
-      const result = await upsertChart(values);
+      const result = await upsertChart(next);
       if (!result.ok) {
         toast.error(result.error);
         return;
       }
+      setSaved(next);
       toast.success("Chart saved");
-      if (!values.id && result.id) router.replace(`/admin/charts/${result.id}`);
+      if (!next.id && result.id) router.replace(`/admin/charts/${result.id}`);
       else router.refresh();
     });
   }
+
+  useShortcuts({ s: save });
 
   const bindings = Object.entries(values.bindings);
   const mainDataset = datasets.find(
@@ -158,139 +182,101 @@ export function ChartEditor({
     );
   }
 
-  return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {values.id ? values.title || "Chart" : "New chart"}
-        </h1>
-        <div className="flex items-center gap-2">
-          {values.id ? (
-            <DeleteButton
-              label="Chart"
-              description="Any article still referencing this slug will show a placeholder."
-              action={() => deleteChart(values.id!)}
-              redirectTo="/admin/charts"
-            />
-          ) : null}
-          <Button size="sm" onClick={save} disabled={pending}>
-            {pending ? <Spinner /> : null} Save
-          </Button>
-        </div>
-      </div>
+  // The form edits the spec in place: it reads the mark and the x / y
+  // fields out of the JSON and writes them back, leaving the rest alone.
+  const parsed = React.useMemo(() => {
+    try {
+      return JSON.parse(values.spec) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  }, [values.spec]);
+  const markType = parsed
+    ? typeof parsed.mark === "string"
+      ? parsed.mark
+      : ((parsed.mark as { type?: string } | undefined)?.type ?? "")
+    : "";
+  const encoding = (parsed?.encoding ?? {}) as Record<string, { field?: string } | undefined>;
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Label htmlFor="title">Title</Label>
-          <Input
-            id="title"
-            value={values.title}
-            onChange={(event) => {
-              set("title", event.target.value);
-              if (!slugTouched) set("slug", slugify(event.target.value));
-            }}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="slug">Slug</Label>
-          <Input
-            id="slug"
-            value={values.slug}
-            onChange={(event) => {
-              setSlugTouched(true);
-              set("slug", event.target.value);
-            }}
-            className="font-mono"
-          />
-          <p className="text-xs text-muted-foreground">
-            Used in MDX as <code>&lt;Chart slug=&quot;{values.slug || "…"}&quot; /&gt;</code>
-          </p>
-        </div>
-        <div className="grid gap-2 sm:col-span-2">
-          <Label htmlFor="caption">Caption</Label>
-          <Textarea
-            id="caption"
-            rows={2}
-            value={values.caption}
-            onChange={(event) => set("caption", event.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">
-            A caption written in the MDX overrides this one.
-          </p>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="status">Status</Label>
-          <Select
-            value={values.status}
-            onValueChange={(value) => set("status", value as ChartInput["status"])}
-          >
-            <SelectTrigger id="status">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="draft">Draft</SelectItem>
-              <SelectItem value="published">Published</SelectItem>
-              <SelectItem value="archived">Archived</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+  function setEncodingField(channel: "x" | "y" | "color", field: string) {
+    if (!parsed) return;
+    const next = { ...parsed, encoding: { ...encoding } } as Record<string, unknown> & {
+      encoding: Record<string, unknown>;
+    };
+    if (!field) delete next.encoding[channel];
+    else {
+      const column = mainDataset?.columns.find((c) => c.key === field);
+      const type =
+        column?.type === "number" || column?.type === "integer"
+          ? "quantitative"
+          : column?.type === "date"
+            ? "temporal"
+            : "nominal";
+      next.encoding[channel] = {
+        ...(encoding[channel] ?? {}),
+        field,
+        type,
+        ...(column && channel !== "color" ? { title: column.label } : {}),
+      };
+    }
+    set("spec", JSON.stringify(next, null, 2));
+  }
 
-      <section className="space-y-3 rounded-lg border p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="font-medium">Datasets</h2>
-            <p className="text-sm text-muted-foreground">
-              The name is what the spec refers to: <code>{"{ name: 'main' }"}</code>.
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              setValues((previous) => ({
-                ...previous,
-                bindings: {
-                  ...previous.bindings,
-                  [`data${Object.keys(previous.bindings).length + 1}`]: {
-                    slug: datasets[0]?.slug ?? "",
-                    version: null,
-                  },
-                },
-              }))
-            }
-          >
-            <Plus className="size-4" /> Bind
-          </Button>
-        </div>
+  const panes = [
+    { value: "data" as const, label: "Data" },
+    { value: "chart" as const, label: "Chart" },
+    { value: "spec" as const, label: "Spec" },
+  ];
+  const columns = mainDataset?.columns ?? [];
 
+  const dataPane = (
+    <div className="px-4 sm:px-5">
+      <DetailSection
+        title="Datasets"
+        note="by name in the spec"
+      >
         {bindings.map(([name, binding]) => (
-          <div key={name} className="flex flex-wrap items-center gap-2">
-            <Input
-              value={name}
-              onChange={(event) =>
-                setValues((previous) => {
-                  const next = { ...previous.bindings };
-                  delete next[name];
-                  next[event.target.value] = binding;
-                  return { ...previous, bindings: next };
-                })
-              }
-              className="h-9 w-40 font-mono"
-            />
+          <div key={name} className="grid gap-1.5 rounded-md border border-border/70 bg-background p-2.5">
+            <div className="flex items-center gap-2">
+              <Input
+                aria-label="Binding name"
+                value={name}
+                onChange={(event) =>
+                  setValues((previous) => {
+                    const next = { ...previous.bindings };
+                    delete next[name];
+                    next[event.target.value] = binding;
+                    return { ...previous, bindings: next };
+                  })
+                }
+                className="h-8 w-28 font-mono text-xs"
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Remove ${name}`}
+                className="ml-auto"
+                onClick={() =>
+                  setValues((previous) => {
+                    const next = { ...previous.bindings };
+                    delete next[name];
+                    return { ...previous, bindings: next };
+                  })
+                }
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            </div>
             <Select
               value={binding.slug}
               onValueChange={(slug) =>
                 setValues((previous) => ({
                   ...previous,
-                  bindings: {
-                    ...previous.bindings,
-                    [name]: { ...binding, slug },
-                  },
+                  bindings: { ...previous.bindings, [name]: { ...binding, slug } },
                 }))
               }
             >
-              <SelectTrigger className="h-9 w-72">
+              <SelectTrigger className="h-8 w-full text-sm">
                 <SelectValue placeholder="Choose a dataset" />
               </SelectTrigger>
               <SelectContent>
@@ -301,77 +287,239 @@ export function ChartEditor({
                 ))}
               </SelectContent>
             </Select>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() =>
-                setValues((previous) => {
-                  const next = { ...previous.bindings };
-                  delete next[name];
-                  return { ...previous, bindings: next };
-                })
-              }
-            >
-              <Trash2 className="size-4" />
-            </Button>
           </div>
         ))}
+        <Button
+          size="sm"
+          variant="outline"
+          className="self-start"
+          onClick={() =>
+            setValues((previous) => ({
+              ...previous,
+              bindings: {
+                ...previous.bindings,
+                [Object.keys(previous.bindings).length === 0
+                  ? "main"
+                  : `data${Object.keys(previous.bindings).length + 1}`]: {
+                  slug: datasets[0]?.slug ?? "",
+                  version: null,
+                },
+              },
+            }))
+          }
+        >
+          <Plus className="size-4" /> Bind a dataset
+        </Button>
+      </DetailSection>
+      {mainDataset ? (
+        <DetailSection title="Columns" note={`in main · ${columns.length}`}>
+          <ul className="grid gap-1 font-mono text-xs">
+            {columns.map((column) => (
+              <li key={column.key} className="flex items-baseline justify-between gap-3">
+                <span className="truncate text-foreground">{column.key}</span>
+                <span className="shrink-0 text-muted-foreground">
+                  {column.type}
+                  {column.format ? ` · ${column.format}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </DetailSection>
+      ) : null}
+    </div>
+  );
 
-        {mainDataset ? (
-          <p className="font-mono text-xs text-muted-foreground">
-            main: {mainDataset.columns.map((column) => column.key).join(", ")}
+  const chartPane = (
+    <div className="flex flex-col gap-4 px-4 py-5 sm:px-6">
+      <textarea
+        aria-label="Title"
+        rows={1}
+        value={values.title}
+        placeholder="Chart title"
+        onChange={(event) => {
+          set("title", event.target.value);
+          if (!slugTouched) set("slug", slugify(event.target.value));
+        }}
+        className="field-sizing-content w-full resize-none bg-transparent font-serif text-[22px] leading-tight font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50"
+      />
+      <div className="relative min-h-64 rounded-lg border border-border/70 bg-background p-3">
+        {preview ? (
+          <div
+            className={
+              "overflow-x-auto [&>svg]:h-auto [&>svg]:max-w-full" + (previewError ? " opacity-40" : "")
+            }
+            dangerouslySetInnerHTML={{ __html: preview }}
+          />
+        ) : (
+          <p className="grid h-56 place-items-center font-mono text-xs text-muted-foreground">
+            The chart draws here once the spec renders.
+          </p>
+        )}
+        {previewError ? (
+          <p className="absolute inset-x-3 bottom-3 rounded-md border border-destructive/40 bg-background/95 p-2.5 font-mono text-xs break-words text-destructive">
+            {previewError}
           </p>
         ) : null}
-      </section>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-medium">Spec</h2>
-            <span className="text-xs text-muted-foreground">start from</span>
-            {(["line", "bar", "area", "point"] as const).map((mark) => (
-              <Button
-                key={mark}
-                size="sm"
-                variant="outline"
-                onClick={() => applyStarter(mark)}
-              >
-                {mark}
-              </Button>
-            ))}
-          </div>
-          <Textarea
-            value={values.spec}
-            onChange={(event) => set("spec", event.target.value)}
-            rows={26}
-            spellCheck={false}
-            className="font-mono text-xs"
-          />
-          <p className="text-xs text-muted-foreground">
-            Vega-Lite v6. Size, padding, fonts and colours come from the site
-            config, so a spec should not set them.
-          </p>
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="font-medium">Preview</h2>
-          {previewError ? (
-            <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 font-mono text-xs break-words text-destructive">
-              {previewError}
-            </p>
-          ) : null}
-          {preview ? (
-            <div
-              className="overflow-x-auto rounded-lg border bg-card/40 p-2 [&>svg]:h-auto [&>svg]:max-w-full"
-              dangerouslySetInnerHTML={{ __html: preview }}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              The preview renders here.
-            </p>
-          )}
-        </section>
       </div>
+      <Field label="Caption" aside="MDX can override it">
+        <textarea
+          rows={2}
+          value={values.caption}
+          onChange={(event) => set("caption", event.target.value)}
+          className="field-sizing-content min-h-14 w-full resize-none rounded-md border border-input bg-background px-3 py-2 font-serif text-sm italic outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        />
+      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Slug">
+          <Input
+            value={values.slug}
+            onChange={(event) => {
+              setSlugTouched(true);
+              set("slug", event.target.value);
+            }}
+            className="font-mono text-sm"
+          />
+        </Field>
+        <Field label="Status">
+          <Segmented
+            className="flex w-full [&>button]:flex-1"
+            value={values.status}
+            onChange={(status) => set("status", status)}
+            options={[
+              { value: "draft", label: "Draft" },
+              { value: "published", label: "Live" },
+              { value: "archived", label: "Archived" },
+            ]}
+          />
+        </Field>
+      </div>
+      <p className="font-mono text-[11px] text-muted-foreground">
+        In MDX: <code className="text-foreground">&lt;Chart slug=&quot;{values.slug || "…"}&quot; /&gt;</code>
+      </p>
+      {values.id ? (
+        <div className="self-start">
+          <DeleteButton
+            label="Chart"
+            description="Any article still referencing this slug will show a placeholder."
+            action={() => deleteChart(values.id!)}
+            redirectTo="/admin/charts"
+          />
+        </div>
+      ) : null}
     </div>
+  );
+
+  const fieldSelect = (channel: "x" | "y" | "color", optional = false) => (
+    <Select
+      value={encoding[channel]?.field ?? (optional ? "__none" : "")}
+      onValueChange={(field) => setEncodingField(channel, field === "__none" ? "" : field)}
+      disabled={!parsed || columns.length === 0}
+    >
+      <SelectTrigger className="h-8 w-full font-mono text-xs">
+        <SelectValue placeholder="column" />
+      </SelectTrigger>
+      <SelectContent>
+        {optional ? <SelectItem value="__none">none</SelectItem> : null}
+        {columns.map((column) => (
+          <SelectItem key={column.key} value={column.key} className="font-mono text-xs">
+            {column.key}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
+  const specPane = (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-2 sm:px-5">
+        <span className="font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+          Spec <span className="tracking-normal normal-case">· Vega-Lite v6</span>
+        </span>
+        <Segmented
+          value={specMode}
+          onChange={setSpecMode}
+          options={[
+            { value: "form", label: "Form" },
+            { value: "json", label: "JSON" },
+          ]}
+        />
+      </div>
+      {specMode === "form" ? (
+        <div className="px-4 sm:px-5">
+          <DetailSection title="Mark" note="starts the spec over">
+            <div className="grid grid-cols-4 gap-1.5">
+              {(["line", "bar", "area", "point"] as const).map((mark) => (
+                <Button
+                  key={mark}
+                  size="sm"
+                  variant={markType === mark ? "default" : "outline"}
+                  onClick={() => applyStarter(mark)}
+                  className="font-mono text-xs"
+                >
+                  {mark}
+                </Button>
+              ))}
+            </div>
+          </DetailSection>
+          <DetailSection title="Encoding" note={mainDataset ? "columns of main" : "bind main first"}>
+            <Field label="x">{fieldSelect("x")}</Field>
+            <Field label="y">{fieldSelect("y")}</Field>
+            <Field label="colour">{fieldSelect("color", true)}</Field>
+            {parsed && !parsed.encoding && Array.isArray(parsed.layer) ? (
+              <p className="text-xs text-muted-foreground">
+                This spec draws {(parsed.layer as unknown[]).length} layers, each with its own encoding. Edit them in JSON.
+              </p>
+            ) : null}
+            {!parsed ? (
+              <p className="text-xs text-destructive">The JSON doesn&apos;t parse, so the form is off. Fix it in JSON.</p>
+            ) : null}
+          </DetailSection>
+          <p className="py-4 text-xs leading-relaxed text-muted-foreground">
+            Size, padding, fonts and colours come from the site, so a spec shouldn&apos;t set them.
+            Anything else the grammar can do goes in JSON.
+          </p>
+        </div>
+      ) : (
+        <textarea
+          aria-label="Spec JSON"
+          value={values.spec}
+          onChange={(event) => set("spec", event.target.value)}
+          spellCheck={false}
+          className="min-h-[60vh] w-full flex-1 resize-none bg-transparent px-4 py-3 font-mono text-xs leading-relaxed outline-none sm:px-5"
+        />
+      )}
+    </div>
+  );
+
+  return (
+    <EditorFrame>
+      <EditorBar
+        backHref="/admin/charts"
+        backLabel="charts"
+        status={saved.id ? saved.status : "draft"}
+        dirty={dirty}
+        savedNote={saved.id ? "saved" : "not saved yet"}
+      >
+        <Button size="sm" onClick={save} disabled={pending}>
+          {pending ? <Spinner /> : null} Save
+        </Button>
+      </EditorBar>
+
+      <div className="border-b border-border/70 px-4 py-2 lg:hidden">
+        <Segmented className="flex w-full [&>button]:flex-1" value={pane} onChange={setPane} options={panes} />
+      </div>
+
+      <DraftBanner draft={draft} onRestore={setValues} />
+
+      <div className="grid flex-1 bg-card/40 lg:grid-cols-[260px_minmax(0,1fr)_340px]">
+        <div className={(pane === "data" ? "" : "hidden ") + "lg:block lg:border-r lg:border-border/70"}>
+          {dataPane}
+        </div>
+        <div className={(pane === "chart" ? "" : "hidden ") + "min-w-0 lg:block"}>{chartPane}</div>
+        <div className={(pane === "spec" ? "" : "hidden ") + "lg:block lg:border-l lg:border-border/70"}>
+          {specPane}
+        </div>
+      </div>
+    </EditorFrame>
   );
 }

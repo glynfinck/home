@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PostEditor } from "@/components/admin/post-editor";
 import {
   adminGetPost,
+  adminListCharts,
   adminListPapers,
   adminTagOptions,
 } from "@/lib/data/admin";
@@ -13,9 +14,10 @@ export default async function EditPostPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [post, papers, tagOptions, stackOptions] = await Promise.all([
+  const [post, papers, charts, tagOptions, stackOptions] = await Promise.all([
     adminGetPost(id),
     adminListPapers(),
+    adminListCharts(),
     adminTagOptions("topics"),
     adminTagOptions("stack"),
   ]);
@@ -36,7 +38,8 @@ export default async function EditPostPage({
         published_at: post.published_at,
         paperIds: post.paperIds,
       }}
-      papers={papers.map((p) => ({ id: p.id, title: p.title }))}
+      papers={papers.map((p) => ({ id: p.id, slug: p.slug, title: p.title, abstract: p.abstract }))}
+      charts={charts.map((c) => ({ slug: c.slug, title: c.title }))}
       tagOptions={tagOptions}
       stackOptions={stackOptions}
     />
