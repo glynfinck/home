@@ -1,16 +1,28 @@
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 
-import { CACHE_TAGS } from "@/lib/data/settings";
+import { ALL_CACHE_TAGS, CACHE_TAGS } from "@/lib/data/settings";
 
 /**
  * Cache revalidation webhook.
  *
  * Primary revalidation happens inline in admin server actions; this endpoint
  * is the backup path so edits made directly in Supabase Studio also go live.
- * Point a Supabase Database Webhook (INSERT/UPDATE/DELETE on the content
- * tables) at POST /api/revalidate with an `x-revalidate-secret` header.
+ * The `notify_site_revalidate` database trigger (migration
+ * 20261129190000_revalidate_on_change) calls it after every write to a
+ * content table, sending `{ table }`. A body with no table (or an unknown
+ * one) refreshes everything.
+ *
+ * Accepts `REVALIDATE_SECRET` or `REVALIDATE_DB_SECRET`, so the database can
+ * hold its own secret without rotating the one scripts already use.
  */
+
+function authorized(secret: string | null): boolean {
+  if (!secret) return false;
+  return [process.env.REVALIDATE_SECRET, process.env.REVALIDATE_DB_SECRET].some(
+    (expected) => !!expected && secret === expected,
+  );
+}
 
 const TABLE_TAGS: Record<string, string[]> = {
   site_settings: [CACHE_TAGS.settings],
@@ -24,11 +36,12 @@ const TABLE_TAGS: Record<string, string[]> = {
   datasets: [CACHE_TAGS.datasets, CACHE_TAGS.charts],
   dataset_versions: [CACHE_TAGS.datasets, CACHE_TAGS.charts],
   charts: [CACHE_TAGS.charts],
+  chart_datasets: [CACHE_TAGS.charts],
 };
 
 export async function POST(request: Request) {
   const secret = request.headers.get("x-revalidate-secret");
-  if (!process.env.REVALIDATE_SECRET || secret !== process.env.REVALIDATE_SECRET) {
+  if (!authorized(secret)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
@@ -38,11 +51,8 @@ export async function POST(request: Request) {
     old_record?: { slug?: string };
   };
 
-  const tags = new Set<string>(
-    body.table
-      ? (TABLE_TAGS[body.table] ?? [])
-      : Object.values(TABLE_TAGS).flat(),
-  );
+  const known = !!body.table && body.table in TABLE_TAGS;
+  const tags = new Set<string>(known ? TABLE_TAGS[body.table!] : ALL_CACHE_TAGS);
 
   // Per-slug tags so a single post/paper edit doesn't refetch whole lists
   for (const slug of [body.record?.slug, body.old_record?.slug]) {
@@ -57,6 +67,8 @@ export async function POST(request: Request) {
   // { expire: 0 } = immediate hard expiry — the very next request refetches.
   // ("max" would be stale-while-revalidate: one request behind.)
   for (const tag of tags) revalidateTag(tag, { expire: 0 });
+  // A full refresh also drops every rendered page, not only the data under it
+  if (!known) revalidatePath("/", "layout");
 
   return NextResponse.json({ revalidated: [...tags] });
 }

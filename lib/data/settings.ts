@@ -26,6 +26,20 @@ export const CACHE_TAGS = {
   dataset: (slug: string) => `dataset:${slug}`,
 } as const;
 
+/**
+ * Every list-level tag. Each per-slug cache entry also carries its list tag
+ * (`post:x` is tagged `posts` too), so expiring these expires everything.
+ */
+export const ALL_CACHE_TAGS = [
+  CACHE_TAGS.settings,
+  CACHE_TAGS.projects,
+  CACHE_TAGS.posts,
+  CACHE_TAGS.research,
+  CACHE_TAGS.tagKinds,
+  CACHE_TAGS.charts,
+  CACHE_TAGS.datasets,
+] as const;
+
 const getRawSettingsCached = unstable_cache(
   async (): Promise<Record<string, unknown>> => {
     const { data, error } = await supabasePublic

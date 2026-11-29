@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { AdminExit, AdminMobileNav, AdminTree } from "@/components/admin/admin-nav";
 import { AdminStatusLine } from "@/components/admin/admin-chrome";
+import { RefreshSiteButton } from "@/components/admin/refresh-site-button";
 import { Wordmark } from "@/components/site/wordmark";
 import { adminNavCounts } from "@/lib/data/admin";
 import { SelfExclusion } from "@/components/admin/self-exclusion";
@@ -68,6 +69,7 @@ export default async function AdminLayout({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-md sm:px-6">
           <Wordmark />
+          <RefreshSiteButton />
           <AdminMobileNav counts={counts} />
         </header>
         <div className="admin-grid min-h-0 flex-1 overflow-y-auto">
