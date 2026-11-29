@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { AnalyticsBodySkeleton } from "@/components/admin/admin-skeletons";
 import {
   ANALYTICS_RANGES,
   analyticsDays,
@@ -21,20 +23,6 @@ export default async function AnalyticsPage({
   searchParams: Promise<{ days?: string }>;
 }) {
   const days = analyticsDays((await searchParams).days);
-  const [visits, downloads, links] = await Promise.all([
-    adminGetVisits(days),
-    adminGetAnalytics(days),
-    adminListShareLinks(),
-  ]);
-  const labels = new Map(links.map((l) => [l.code, l.label]));
-  const change =
-    visits.previousWeek > 0
-      ? Math.round(
-          ((visits.lastWeek - visits.previousWeek) / visits.previousWeek) * 100,
-        )
-      : null;
-  const totalDownloads =
-    downloads.recentPaperDownloads + downloads.recentResumeDownloads;
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -58,6 +46,35 @@ export default async function AnalyticsPage({
         </Tabs>
       </div>
 
+      {/* Switching the range keeps you on this route, so the route's
+          loading.tsx does not show again. Keyed on the range, this boundary
+          is a new one for each, so the header and tabs switch at once and
+          the numbers below fall back to their skeleton while they load. */}
+      <Suspense key={days} fallback={<AnalyticsBodySkeleton />}>
+        <AnalyticsBody days={days} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function AnalyticsBody({ days }: { days: number }) {
+  const [visits, downloads, links] = await Promise.all([
+    adminGetVisits(days),
+    adminGetAnalytics(days),
+    adminListShareLinks(),
+  ]);
+  const labels = new Map(links.map((l) => [l.code, l.label]));
+  const change =
+    visits.previousWeek > 0
+      ? Math.round(
+          ((visits.lastWeek - visits.previousWeek) / visits.previousWeek) * 100,
+        )
+      : null;
+  const totalDownloads =
+    downloads.recentPaperDownloads + downloads.recentResumeDownloads;
+
+  return (
+    <>
       <section className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/70 bg-border/70 lg:grid-cols-4">
         <Kpi
           i={0}
@@ -162,7 +179,7 @@ export default async function AnalyticsPage({
           empty="Country comes from the edge, so it only appears in production."
         />
       </div>
-    </div>
+    </>
   );
 }
 

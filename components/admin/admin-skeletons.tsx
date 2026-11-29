@@ -235,10 +235,23 @@ export function OverviewSkeleton() {
   );
 }
 
-/** Analytics below its header: the KPI strip, the chart and four rankings. */
-export function AnalyticsBodySkeleton() {
+/**
+ * Analytics below its header: the KPI strip, the chart and four rankings.
+ * Shown by the route's loading state, and on its own when you switch the
+ * range, where the header above stays put and this region announces itself.
+ */
+export function AnalyticsBodySkeleton({
+  announce = true,
+}: {
+  announce?: boolean;
+}) {
   return (
     <>
+      {announce ? (
+        <span role="status" className="sr-only">
+          Loading
+        </span>
+      ) : null}
       <section className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/70 bg-border/70 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
           <div key={i} className="grid gap-1.5 bg-card px-4 py-3.5">
