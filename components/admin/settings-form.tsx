@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { Segmented } from "@/components/admin/editor-shell";
 import { MdxField } from "@/components/admin/mdx-field";
 import { ResumeUploadField } from "@/components/admin/upload-fields";
 import { saveSettings } from "@/lib/actions/admin";
@@ -108,8 +109,8 @@ export function ProfileSettingsForm({ initial }: { initial: ProfileSettings }) {
   }
 
   return (
-    <section className="rounded-lg border p-5">
-      <h2 className="font-medium tracking-tight">Profile</h2>
+    <section className="admin-rise rounded-lg border border-border/70 bg-card/70 p-5">
+      <h2 className="font-mono text-[11px] font-medium tracking-wider uppercase">Profile</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Drives the hero, about page, and footer.
       </p>
@@ -252,8 +253,8 @@ export function SocialLinksForm({ initial }: { initial: SocialLink[] }) {
   }
 
   return (
-    <section className="rounded-lg border p-5">
-      <h2 className="font-medium tracking-tight">Social links</h2>
+    <section className="admin-rise rounded-lg border border-border/70 bg-card/70 p-5">
+      <h2 className="font-mono text-[11px] font-medium tracking-wider uppercase">Social links</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Shown in the footer, hero, and about page.
       </p>
@@ -341,8 +342,8 @@ export function SeoSettingsForm({ initial }: { initial: SeoSettings }) {
   }
 
   return (
-    <section className="rounded-lg border p-5">
-      <h2 className="font-medium tracking-tight">SEO</h2>
+    <section className="admin-rise rounded-lg border border-border/70 bg-card/70 p-5">
+      <h2 className="font-mono text-[11px] font-medium tracking-wider uppercase">SEO</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Default metadata for every page.
       </p>
@@ -381,6 +382,28 @@ export function SeoSettingsForm({ initial }: { initial: SeoSettings }) {
             className="font-mono text-sm"
           />
         </div>
+        <div className="grid gap-1.5">
+          <span className="font-mono text-[11px] text-muted-foreground uppercase">
+            Search result preview
+          </span>
+          <div className="rounded-md border border-border/70 bg-background p-3">
+            <p className="truncate font-mono text-xs text-muted-foreground">
+              {values.url.replace(/^https?:\/\//, "") || "glyn.dev"}
+            </p>
+            <p className="mt-0.5 truncate text-[17px] text-[#1a0dab] dark:text-[#8ab4f8]">
+              {values.default_title || "Untitled"}
+            </p>
+            <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+              {values.description || "No description."}
+            </p>
+            <p className="mt-2 font-mono text-[11px] text-muted-foreground">
+              a post&apos;s tab reads:{" "}
+              <span className="text-foreground">
+                {(values.title_template || "%s").replace("%s", "Post title")}
+              </span>
+            </p>
+          </div>
+        </div>
         <div>
           <Button
             size="sm"
@@ -392,5 +415,38 @@ export function SeoSettingsForm({ initial }: { initial: SeoSettings }) {
         </div>
       </div>
     </section>
+  );
+}
+
+/** About · Links · SEO, one form at a time. All three stay mounted so a
+ * half-edited tab keeps its changes when you look at another. */
+export function SettingsTabs({
+  about,
+  links,
+  seo,
+}: {
+  about: React.ReactNode;
+  links: React.ReactNode;
+  seo: React.ReactNode;
+}) {
+  const [tab, setTab] = React.useState<"about" | "links" | "seo">("about");
+  return (
+    <div>
+      <Segmented
+        className="flex w-full sm:inline-flex sm:w-auto [&>button]:flex-1"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "about", label: "About" },
+          { value: "links", label: "Links" },
+          { value: "seo", label: "SEO" },
+        ]}
+      />
+      <div className="mt-5">
+        <div hidden={tab !== "about"}>{about}</div>
+        <div hidden={tab !== "links"}>{links}</div>
+        <div hidden={tab !== "seo"}>{seo}</div>
+      </div>
+    </div>
   );
 }

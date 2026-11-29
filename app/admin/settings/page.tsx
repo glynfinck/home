@@ -1,6 +1,7 @@
 import {
   ProfileSettingsForm,
   SeoSettingsForm,
+  SettingsTabs,
   SocialLinksForm,
 } from "@/components/admin/settings-form";
 import { adminGetSettings } from "@/lib/data/admin";
@@ -25,10 +26,12 @@ export default async function AdminSettingsPage() {
         title="Settings"
         description="Everything here goes live without a redeploy."
       />
-      <div className="mt-6 space-y-6">
-        <ProfileSettingsForm initial={profile} />
-        <SocialLinksForm initial={socialLinks} />
-        <SeoSettingsForm initial={seo} />
+      <div className="mt-6">
+        <SettingsTabs
+          about={<ProfileSettingsForm initial={profile} />}
+          links={<SocialLinksForm initial={socialLinks} />}
+          seo={<SeoSettingsForm initial={seo} />}
+        />
       </div>
     </div>
   );
