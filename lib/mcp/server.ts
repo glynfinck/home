@@ -155,10 +155,11 @@ const metadataUrl = () => `${siteOrigin()}/.well-known/oauth-protected-resource/
  * call, not by scopes.
  */
 export function protectedResource() {
-  const supabase = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
   return {
     resource: `${siteOrigin()}/mcp`,
-    authorization_servers: [`${supabase}/auth/v1`],
+    // glyn.dev itself: its metadata names Supabase Auth's endpoints, and
+    // registration through its own gatekeeper (lib/mcp/oauth.ts).
+    authorization_servers: [siteOrigin()],
     bearer_methods_supported: ["header"],
     scopes_supported: ["openid", "email", "profile", "offline_access"],
     resource_name: "glyn.dev admin",

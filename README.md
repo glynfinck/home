@@ -262,7 +262,9 @@ Every admin change is a named operation in `lib/ops/` (`save_post`, `upload_medi
 
 Optional lock: set `MCP_CLIENT_IDS` (comma-separated OAuth client ids, e.g. Claude's once it has registered) and the consent page and `/mcp` let in only those apps, so a look-alike app can't be allowed even from a phishing link. Unset, any registered app may ask, and only the admin can allow it.
 
-Production needs Supabase's OAuth server on once: Authentication → OAuth Server → enable, allow dynamic client registration, authorization path `/oauth/consent` (the local stack has it in `supabase/config.toml`). The Site URL must be `https://glyn.dev`.
+Apps register through glyn.dev, not Supabase: `/.well-known/oauth-authorization-server` names Supabase's sign-in and token endpoints with registration at `/oauth/register` (`lib/mcp/oauth.ts`), which only takes apps that send people back to Claude (`claude.ai`/`claude.com` `/api/mcp/auth_callback`) or to a loopback address, reuses an existing entry for the same public app, and adds at most 10 new entries an hour.
+
+Production needs Supabase's OAuth server on once: Authentication → OAuth Server → enable, dynamic client registration **off**, authorization path `/oauth/consent` (the local stack has it in `supabase/config.toml`). The Site URL must be `https://glyn.dev`.
 
 ## Project layout
 
