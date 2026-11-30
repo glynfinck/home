@@ -1,8 +1,14 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Shared shell for every figure: title, plot slot, optional controls, caption,
- * and a `<details>` data table.
+ * Shared shell for every figure, in the editorial manner of the FT and
+ * Datawrapper: a rule across the top instead of a card, the running figure
+ * number as an eyebrow, the title as a headline, and the caption as a dek
+ * above the plot rather than a footnote below it. The reader learns what the
+ * chart says before reading it, and nothing boxes the plot in on a phone.
+ *
+ * Under the plot sit the key (if any), the controls (if any), and one quiet
+ * line with the source and a "Get the data" toggle.
  *
  * The table is not an afterthought. It is the accessible equivalent of the
  * plot for screen readers, the fallback when the SVG can't be perceived, and
@@ -44,51 +50,57 @@ export function ChartFrame({
       // blocks are <figure>s too and do not carry this.
       data-figure
       className={cn(
-        "my-8 rounded-lg border border-border/60 bg-card/40 not-prose",
+        "my-10 border-t border-foreground pt-3 not-prose",
         className,
       )}
     >
-      <div className="border-b border-border/60 px-4 py-3">
-        {/* `figure-label` prefixes the running figure number (globals.css). */}
-        <p className="figure-label text-sm font-medium tracking-tight text-foreground">
+      <figcaption>
+        {/* `figure-label` puts the running figure number above the title
+            (globals.css). */}
+        <p className="figure-label text-[17px] leading-snug font-semibold tracking-tight text-balance text-foreground">
           {title}
         </p>
-      </div>
+        {caption ? (
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+            {caption}
+          </p>
+        ) : null}
+      </figcaption>
 
-      <div className="px-2 pt-4 sm:px-4">{children}</div>
+      {readout ? <div className="mt-1">{readout}</div> : null}
 
-      {readout ? <div className="px-4 pb-1 sm:px-4">{readout}</div> : null}
+      {/* `touch-action: pan-y` hands a sideways finger drag to the chart's
+          crosshair while a vertical one still scrolls the page. */}
+      <div className="mt-4 touch-pan-y">{children}</div>
 
       {/* Brings its own spacing, so a phone-only key leaves nothing behind
           on wider screens. See ChartLegend. */}
       {legend}
 
-      {controls ? (
-        <div className="border-t border-border/60 px-4 py-4 print:hidden">
-          {controls}
-        </div>
-      ) : null}
+      {controls ? <div className="mt-4 print:hidden">{controls}</div> : null}
 
-      {caption || source || table ? (
-        <figcaption className="space-y-3 border-t border-border/60 px-4 py-3 text-sm text-muted-foreground">
-          {caption ? <p>{caption}</p> : null}
+      {source || table ? (
+        <details className="group mt-3 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+          <summary
+            className={cn(
+              "flex list-none flex-wrap items-baseline justify-between gap-x-4 gap-y-1 [&::-webkit-details-marker]:hidden",
+              table ? "cursor-pointer" : "pointer-events-none",
+            )}
+          >
+            <span>{source ? `Source: ${source}` : null}</span>
+            {table ? (
+              <span className="font-mono tracking-widest text-brand uppercase print:hidden">
+                <span className="group-open:hidden">Get the data</span>
+                <span className="hidden group-open:inline">Hide the data</span>
+              </span>
+            ) : null}
+          </summary>
           {table ? (
-            <details className="group print:hidden">
-              <summary className="cursor-pointer list-none font-mono text-xs tracking-widest text-brand uppercase [&::-webkit-details-marker]:hidden">
-                <span className="group-open:hidden">Show data</span>
-                <span className="hidden group-open:inline">Hide data</span>
-              </summary>
-              <div className="mt-3 max-h-80 overflow-auto rounded-md border border-border/60">
-                {table}
-              </div>
-            </details>
+            <div className="mt-3 max-h-80 overflow-auto rounded-md border border-border/60 print:hidden">
+              {table}
+            </div>
           ) : null}
-          {source ? (
-            <p className="font-mono text-xs text-muted-foreground/80">
-              Source: {source}
-            </p>
-          ) : null}
-        </figcaption>
+        </details>
       ) : null}
     </figure>
   );

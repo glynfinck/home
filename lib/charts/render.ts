@@ -204,29 +204,38 @@ export function prepareSpec(
     // Named datasets, so a layered spec can reference more than one and the
     // spec itself stays free of literal values.
     datasets,
-    config: {
-      ...CHART_CONFIG,
-      // Axis titles are the last thing whose position Vega derives from
-      // measured label bounds: without pinning, the y title slides 22px
-      // sideways when the text estimate changes. Pinned here rather than in
-      // the stored spec because the coordinates are breakpoint geometry.
-      axisX: {
-        titleX: inner.width / 2,
-        titleY: geometry.padding.bottom - 2,
-        titleAngle: 0,
-        titleAlign: "center",
-        titleBaseline: "bottom",
-      },
-      axisY: {
-        titleX: -(geometry.padding.left - 10),
-        titleY: inner.height / 2,
-        titleAngle: -90,
-        titleAlign: "center",
-        titleBaseline: "bottom",
-      },
-      ...((spec.config as Record<string, unknown>) ?? {}),
-    },
+    config: withAxisDefaults(
+      CHART_CONFIG,
+      (spec.config as Record<string, unknown> | undefined) ?? {},
+    ),
   };
+}
+
+/**
+ * The site's axis placement, under whatever the spec's own config says.
+ *
+ * Y labels sit inside the plot, left-aligned on top of their grid lines
+ * (`labelBaseline: bottom`, nudged up 3px), which is why the breakpoints have
+ * no left gutter. Merged key by key rather than replaced, so a spec that sets
+ * one `axisY` option does not silently drop the rest of the placement.
+ */
+function withAxisDefaults(
+  base: typeof CHART_CONFIG,
+  own: Record<string, unknown>,
+): Record<string, unknown> {
+  const axisX = {
+    labelFlush: true,
+    ...((own.axisX as Record<string, unknown>) ?? {}),
+  };
+  const axisY = {
+    labelAlign: "left",
+    labelBaseline: "bottom",
+    labelPadding: 0,
+    labelOffset: -3,
+    labelBound: false,
+    ...((own.axisY as Record<string, unknown>) ?? {}),
+  };
+  return { ...base, ...own, axisX, axisY };
 }
 
 function pickPadding(value: unknown): Partial<Record<"left" | "top" | "right" | "bottom", number>> {
@@ -256,14 +265,33 @@ function withoutHitLayers(spec: Record<string, unknown>): Record<string, unknown
   const layers = spec.layer;
   if (!Array.isArray(layers)) return spec;
 
-  const visible = layers.filter((layer) => {
+  const isHit = (layer: unknown) => {
     const mark = (layer as { mark?: unknown }).mark;
-    return !(
-      mark &&
+    return (
+      !!mark &&
       typeof mark === "object" &&
       (mark as { opacity?: number }).opacity === 0
     );
-  });
+  };
+
+  // A hit layer usually carries the crosshair's `hover` param, and the rule
+  // and focus dot that follow the pointer filter on it. Those draw nothing
+  // until someone points, so they go too: left behind, they would name a
+  // param that no longer exists and the compile would fail.
+  const params = new Set<string>();
+  for (const layer of layers.filter(isHit)) {
+    for (const param of (layer as { params?: { name?: unknown }[] }).params ?? []) {
+      if (typeof param.name === "string") params.add(param.name);
+    }
+  }
+  const usesDroppedParam = (layer: unknown) =>
+    [...params].some((name) =>
+      JSON.stringify(layer).includes(`"param":${JSON.stringify(name)}`),
+    );
+
+  const visible = layers.filter(
+    (layer) => !isHit(layer) && !usesDroppedParam(layer),
+  );
 
   return visible.length === layers.length ? spec : { ...spec, layer: visible };
 }

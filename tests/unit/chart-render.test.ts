@@ -121,11 +121,13 @@ describe("figure specs render", () => {
     const data = chartData(bindings);
 
     const wide = await renderSvg(spec, data, "wide");
-    expect(wide).toContain("optimal exit b*");
+    for (const name of ["Exit, b*", "Mean, θ", "Entry, d*"]) {
+      expect(wide).toContain(name);
+    }
 
     const narrow = await renderSvg(spec, data, "narrow");
-    expect(narrow).not.toContain("optimal exit b*");
-    for (const tag of [">b*<", ">d*<", ">θ<", ">enter<", ">exit<"]) {
+    expect(narrow).not.toContain("Exit, b*");
+    for (const tag of [">b*<", ">d*<", ">θ<", ">Enter<", ">Exit<"]) {
       expect(narrow).toContain(tag);
     }
   });
@@ -168,15 +170,16 @@ describe("figure specs render", () => {
     expect(svg).not.toContain("NaN");
   });
 
-  it("draws every decade label on the log axis, with an ASCII minus", async () => {
+  it("draws the decade labels on the log axis as powers of ten", async () => {
     const { spec, bindings } = chart("pairs-crossover");
     const svg = await renderSvg(spec, chartData(bindings), "wide");
 
-    for (const decade of [-13, -11, -9, -7, -5, -3, -1]) {
-      expect(svg).toContain(`1e${decade}`);
+    // Units ride on the top label instead of a rotated axis title.
+    for (const label of ["10⁻¹³", "10⁻¹⁰", "10⁻⁷", "10⁻⁴", "10⁻¹ rel. error"]) {
+      expect(svg).toContain(label);
     }
-    // d3-format's default is U+2212, which would disagree with the hyphen in
-    // the data table and the prose directly beneath the figure.
+    // d3-format's default minus is U+2212, which would disagree with the
+    // hyphen in the data table and the prose directly beneath the figure.
     expect(svg).not.toContain("−");
   });
 

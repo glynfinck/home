@@ -275,7 +275,11 @@ export const chartSchema = z.object({
         "Phones get a 360px copy: usermeta.narrow is a JSON merge patch applied to that copy only " +
         "(on arrays such as layer, {\"2\": null} removes an element and an index past the end appends one; " +
         "padding widens the margins), and usermeta.legend {items: [{label, symbol?, mark?: line|dashed|dot|bar|rule, color?}], on?: narrow|always} " +
-        "draws a key under the plot, by default on phones only",
+        "draws a key under the plot, by default on phones only. " +
+        "House style: no axis titles (title: null); y labels sit inside the plot and the top one carries the unit " +
+        "(labelExpr such as \"datum.value === 2000 ? '$2k net' : ...\"); label line ends directly instead of a legend; " +
+        "for a hover crosshair add an opacity-0 point layer with a nearest-x `hover` param and the tooltip, " +
+        "plus a rule and focus dots filtered on {param: 'hover', empty: false}",
     ),
   bindings: z
     .record(z.string(), bindingSchema)

@@ -17,13 +17,13 @@ import { BREAKPOINTS } from "@/lib/charts/geometry";
 export function ChartPending() {
   return (
     <figure
-      className="my-8 rounded-lg border border-border/60 bg-card/40 not-prose"
+      className="my-10 border-t border-border pt-3 not-prose"
       aria-hidden="true"
     >
-      <div className="border-b border-border/60 px-4 py-3">
-        <Skeleton className="h-5 w-52" />
-      </div>
-      <div className="px-2 pt-4 pb-4 sm:px-4">
+      <Skeleton className="h-3 w-12" />
+      <Skeleton className="mt-2 h-5 w-64 max-w-full" />
+      <Skeleton className="mt-2 h-4 w-full" />
+      <div className="mt-4">
         <Skeleton
           className="w-full sm:hidden"
           style={{ height: BREAKPOINTS.narrow.height }}
@@ -33,10 +33,7 @@ export function ChartPending() {
           style={{ height: BREAKPOINTS.wide.height }}
         />
       </div>
-      <figcaption className="space-y-2 border-t border-border/60 px-4 py-3">
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-3/5" />
-      </figcaption>
+      <Skeleton className="mt-3 h-3 w-48" />
     </figure>
   );
 }

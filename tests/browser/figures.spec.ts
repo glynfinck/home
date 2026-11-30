@@ -129,7 +129,7 @@ test.describe("interactive figure", () => {
 
     // The data table is the non-hover route to the numbers, and the
     // accessible equivalent of the plot.
-    await figure.getByText("Show data").click();
+    await figure.getByText("Get the data").click();
     const table = figure.locator("table");
     await expect(table).toBeVisible();
     await expect(table).toContainText("Win rate");

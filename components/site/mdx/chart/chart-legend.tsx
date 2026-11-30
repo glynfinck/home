@@ -14,7 +14,7 @@ export function ChartLegend({ legend }: { legend: ChartLegendConfig }) {
   return (
     <ul
       className={cn(
-        "flex flex-wrap gap-x-4 gap-y-1.5 px-4 pt-1 pb-3 text-xs text-muted-foreground",
+        "mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground",
         legend.on === "narrow" && "sm:hidden print:hidden",
       )}
     >
