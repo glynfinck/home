@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { ConsentCard } from "@/components/site/oauth-consent";
 import { currentIsAdmin } from "@/lib/actions/guard";
+import { allowedClientIds } from "@/lib/mcp/clients";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -34,6 +35,7 @@ export default async function ConsentPage({
         signedIn={!!user}
         email={user?.email ?? null}
         isAdmin={isAdmin}
+        allowedClients={allowedClientIds()}
       />
     </div>
   );

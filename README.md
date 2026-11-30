@@ -260,6 +260,8 @@ Every admin change is a named operation in `lib/ops/` (`save_post`, `upload_medi
 
 `/mcp` serves one MCP tool per operation, for Claude (Settings → Connectors → Add custom connector → `https://glyn.dev/mcp`). Sign-in is Supabase Auth's OAuth 2.1 server with the consent page at `/oauth/consent`; only the admin account gets in. A delete through MCP waits until it's approved at `/approve/<id>` (URL elicitation, rows in `mcp_approvals`). An app's token can't reach the Data API or Storage on its own (no session can, see API only above), so `/mcp` checks the token and then acts with the service role.
 
+Optional lock: set `MCP_CLIENT_IDS` (comma-separated OAuth client ids, e.g. Claude's once it has registered) and the consent page and `/mcp` let in only those apps, so a look-alike app can't be allowed even from a phishing link. Unset, any registered app may ask, and only the admin can allow it.
+
 Production needs Supabase's OAuth server on once: Authentication → OAuth Server → enable, allow dynamic client registration, authorization path `/oauth/consent` (the local stack has it in `supabase/config.toml`). The Site URL must be `https://glyn.dev`.
 
 ## Project layout

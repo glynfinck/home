@@ -7,6 +7,7 @@ import {
   McpServer,
   UrlElicitationRequiredError,
 } from "@modelcontextprotocol/server";
+import { clientAllowed } from "@/lib/mcp/clients";
 import { revalidatePath, revalidateTag } from "next/cache";
 import type { z } from "zod";
 
@@ -192,6 +193,12 @@ export async function handleMcp(request: Request): Promise<Response> {
   if (!ctx) return challenge("Your sign-in has expired. Sign in again.", "invalid_token");
 
   const client = { clientId: tokenClientId(token) };
+  if (!clientAllowed(client.clientId)) {
+    return Response.json(
+      { error: "forbidden", message: "This app isn't one glyn.dev lets in (MCP_CLIENT_IDS)." },
+      { status: 403 },
+    );
+  }
   const handler = createMcpHandler(() => buildMcpServer(ctx, client));
   return handler.fetch(request);
 }
