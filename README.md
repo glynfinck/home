@@ -18,6 +18,12 @@ Supabase (Postgres + Auth + Storage) · Vercel
   via the `revalidate_site` database trigger (pg_net) → `POST /api/revalidate`
   (secured by `x-revalidate-secret`). The **Refresh site** button in the admin
   header expires everything at once. Time-based ISR (1h) is the safety net.
+- **Every image lives in Media** — an image linked from another site (a
+  `<Figure>`, `<img>` or `![…](…)` in MDX, a cover or page image, a tag
+  logo) is downloaded into the `media` bucket and the link swapped for the
+  copy: on save in the admin, and by `/api/revalidate` after edits made
+  anywhere else (`lib/external-images*.ts`). Commenters' sign-in avatars are
+  the one exception.
 - **Secure PDF downloads** — research PDFs sit in a **private** bucket.
   `GET /api/download/[slug]` verifies the paper is published (RLS), logs the
   download, and 302s to a 60-second signed URL. Free for everyone; the raw

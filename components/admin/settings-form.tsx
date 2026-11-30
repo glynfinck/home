@@ -21,6 +21,7 @@ import { Segmented } from "@/components/admin/editor-shell";
 import { MdxField } from "@/components/admin/mdx-field";
 import { ResumeUploadField } from "@/components/admin/upload-fields";
 import { saveSettings } from "@/lib/actions/admin";
+import { applyCopies, copiedNote, type CopiedImage } from "@/lib/external-images";
 import type {
   ProfileFact,
   ProfileSettings,
@@ -58,14 +59,18 @@ function useSave() {
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
 
-  function save(input: Parameters<typeof saveSettings>[0]) {
+  function save(
+    input: Parameters<typeof saveSettings>[0],
+    onCopied?: (copied: CopiedImage[]) => void,
+  ) {
     startTransition(async () => {
       const result = await saveSettings(input);
       if (!result.ok) {
         toast.error(result.error);
         return;
       }
-      toast.success("Settings saved — live immediately");
+      if (result.copied?.length) onCopied?.(result.copied);
+      toast.success(`Settings saved — live immediately${copiedNote(result.copied)}`);
       router.refresh();
     });
   }
@@ -105,7 +110,8 @@ export function ProfileSettingsForm({ initial }: { initial: ProfileSettings }) {
           text,
         })),
       },
-    });
+      // Outside images in the About body were copied into Media
+    }, (copied) => setValues((v) => applyCopies(v, copied)));
   }
 
   return (

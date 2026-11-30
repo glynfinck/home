@@ -35,6 +35,7 @@ import {
   upsertProject,
   type ProjectInput,
 } from "@/lib/actions/admin";
+import { applyCopies, copiedNote } from "@/lib/external-images";
 import { fetchGithubRepo } from "@/lib/actions/github-repo";
 import type { Project } from "@/lib/data/projects";
 import { slugify } from "@/lib/format";
@@ -90,8 +91,10 @@ export function ProjectEditor({
         toast.error(result.error);
         return;
       }
-      setSaved(next);
-      toast.success("Project saved");
+      // Outside images were copied into Media: show the Media URLs
+      setValues((v) => applyCopies(v, result.copied));
+      setSaved(applyCopies(next, result.copied));
+      toast.success(`Project saved${copiedNote(result.copied)}`);
       if (!next.id && result.id) router.replace(`/admin/projects/${result.id}`);
       else router.refresh();
     });

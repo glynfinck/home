@@ -38,6 +38,7 @@ import {
   upsertPaper,
   type PaperInput,
 } from "@/lib/actions/admin";
+import { applyCopies, copiedNote } from "@/lib/external-images";
 import { slugify } from "@/lib/format";
 import { MAX_HIGHLIGHTS, type Highlight } from "@/lib/highlights";
 
@@ -81,8 +82,10 @@ export function PaperEditor({
         toast.error(result.error);
         return;
       }
-      setSaved(next);
-      toast.success("Paper saved");
+      // Outside images were copied into Media: show the Media URLs
+      setValues((v) => applyCopies(v, result.copied));
+      setSaved(applyCopies(next, result.copied));
+      toast.success(`Paper saved${copiedNote(result.copied)}`);
       if (!next.id && result.id) router.replace(`/admin/research/${result.id}`);
       else router.refresh();
     });

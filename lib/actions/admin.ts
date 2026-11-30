@@ -4,6 +4,8 @@ import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 
 import { ALL_CACHE_TAGS, CACHE_TAGS } from "@/lib/data/settings";
+import type { CopiedImage } from "@/lib/external-images";
+import { ImageCopyError, localizeImages } from "@/lib/external-images-copy";
 import { estimateReadingMinutes } from "@/lib/format";
 import { highlightsSchema } from "@/lib/highlights";
 import { tagKey } from "@/lib/tag-icons";
@@ -15,12 +17,15 @@ import {
 } from "@/lib/settings";
 
 export type ActionResult =
-  | { ok: true; id?: string }
+  // `copied`: outside images that were copied into Media on save, so the
+  // editor can show the Media URLs it now holds.
+  | { ok: true; id?: string; copied?: CopiedImage[] }
   | { ok: false; error: string };
 
 function failure(error: unknown, fallback: string): ActionResult {
   const message =
-    error instanceof Error && /Not auth/.test(error.message)
+    error instanceof ImageCopyError ||
+    (error instanceof Error && /Not auth/.test(error.message))
       ? error.message
       : fallback;
   return { ok: false, error: message };
@@ -59,10 +64,16 @@ export async function upsertPost(input: PostInput): Promise<ActionResult> {
     }
     const { id, paperIds, ...fields } = parsed.data;
 
+    // Outside images are copied into Media, so no page loads from another site
+    const { row: local, copied } = await localizeImages(supabase, fields, {
+      mdx: ["content"],
+      urls: ["cover_image_url"],
+    });
+
     const row = {
-      ...fields,
-      excerpt: fields.excerpt || null,
-      cover_image_url: fields.cover_image_url || null,
+      ...local,
+      excerpt: local.excerpt || null,
+      cover_image_url: local.cover_image_url || null,
       reading_minutes: estimateReadingMinutes(fields.content),
       // First publish stamps published_at automatically
       published_at:
@@ -94,7 +105,7 @@ export async function upsertPost(input: PostInput): Promise<ActionResult> {
     updateTag(CACHE_TAGS.posts);
     updateTag(CACHE_TAGS.post(data.slug));
     updateTag(CACHE_TAGS.research); // "Discussed in" backlinks
-    return { ok: true, id: data.id };
+    return { ok: true, id: data.id, copied };
   } catch (error) {
     return failure(error, "Could not save post");
   }
@@ -147,7 +158,12 @@ export async function upsertProject(
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0].message };
     }
-    const { id, ...fields } = parsed.data;
+    const { id, ...parsedFields } = parsed.data;
+    // Outside images are copied into Media, so no page loads from another site
+    const { row: fields, copied } = await localizeImages(supabase, parsedFields, {
+      mdx: ["content"],
+      urls: ["cover_image_url", "page_image_url"],
+    });
     const row = {
       ...fields,
       description: fields.description || null,
@@ -171,7 +187,7 @@ export async function upsertProject(
 
     updateTag(CACHE_TAGS.projects);
     updateTag(CACHE_TAGS.project(data.slug));
-    return { ok: true, id: data.id };
+    return { ok: true, id: data.id, copied };
   } catch (error) {
     return failure(error, "Could not save project");
   }
@@ -213,7 +229,10 @@ export async function upsertTagKind(
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0].message };
     }
-    const { id, ...fields } = parsed.data;
+    const { id, ...parsedFields } = parsed.data;
+    const { row: fields, copied } = await localizeImages(supabase, parsedFields, {
+      urls: ["icon_url"],
+    });
     // Tags match kinds case-insensitively; stored lowercase like picker tags
     const row = {
       ...fields,
@@ -254,7 +273,7 @@ export async function upsertTagKind(
     }
 
     updateTag(CACHE_TAGS.tagKinds);
-    return { ok: true, id: data.id };
+    return { ok: true, id: data.id, copied };
   } catch (error) {
     return failure(error, "Could not save tag icon");
   }
@@ -335,7 +354,10 @@ export async function upsertPaper(input: PaperInput): Promise<ActionResult> {
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0].message };
     }
-    const { id, ...fields } = parsed.data;
+    const { id, ...parsedFields } = parsed.data;
+    const { row: fields, copied } = await localizeImages(supabase, parsedFields, {
+      mdx: ["content"],
+    });
     const row = {
       ...fields,
       content: fields.content || null,
@@ -363,7 +385,7 @@ export async function upsertPaper(input: PaperInput): Promise<ActionResult> {
     updateTag(CACHE_TAGS.research);
     updateTag(CACHE_TAGS.paper(data.slug));
     updateTag(CACHE_TAGS.posts); // "Referenced research" sections
-    return { ok: true, id: data.id };
+    return { ok: true, id: data.id, copied };
   } catch (error) {
     return failure(error, "Could not save paper");
   }
@@ -442,13 +464,22 @@ export async function saveSettings(
       return { ok: false, error: parsed.error.issues[0].message };
     }
 
+    let value = parsed.data.value;
+    let copied: CopiedImage[] = [];
+    if (parsed.data.key === "profile") {
+      // The About page body is MDX: its outside images go into Media too
+      ({ row: value, copied } = await localizeImages(supabase, parsed.data.value, {
+        mdx: ["about"],
+      }));
+    }
+
     const { error } = await supabase
       .from("site_settings")
-      .upsert({ key: parsed.data.key, value: parsed.data.value });
+      .upsert({ key: parsed.data.key, value });
     if (error) return { ok: false, error: error.message };
 
     updateTag(CACHE_TAGS.settings);
-    return { ok: true };
+    return { ok: true, copied };
   } catch (error) {
     return failure(error, "Could not save settings");
   }

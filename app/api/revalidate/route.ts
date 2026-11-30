@@ -1,7 +1,9 @@
 import { revalidatePath, revalidateTag } from "next/cache";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { ALL_CACHE_TAGS, CACHE_TAGS } from "@/lib/data/settings";
+import { sweepExternalImages } from "@/lib/external-images-copy";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * Cache revalidation webhook.
@@ -15,6 +17,11 @@ import { ALL_CACHE_TAGS, CACHE_TAGS } from "@/lib/data/settings";
  *
  * Accepts `REVALIDATE_SECRET` or `REVALIDATE_DB_SECRET`, so the database can
  * hold its own secret without rotating the one scripts already use.
+ *
+ * After answering, it also looks the changed table over for images that load
+ * from another site and copies them into Media (`sweepExternalImages`). The
+ * admin does that on save; this catches edits made anywhere else. Writing
+ * the copies fires the trigger once more, and that pass finds nothing.
  */
 
 function authorized(secret: string | null): boolean {
@@ -23,6 +30,15 @@ function authorized(secret: string | null): boolean {
     (expected) => !!expected && secret === expected,
   );
 }
+
+// Tables whose rows can hold images
+const IMAGE_TABLES = new Set([
+  "posts",
+  "projects",
+  "research_papers",
+  "tag_kinds",
+  "site_settings",
+]);
 
 const TABLE_TAGS: Record<string, string[]> = {
   site_settings: [CACHE_TAGS.settings],
@@ -69,6 +85,25 @@ export async function POST(request: Request) {
   for (const tag of tags) revalidateTag(tag, { expire: 0 });
   // A full refresh also drops every rendered page, not only the data under it
   if (!known) revalidatePath("/", "layout");
+
+  if (!known || IMAGE_TABLES.has(body.table!)) {
+    after(async () => {
+      if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+      const results = await sweepExternalImages(
+        createAdminClient(),
+        known ? body.table : undefined,
+      );
+      for (const result of results) {
+        if ("error" in result) {
+          console.error(`[images] ${result.table} ${result.id}: ${result.error}`);
+        } else {
+          console.info(
+            `[images] ${result.table} ${result.id}: copied ${result.copied.length} into Media`,
+          );
+        }
+      }
+    });
+  }
 
   return NextResponse.json({ revalidated: [...tags] });
 }

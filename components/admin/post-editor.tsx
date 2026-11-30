@@ -33,6 +33,7 @@ import { MdxWriter, wordCount, type WriterMode } from "@/components/admin/mdx-wr
 import { TagPicker, type TagOption } from "@/components/admin/tag-picker";
 import { ImageUploadField } from "@/components/admin/upload-fields";
 import { deletePost, upsertPost, type PostInput } from "@/lib/actions/admin";
+import { applyCopies, copiedNote } from "@/lib/external-images";
 import { slugify } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -98,9 +99,13 @@ export function PostEditor({
         toast.error(result.error);
         return;
       }
-      setValues(next);
-      setSaved(next);
-      toast.success(next.status === "published" ? "Post updated" : "Draft saved");
+      // Outside images were copied into Media: show the Media URLs
+      const stored = applyCopies(next, result.copied);
+      setValues(stored);
+      setSaved(stored);
+      toast.success(
+        `${next.status === "published" ? "Post updated" : "Draft saved"}${copiedNote(result.copied)}`,
+      );
       if (!next.id && result.id) router.replace(`/admin/posts/${result.id}`);
       else router.refresh();
     });
