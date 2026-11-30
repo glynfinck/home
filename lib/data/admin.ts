@@ -2,18 +2,20 @@ import "server-only";
 
 import { unstable_noStore } from "next/cache";
 
-import { createClient, type DbClient } from "@/lib/supabase/server";
+import { adminDb } from "@/lib/actions/guard";
+import type { DbClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/helpers";
 import { buildTagIconMap, resolveTagIcon } from "@/lib/tag-icons";
 
 /**
- * Admin reads — always fresh, always under the admin's cookie session
- * (admin RLS policies expose drafts and hidden comments).
+ * Admin reads — always fresh, drafts and hidden comments included. Each takes
+ * the operation's client (the admin MCP passes one); an admin page leaves it
+ * out and gets the service role after the admin check (adminDb).
  */
 
 export async function adminListPosts(client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("posts")
     .select(
@@ -26,7 +28,7 @@ export async function adminListPosts(client?: DbClient) {
 
 export async function adminGetPost(id: string, client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const [{ data: post, error }, { data: links, error: linksError }] =
     await Promise.all([
       supabase.from("posts").select("*").eq("id", id).maybeSingle(),
@@ -41,7 +43,7 @@ export async function adminGetPost(id: string, client?: DbClient) {
 
 export async function adminListProjects(client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("projects")
     .select(
@@ -54,7 +56,7 @@ export async function adminListProjects(client?: DbClient) {
 
 export async function adminGetProject(id: string, client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("projects")
     .select("*")
@@ -66,7 +68,7 @@ export async function adminGetProject(id: string, client?: DbClient) {
 
 export async function adminListTagKinds(client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("tag_kinds")
     .select("*")
@@ -91,7 +93,7 @@ const TAG_COLUMNS = {
 export type TagKind = keyof typeof TAG_COLUMNS;
 
 async function tagsInUse(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: DbClient,
   kind: TagKind,
 ): Promise<string[]> {
   const perColumn = await Promise.all(
@@ -115,7 +117,7 @@ export type AdminTagOption = { name: string; iconUrl: string | null };
  */
 export async function adminTagOptions(kind: TagKind, client?: DbClient): Promise<AdminTagOption[]> {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const used = (await tagsInUse(supabase, kind)).map((tag) =>
     tag.toLowerCase(),
   );
@@ -138,7 +140,7 @@ export async function adminTagOptions(kind: TagKind, client?: DbClient): Promise
 /** Technologies in use with how many posts and projects use each (lowercased). */
 export async function adminStackTagCounts(client?: DbClient): Promise<Record<string, number>> {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const counts: Record<string, number> = {};
   for (const tag of await tagsInUse(supabase, "stack")) {
     const key = tag.toLowerCase();
@@ -150,7 +152,7 @@ export async function adminStackTagCounts(client?: DbClient): Promise<Record<str
 /** Distinct tags in use across projects, posts and papers (lowercased, sorted). */
 export async function adminListContentTags(client?: DbClient): Promise<string[]> {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const perKind = await Promise.all([
     tagsInUse(supabase, "stack"),
     tagsInUse(supabase, "topics"),
@@ -160,7 +162,7 @@ export async function adminListContentTags(client?: DbClient): Promise<string[]>
 
 export async function adminListPapers(client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("research_papers")
     .select(
@@ -173,7 +175,7 @@ export async function adminListPapers(client?: DbClient) {
 
 export async function adminGetPaper(id: string, client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("research_papers")
     .select("*")
@@ -190,7 +192,7 @@ export type AdminComment = Tables<"comments"> & {
 
 export async function adminListComments(client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("comments")
     .select("*, profiles(display_name, avatar_url), posts(slug, title)")
@@ -202,7 +204,7 @@ export async function adminListComments(client?: DbClient) {
 
 export async function adminGetSettings(client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase.from("site_settings").select("*");
   if (error) throw error;
   return Object.fromEntries(data.map((row) => [row.key, row.value]));
@@ -210,7 +212,7 @@ export async function adminGetSettings(client?: DbClient) {
 
 export async function adminGetStats(client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
 
   const [posts, papers, comments, hidden, downloads, resumeDownloads] =
     await Promise.all([
@@ -292,7 +294,7 @@ function utcDay(iso: string) {
  */
 export async function adminGetAnalytics(days = 30, client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
 
   const since = new Date(Date.now() - (days - 1) * DAY_MS);
   since.setUTCHours(0, 0, 0, 0);
@@ -431,7 +433,7 @@ export async function adminGetAnalytics(days = 30, client?: DbClient) {
 
 export async function adminListDatasets(client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("datasets")
     // The embed is disambiguated by constraint name: `datasets` and
@@ -461,7 +463,7 @@ export async function adminListDatasets(client?: DbClient) {
 
 export async function adminGetDataset(id: string, client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
 
   const [{ data: dataset, error }, { data: versions, error: versionsError }] =
     await Promise.all([
@@ -499,7 +501,7 @@ export async function adminGetDataset(id: string, client?: DbClient) {
 /** Charts that would break if this dataset were deleted or re-imported. */
 export async function adminDatasetUsage(id: string, client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("chart_datasets")
     .select("charts(id, slug, title, status)")
@@ -512,7 +514,7 @@ export async function adminDatasetUsage(id: string, client?: DbClient) {
 
 export async function adminListCharts(client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("charts")
     .select("id, slug, title, status, interactive, updated_at")
@@ -523,7 +525,7 @@ export async function adminListCharts(client?: DbClient) {
 
 export async function adminGetChart(id: string, client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("charts")
     .select("*")
@@ -536,7 +538,7 @@ export async function adminGetChart(id: string, client?: DbClient) {
 /** Slug, name and column list for every dataset, for the chart editor's pickers. */
 export async function adminDatasetOptions(client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("datasets")
     .select(
@@ -561,7 +563,7 @@ export async function adminDatasetOptions(client?: DbClient) {
  */
 export async function adminNavCounts(client?: DbClient) {
   unstable_noStore();
-  const supabase = client ?? (await createClient());
+  const supabase = client ?? (await adminDb());
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const count = (
     table:

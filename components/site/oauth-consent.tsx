@@ -18,6 +18,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { SignInButtons } from "@/components/site/sign-in-buttons";
+import { clientAllowed } from "@/lib/mcp/clients";
 import { createClient } from "@/lib/supabase/client";
 
 type State =
@@ -36,11 +37,14 @@ export function ConsentCard({
   signedIn,
   email,
   isAdmin,
+  allowedClients = null,
 }: {
   authorizationId: string;
   signedIn: boolean;
   email: string | null;
   isAdmin: boolean;
+  /** The only apps that may be allowed (MCP_CLIENT_IDS); null lets any registered app ask. */
+  allowedClients?: string[] | null;
 }) {
   const [state, setState] = React.useState<State>({ kind: "loading" });
   const [answering, setAnswering] = React.useState<"allow" | "deny" | null>(null);
@@ -130,6 +134,7 @@ export function ConsentCard({
 
   const { client, redirect_uri: redirectUri } = state.details;
   const busy = answering !== null;
+  const knownApp = clientAllowed(client.id, allowedClients);
   return (
     <Card>
       <CardHeader>
@@ -160,6 +165,16 @@ export function ConsentCard({
             </>
           ) : null}
         </dl>
+        {!knownApp ? (
+          <Alert variant="destructive">
+            <TriangleAlert aria-hidden />
+            <AlertTitle>glyn.dev doesn&apos;t know this app</AlertTitle>
+            <AlertDescription>
+              Only the apps you set up can connect. If you didn&apos;t just click Connect in Claude
+              yourself, someone else sent you here: choose Don&apos;t allow.
+            </AlertDescription>
+          </Alert>
+        ) : null}
         {!isAdmin ? (
           <Alert variant="destructive">
             <TriangleAlert aria-hidden />
@@ -187,7 +202,7 @@ export function ConsentCard({
           {answering === "deny" ? <Spinner /> : null}
           Don&apos;t allow
         </Button>
-        <Button className="w-full sm:w-auto" disabled={busy || !isAdmin} onClick={() => answer(true)}>
+        <Button className="w-full sm:w-auto" disabled={busy || !isAdmin || !knownApp} onClick={() => answer(true)}>
           {answering === "allow" ? <Spinner /> : null}
           Allow
         </Button>

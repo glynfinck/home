@@ -715,12 +715,18 @@ export type Database = {
           p_country?: string
           p_flag?: string
           p_referrer?: string
+          p_user_id?: string
           paper_slug: string
         }
         Returns: undefined
       }
       log_resume_download: {
-        Args: { p_country?: string; p_flag?: string; p_referrer?: string }
+        Args: {
+          p_country?: string
+          p_flag?: string
+          p_referrer?: string
+          p_user_id?: string
+        }
         Returns: undefined
       }
       open_share_link: { Args: { p_code: string }; Returns: string }

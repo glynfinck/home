@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 
-import { supabasePublic } from "@/lib/supabase/public";
+import { contentDb } from "@/lib/supabase/content";
 import { safeRead } from "@/lib/data/util";
 import type { Tables } from "@/types/helpers";
 import { CACHE_TAGS } from "@/lib/data/settings";
@@ -10,7 +10,7 @@ export type TagKind = Tables<"tag_kinds">;
 
 const getTagKindsCached = unstable_cache(
   async (): Promise<TagKind[]> => {
-    const { data, error } = await supabasePublic
+    const { data, error } = await contentDb
       .from("tag_kinds")
       .select("*")
       .order("name", { ascending: true });

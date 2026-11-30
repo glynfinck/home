@@ -17,8 +17,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { createClient } from "@/lib/supabase/client";
-import { listMediaFolder, type MediaItem } from "@/lib/media-list";
+import { deleteMediaFile, listMediaFiles } from "@/lib/actions/media";
+import type { MediaItem } from "@/lib/media-list";
 import { formatBytes, formatDate } from "@/lib/format";
 import {
   MEDIA_IMAGE_ACCEPT,
@@ -31,9 +31,11 @@ import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 
 export type { MediaItem };
 
-/** Recursively list the `media` bucket. */
-export function listFolder(supabase: ReturnType<typeof createClient>, prefix: string) {
-  return listMediaFolder(supabase, prefix);
+/** Every file in the `media` bucket, newest first (list_media). */
+export async function listMedia(): Promise<MediaItem[]> {
+  const result = await listMediaFiles();
+  if (!result.ok) throw new Error(result.error);
+  return result.data;
 }
 
 function copyToClipboard(text: string, message: string) {
@@ -50,11 +52,8 @@ export function MediaLibrary() {
 
   const load = React.useCallback(
     () =>
-      listFolder(createClient(), "")
-        .then((all) => {
-          all.sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
-          setItems(all);
-        })
+      listMedia()
+        .then(setItems)
         .catch((error: unknown) => {
           toast.error("Could not load media", {
             description: error instanceof Error ? error.message : undefined,
@@ -91,11 +90,9 @@ export function MediaLibrary() {
   }
 
   async function remove(item: MediaItem) {
-    const { error } = await createClient().storage
-      .from("media")
-      .remove([item.path]);
-    if (error) {
-      toast.error("Delete failed", { description: error.message });
+    const result = await deleteMediaFile(item.path);
+    if (!result.ok) {
+      toast.error("Delete failed", { description: result.error });
       return;
     }
     toast.success("File deleted");

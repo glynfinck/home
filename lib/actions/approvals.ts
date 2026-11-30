@@ -15,12 +15,9 @@ export async function answerApproval(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   let user;
   try {
-    const admin = await requireAdmin();
-    user = admin.user;
-    const { data } = await admin.supabase.auth.getClaims();
-    if (data?.claims && "client_id" in data.claims && data.claims.client_id) {
-      return { ok: false, error: "An app can't answer this. Open the page yourself." };
-    }
+    // requireAdmin takes only a person's own session: a token issued to an
+    // app (it carries `client_id`) counts as signed out.
+    user = (await requireAdmin()).user;
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Not authorized" };
   }

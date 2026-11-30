@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SignInDialog } from "@/components/site/sign-in-dialog";
+import { sessionIsAdmin } from "@/lib/actions/session";
 import { createClient } from "@/lib/supabase/client";
 
 /**
@@ -47,14 +48,7 @@ export function AuthButton({
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user);
       setLoaded(true);
-      if (user) {
-        supabase
-          .from("profiles")
-          .select("is_admin")
-          .eq("id", user.id)
-          .maybeSingle()
-          .then(({ data }) => setIsAdmin(Boolean(data?.is_admin)));
-      }
+      if (user) void sessionIsAdmin().then(setIsAdmin);
     });
 
     const {

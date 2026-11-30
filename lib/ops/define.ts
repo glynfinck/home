@@ -11,7 +11,7 @@ import type { DbClient } from "@/lib/supabase/server";
 // (lib/actions/*) and the admin MCP (lib/mcp/server.ts) both run these, so
 // the two can't drift apart. Modelled on Jonz's operation registry.
 
-/** Who is acting and the database client acting as them (RLS applies). */
+/** Who is acting, and the service-role client the operation runs with once they are confirmed as the admin. */
 export type OpContext = { supabase: DbClient; user: User };
 
 /** Cache tags and paths a write leaves stale. The caller expires them its own way. */

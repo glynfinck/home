@@ -19,15 +19,22 @@ Supabase (Postgres + Auth + Storage) · Vercel
   (secured by `x-revalidate-secret`). The **Refresh site** button in the admin
   header expires everything at once. Time-based ISR (1h) is the safety net.
 - **Secure PDF downloads** — research PDFs sit in a **private** bucket.
-  `GET /api/download/[slug]` verifies the paper is published (RLS), logs the
+  `GET /api/download/[slug]` verifies the paper is published, logs the
   download, and 302s to a 60-second signed URL. Free for everyone; the raw
   storage path grants nothing.
 - **Auth** — Supabase Auth with GitHub/Google (PKCE). Sign-in is only needed
   to comment. Sole-admin model: `profiles.is_admin` gates `/admin` and every
-  write via RLS.
+  admin write (`lib/actions/guard.ts`, `/mcp`).
+- **API only** — the browser never talks to the database. The anon and
+  authenticated roles hold no grants on any table, function or storage
+  object (migration `20261201000000_api_only`); Supabase is used from the
+  browser for sign-in and for uploading to a one-time signed URL the app
+  hands out. The app reads and writes with the service role after its own
+  checks, so every public reader filters to published rows itself.
 - **Comments** — post-moderation: visible immediately, admin can hide
   (`moderate_comment` RPC), authors can edit/soft-delete. One-level
-  threading. Plain text only (never rendered as MDX).
+  threading. The rules live in `lib/comments.ts`; the thread loads from
+  `/api/comments/[postId]`. Plain text only (never rendered as MDX).
 - **MDX** — posts/papers are MDX with GFM, KaTeX math, shiki code
   highlighting, and custom components (`<Callout>`, `<Figure>`,
   `<PaperCard slug="…" />` to embed a paper inline).
@@ -145,7 +152,7 @@ by `supabase db reset` after `seed.sql`). After that, figures are edited at
 [Vitest](https://vitest.dev) suites under `tests/`, run against the local
 Supabase stack:
 
-- `tests/integration/` — RLS/auth policies exercised with real user sessions
+- `tests/integration/` — the lockdown (no role a browser holds reaches any table, function or bucket) and the comment rules, against the real database
   via `@supabase/supabase-js` (published-vs-draft visibility, comment
   ownership, one-level threading, moderation, soft delete, profile
   self-protection, security-definer counters).
@@ -155,7 +162,7 @@ Supabase stack:
 
 ```bash
 supabase start                # tests need the local stack + .env.local
-npm run test:integration      # RLS/auth (no build required)
+npm run test:integration      # lockdown + comment rules (no build required)
 npm run build && npm run test:e2e
 npm test                      # both suites
 npm run test:watch            # watch mode while developing
@@ -196,9 +203,9 @@ migrations and the production deploy, in three jobs that run in order:
 
 - **verify** (every PR + push) — spins up a throwaway Supabase inside the
   runner, applies migrations + seed, then runs lint, typecheck, the Vitest
-  integration suite (`tests/integration` — RLS/auth), `next build`, and the
+  integration suite (`tests/integration` — lockdown and comment rules), `next build`, and the
   Vitest e2e suite (`tests/e2e` — pages, MDX, downloads, SEO). A broken
-  migration or an RLS regression fails here, before merge.
+  migration or a grant regression fails here, before merge.
 - **migrate** (push to `main` only) — `supabase db push` to the production
   project. Additive, tracked, transactional; it **never** resets or seeds
   prod. Logs `migration list` + `db push --dry-run` before applying.
@@ -251,9 +258,13 @@ the **deploy** job fails, since nothing else deploys `main`.
 
 Every admin change is a named operation in `lib/ops/` (`save_post`, `upload_media`, `delete_chart`…): its input schema, one plain sentence on what it does, whether it reads, writes or deletes, and one handler. The admin pages' server actions (`lib/actions/*`) and the admin MCP both run them, so they can't drift apart.
 
-`/mcp` serves one MCP tool per operation, for Claude (Settings → Connectors → Add custom connector → `https://glyn.dev/mcp`). Sign-in is Supabase Auth's OAuth 2.1 server with the consent page at `/oauth/consent`; only the admin account gets in. A delete through MCP waits until it's approved at `/approve/<id>` (URL elicitation, rows in `mcp_approvals`). An app's token can't reach the Data API or Storage on its own: `is_admin()` is false for any token carrying `client_id`, so `/mcp` checks the token and then acts with the service role.
+`/mcp` serves one MCP tool per operation, for Claude (Settings → Connectors → Add custom connector → `https://glyn.dev/mcp`). Sign-in is Supabase Auth's OAuth 2.1 server with the consent page at `/oauth/consent`; only the admin account gets in. A delete through MCP waits until it's approved at `/approve/<id>` (URL elicitation, rows in `mcp_approvals`). An app's token can't reach the Data API or Storage on its own (no session can, see API only above), so `/mcp` checks the token and then acts with the service role.
 
-Production needs Supabase's OAuth server on once: Authentication → OAuth Server → enable, allow dynamic client registration, authorization path `/oauth/consent` (the local stack has it in `supabase/config.toml`). The Site URL must be `https://glyn.dev`.
+Optional lock: set `MCP_CLIENT_IDS` (comma-separated OAuth client ids, e.g. Claude's once it has registered) and the consent page and `/mcp` let in only those apps, so a look-alike app can't be allowed even from a phishing link. Unset, any registered app may ask, and only the admin can allow it.
+
+Apps register through glyn.dev, not Supabase: `/.well-known/oauth-authorization-server` names Supabase's sign-in and token endpoints with registration at `/oauth/register` (`lib/mcp/oauth.ts`), which only takes apps that send people back to Claude (`claude.ai`/`claude.com` `/api/mcp/auth_callback`) or to a loopback address, reuses an existing entry for the same public app, and adds at most 10 new entries an hour.
+
+Production needs Supabase's OAuth server on once: Authentication → OAuth Server → enable, dynamic client registration **off**, authorization path `/oauth/consent` (the local stack has it in `supabase/config.toml`). The Site URL must be `https://glyn.dev`.
 
 ## Project layout
 
@@ -261,6 +272,8 @@ Production needs Supabase's OAuth server on once: Authentication → OAuth Serve
 app/(site)/          public pages (home, projects, blog, research, about)
 app/admin/           gated dashboard (CRUD, uploads, moderation, settings)
 app/api/download/    signed-URL PDF downloads (+ logging)
+app/api/comments/    a post's comment thread, as the reader may see it
+app/api/views/       post view counter
 app/api/revalidate/  cache webhook (Studio edits)
 lib/supabase/        server/browser/proxy/service-role clients
 lib/data/            cached data layer (unstable_cache + tags)

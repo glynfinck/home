@@ -1,6 +1,3 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-
-import type { Database } from "@/types/database";
 import type { Tables } from "@/types/helpers";
 
 export type CommentWithAuthor = Tables<"comments"> & {
@@ -19,39 +16,22 @@ export type PostComments = {
 };
 
 /**
- * A post's comments and who is reading them, fetched in the browser.
+ * A post's comments and who is reading them, fetched in the browser from
+ * /api/comments/<postId> (lib/comments.ts decides what each reader sees).
  *
  * This used to run on the server, and that one session read was the only thing
  * making /blog/[slug] dynamic: no prerender, nothing to prefetch, so a click on
  * a post waited for the whole page to render before anything moved. Fetched
  * here, the article prerenders like projects and papers do and opens at once;
- * the thread fills in a moment later. It runs under the reader's own RLS, so
- * visitors see visible comments and admins also see hidden ones, as before.
+ * the thread fills in a moment later.
  */
-export async function fetchPostComments(
-  supabase: SupabaseClient<Database>,
-  postId: string,
-): Promise<PostComments> {
-  const [{ data: comments, error }, { data: userData }] = await Promise.all([
-    supabase
-      .from("comments")
-      // RLS may return soft-deleted rows to their owner/admin; hide them
-      // from the thread for everyone.
-      .select("*, profiles(display_name, avatar_url)")
-      .eq("post_id", postId)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: true }),
-    supabase.auth.getUser(),
-  ]);
-
-  if (error) throw error;
-
-  const all = comments as CommentWithAuthor[];
-  return {
-    threads: threadComments(all),
-    count: all.length,
-    userId: userData.user?.id ?? null,
-  };
+export async function fetchPostComments(postId: string): Promise<PostComments> {
+  const res = await fetch(`/api/comments/${encodeURIComponent(postId)}`, {
+    cache: "no-store",
+    credentials: "same-origin",
+  });
+  if (!res.ok) throw new Error(`Comments answered ${res.status}`);
+  return (await res.json()) as PostComments;
 }
 
 /** Top-level comments, oldest first, each with its replies. */

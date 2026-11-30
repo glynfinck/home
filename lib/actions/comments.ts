@@ -1,21 +1,16 @@
 "use server";
 
-import { z } from "zod";
-
-import { createClient } from "@/lib/supabase/server";
-
-const bodySchema = z.string().trim().min(1, "Comment cannot be empty").max(
-  4000,
-  "Comment is too long (4000 characters max)",
-);
+import { currentUser } from "@/lib/actions/guard";
+import * as comments from "@/lib/comments";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export type CommentActionState = { error?: string } | null;
 
-/**
- * All mutations run under the caller's session — RLS is the enforcement:
- * users can only insert as themselves on published posts, and only
- * update/soft-delete their own rows.
- */
+// A reader's own comments. The rules (published posts only, one level of
+// replies, only your own rows) live in lib/comments.ts.
+
+const answer = (result: comments.CommentResult): CommentActionState =>
+  result.ok ? null : { error: result.error };
 
 export async function addComment(
   input: {
@@ -25,56 +20,46 @@ export async function addComment(
   },
   body: string,
 ): Promise<CommentActionState> {
-  const parsed = bodySchema.safeParse(body);
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await currentUser();
   if (!user) return { error: "Sign in to comment." };
-
-  const { error } = await supabase.from("comments").insert({
-    post_id: input.postId,
-    parent_id: input.parentId ?? null,
-    user_id: user.id,
-    body: parsed.data,
-  });
-
-  if (error) return { error: "Could not post comment. Please try again." };
-
-  return null;
+  try {
+    return answer(
+      await comments.addComment(createAdminClient(), user.id, {
+        postId: input.postId,
+        parentId: input.parentId,
+        body,
+      }),
+    );
+  } catch (error) {
+    console.error("[addComment]", error);
+    return { error: "Could not post comment. Please try again." };
+  }
 }
 
 export async function editComment(
   input: { commentId: string; postSlug: string },
   body: string,
 ): Promise<CommentActionState> {
-  const parsed = bodySchema.safeParse(body);
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-
-  const supabase = await createClient();
-  const { error, count } = await supabase
-    .from("comments")
-    .update({ body: parsed.data }, { count: "exact" })
-    .eq("id", input.commentId);
-
-  if (error || count === 0) return { error: "Could not update comment." };
-
-  return null;
+  const user = await currentUser();
+  if (!user) return { error: "Sign in to edit your comment." };
+  try {
+    return answer(await comments.editComment(createAdminClient(), user.id, input.commentId, body));
+  } catch (error) {
+    console.error("[editComment]", error);
+    return { error: "Could not update comment." };
+  }
 }
 
 export async function deleteOwnComment(input: {
   commentId: string;
   postSlug: string;
 }): Promise<CommentActionState> {
-  const supabase = await createClient();
-  const { error, count } = await supabase
-    .from("comments")
-    .update({ deleted_at: new Date().toISOString() }, { count: "exact" })
-    .eq("id", input.commentId);
-
-  if (error || count === 0) return { error: "Could not delete comment." };
-
-  return null;
+  const user = await currentUser();
+  if (!user) return { error: "Sign in to delete your comment." };
+  try {
+    return answer(await comments.softDeleteComment(createAdminClient(), user.id, input.commentId));
+  } catch (error) {
+    console.error("[deleteOwnComment]", error);
+    return { error: "Could not delete comment." };
+  }
 }

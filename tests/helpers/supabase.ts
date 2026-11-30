@@ -1,3 +1,4 @@
+import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -47,4 +48,27 @@ export async function createUser(email: string, name: string): Promise<string> {
   });
   if (error) throw new Error(`createUser ${email}: ${error.message}`);
   return data.user.id;
+}
+
+/**
+ * Sign in with the same @supabase/ssr client the app uses and capture the
+ * cookies it writes, so the Cookie header sent back is exactly what the
+ * server reads: no hardcoded cookie name, chunking, or encoding assumptions.
+ */
+export async function sessionCookie(email: string): Promise<string> {
+  const jar: Record<string, string> = {};
+  const client = createServerClient(url!, anonKey!, {
+    cookies: {
+      getAll: () => Object.entries(jar).map(([name, value]) => ({ name, value })),
+      setAll: (list) =>
+        list.forEach(({ name, value }) => {
+          jar[name] = value;
+        }),
+    },
+  });
+  const { error } = await client.auth.signInWithPassword({ email, password: TEST_PASSWORD });
+  if (error) throw new Error(`sign-in failed for ${email}: ${error.message}`);
+  return Object.entries(jar)
+    .map(([n, v]) => `${n}=${v}`)
+    .join("; ");
 }

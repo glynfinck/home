@@ -1,11 +1,9 @@
-import { createServerClient } from "@supabase/ssr";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
-  SUPABASE_URL,
-  TEST_PASSWORD,
   adminClient,
   createUser,
+  sessionCookie,
 } from "../helpers/supabase";
 
 // Route-level RBAC matrix over real HTTP. Three guard layers back the admin
@@ -13,39 +11,11 @@ import {
 //   - anon      => proxy redirects /admin/* to "/" (no session)
 //   - non-admin => admin layout redirects pages to "/"; requireAdmin => 401 API
 //   - admin     => 200
-// RLS (the authoritative data-layer enforcement) is covered separately in the
-// integration suite; this asserts the request never reaches a handler it must not.
+// The database itself grants the browser's roles nothing (integration suite,
+// lockdown.test.ts); this asserts the request never reaches a handler it must not.
 
 const BASE = "http://localhost:3000";
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const REDIRECTS = [301, 302, 303, 307, 308];
-
-/**
- * Sign in with the same @supabase/ssr client the app uses and capture the
- * cookies it writes, so the Cookie header we send back is exactly what the
- * server reads — no hardcoded cookie name, chunking, or encoding assumptions.
- */
-async function sessionCookie(email: string): Promise<string> {
-  const jar: Record<string, string> = {};
-  const client = createServerClient(SUPABASE_URL, ANON_KEY, {
-    cookies: {
-      getAll: () =>
-        Object.entries(jar).map(([name, value]) => ({ name, value })),
-      setAll: (list) =>
-        list.forEach(({ name, value }) => {
-          jar[name] = value;
-        }),
-    },
-  });
-  const { error } = await client.auth.signInWithPassword({
-    email,
-    password: TEST_PASSWORD,
-  });
-  if (error) throw new Error(`sign-in failed for ${email}: ${error.message}`);
-  return Object.entries(jar)
-    .map(([n, v]) => `${n}=${v}`)
-    .join("; ");
-}
 
 type Role = "anon" | "user" | "admin";
 const cookies: Record<Role, string | undefined> = {

@@ -1,4 +1,4 @@
-import { supabaseConfigured } from "@/lib/supabase/public";
+import { supabaseConfigured } from "@/lib/supabase/content";
 
 /**
  * Runs a public data read, returning `fallback` when Supabase is unconfigured

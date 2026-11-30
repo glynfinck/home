@@ -3,7 +3,7 @@ import { unstable_cache } from "next/cache";
 import { datasetPayloadSchema, type DatasetPayload } from "@/lib/charts/dataset";
 import { CACHE_TAGS } from "@/lib/data/settings";
 import { safeRead } from "@/lib/data/util";
-import { supabasePublic } from "@/lib/supabase/public";
+import { contentDb } from "@/lib/supabase/content";
 import type { Tables } from "@/types/helpers";
 
 export type Chart = Tables<"charts">;
@@ -60,14 +60,15 @@ async function resolveBindings(
   const slugs = [...new Set(Object.values(bindings).map((b) => b.slug))];
   if (slugs.length === 0) return {};
 
-  const { data: datasets, error } = await supabasePublic
+  const { data: datasets, error } = await contentDb
     .from("datasets")
     .select("id, slug, name, source, current_version_id")
-    .in("slug", slugs);
+    .in("slug", slugs)
+    .eq("status", "published");
   if (error) throw error;
   if (!datasets || datasets.length === 0) return {};
 
-  const { data: versionMeta, error: metaError } = await supabasePublic
+  const { data: versionMeta, error: metaError } = await contentDb
     .from("dataset_versions")
     .select("id, dataset_id, version")
     .in(
@@ -98,7 +99,7 @@ async function resolveBindings(
   const versionIds = [...new Set(wanted.values())];
   if (versionIds.length === 0) return {};
 
-  const { data: payloads, error: payloadError } = await supabasePublic
+  const { data: payloads, error: payloadError } = await contentDb
     .from("dataset_versions")
     .select("id, dataset_id, version, columns, data")
     .in("id", versionIds);
@@ -139,7 +140,7 @@ export function getChartBySlug(slug: string): Promise<ResolvedChart | null> {
     `chart:${slug}`,
     unstable_cache(
       async (): Promise<ResolvedChart | null> => {
-        const { data: chart, error } = await supabasePublic
+        const { data: chart, error } = await contentDb
           .from("charts")
           .select("*")
           .eq("slug", slug)

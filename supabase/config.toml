@@ -370,14 +370,16 @@ enabled = false
 
 # OAuth server configuration
 [auth.oauth_server]
-# The admin MCP (/mcp) signs Claude in through Supabase's OAuth 2.1 server,
-# with Claude registering itself. Production: Authentication > OAuth Server
-# in the dashboard, with the same two settings and this path.
+# The admin MCP (/mcp) signs Claude in through Supabase's OAuth 2.1 server.
+# Production: Authentication > OAuth Server in the dashboard, enabled, with
+# this path and dynamic registration off.
 enabled = true
 # Path for OAuth consent flow UI
 authorization_url_path = "/oauth/consent"
-# Allow dynamic client registration
-allow_dynamic_registration = true
+# Off: anyone could add any app. Claude registers through glyn.dev's own
+# gatekeeper instead (/oauth/register, lib/mcp/oauth.ts), which only takes
+# Claude's and loopback callbacks. Production: keep this off too.
+allow_dynamic_registration = false
 
 [edge_runtime]
 enabled = true

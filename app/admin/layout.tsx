@@ -10,7 +10,7 @@ import { adminNavCounts } from "@/lib/data/admin";
 import { SelfExclusion } from "@/components/admin/self-exclusion";
 import { getProfileSettings } from "@/lib/data/settings";
 import { adminOnSiteNow } from "@/lib/data/visits";
-import { createClient } from "@/lib/supabase/server";
+import { currentIsAdmin } from "@/lib/actions/guard";
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -27,19 +27,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("is_admin")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (!profile?.is_admin) redirect("/");
+  if (!(await currentIsAdmin())) redirect("/");
 
   const [counts, settings, onSite] = await Promise.all([
     adminNavCounts(),
