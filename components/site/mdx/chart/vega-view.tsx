@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { rowsForSpec } from "@/lib/charts/responsive";
+
 /**
  * Hands the figure over to Vega in the browser.
  *
@@ -72,7 +74,7 @@ export function VegaView({
         { renderer: "svg", container: host.current, hover: true },
       );
 
-      for (const [name, values] of Object.entries(data)) {
+      for (const [name, values] of Object.entries(rowsForSpec(spec, data))) {
         live.data(name, values);
       }
       for (const [name, value] of Object.entries(signals ?? {})) {

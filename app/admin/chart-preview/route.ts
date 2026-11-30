@@ -22,6 +22,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     spec?: unknown;
     bindings?: Record<string, { slug: string; version?: number | null }>;
+    breakpoint?: unknown;
   };
   if (!body.spec || typeof body.spec !== "object") {
     return NextResponse.json({ error: "spec required" }, { status: 400 });
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
     const svg = await renderSvg(
       body.spec as Record<string, unknown>,
       data,
-      "wide",
+      body.breakpoint === "narrow" ? "narrow" : "wide",
     );
     return NextResponse.json({ svg, datasets: Object.keys(data) });
   } catch (error) {

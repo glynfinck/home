@@ -299,13 +299,16 @@
   .prose-article figure[data-figure] {
     counter-increment: figure;
   }
+  /* The figure number as an eyebrow on its own line above the title. */
   .figure-label::before {
     content: "FIG. " counter(figure);
-    margin-right: 0.75em;
+    display: block;
+    margin-bottom: 0.5rem;
     font-family: var(--font-mono);
     font-size: 0.6875rem;
-    font-weight: 400;
-    letter-spacing: 0.12em;
+    line-height: 1;
+    font-weight: 500;
+    letter-spacing: 0.14em;
     color: var(--brand);
     white-space: nowrap;
   }

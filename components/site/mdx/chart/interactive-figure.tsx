@@ -55,6 +55,7 @@ export function InteractiveFigure({
   svg,
   spec,
   data,
+  legend,
   series,
   winRate,
 }: {
@@ -67,6 +68,7 @@ export function InteractiveFigure({
   svg: { narrow: string; wide: string };
   spec: { narrow: Record<string, unknown>; wide: Record<string, unknown> };
   data: Record<string, unknown[]>;
+  legend?: React.ReactNode;
   series: InteractiveSeries;
   winRate?: { bps: number[]; rate: number[] };
 }) {
@@ -89,6 +91,7 @@ export function InteractiveFigure({
       title={title}
       caption={caption}
       source={source}
+      legend={legend}
       readout={
         <dl
           // The numbers are the point of the control, so announce them as it moves.

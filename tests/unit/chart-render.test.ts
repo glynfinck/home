@@ -11,6 +11,8 @@ import {
   type ChartData,
 } from "@/lib/charts/render";
 import { netTotal } from "@/lib/chart";
+import { renderFigure } from "@/lib/charts/render";
+import { rowsForSpec } from "@/lib/charts/responsive";
 
 /**
  * The four figures, as they are stored.
@@ -93,6 +95,71 @@ describe("figure specs render", () => {
     });
   }
 
+  it("gives phones their own layout without touching the laptop figure", async () => {
+    const { spec, bindings } = chart("pairs-volume-rank");
+    const data = chartData(bindings);
+    const { usermeta, ...withoutPhoneLayout } = spec as { usermeta?: unknown };
+    expect(usermeta).toBeDefined();
+
+    // The wide figure is the stored spec exactly: the phone patch never leaks.
+    // Clip-path ids come from a process-wide counter, so they are normalised.
+    const clipIds = (svg: string) => svg.replace(/clip\d+/g, "clip");
+    expect(clipIds(await renderSvg(spec, data, "wide"))).toBe(
+      clipIds(await renderSvg(withoutPhoneLayout, data, "wide")),
+    );
+
+    // On phones the bars run sideways, so every category reads in full in
+    // its own row instead of colliding with its neighbours.
+    const narrow = await renderSvg(spec, data, "narrow");
+    expect(narrow).toContain("51–100 (illiquid tail)");
+    expect(narrow).toContain("2–10 (majors)");
+    expect(narrow).toContain(`height="${BREAKPOINTS.narrow.height}"`);
+  });
+
+  it("swaps long in-plot labels for short tags on phones", async () => {
+    const { spec, bindings } = chart("pairs-trade-anatomy");
+    const data = chartData(bindings);
+
+    const wide = await renderSvg(spec, data, "wide");
+    for (const name of ["Exit, b*", "Mean, θ", "Entry, d*"]) {
+      expect(wide).toContain(name);
+    }
+
+    const narrow = await renderSvg(spec, data, "narrow");
+    expect(narrow).not.toContain("Exit, b*");
+    for (const tag of [">b*<", ">d*<", ">θ<", ">Enter<", ">Exit<"]) {
+      expect(narrow).toContain(tag);
+    }
+  });
+
+  /**
+   * What the browser does: both widths get the wide figure's rows, and each
+   * live view takes the ones its spec defines. A phone layout that drops a
+   * layer can drop a dataset with it, and handing Vega an unknown dataset
+   * throws, leaving the figure without tooltips (caught by the WebKit suite).
+   */
+  for (const slug of FIGURES) {
+    it(`${slug} hands over to a live view at both widths`, async () => {
+      const { spec, bindings } = chart(slug);
+      const data = chartData(bindings);
+      const wide = await renderFigure(spec, data, "wide");
+
+      for (const breakpoint of ["narrow", "wide"] as const) {
+        const figure = await renderFigure(spec, data, breakpoint);
+        const view = new vega.View(vega.parse(figure.spec as vega.Spec), {
+          renderer: "none",
+        });
+        for (const [name, values] of Object.entries(
+          rowsForSpec(figure.spec, wide.data),
+        )) {
+          view.data(name, values);
+        }
+        await view.runAsync();
+        view.finalize();
+      }
+    });
+  }
+
   it("keeps CSS custom properties intact, so the theme toggle needs no JS", async () => {
     const { spec, bindings } = chart("pairs-crossover");
     const svg = await renderSvg(spec, bindings ? chartData(bindings) : {}, "wide");
@@ -103,15 +170,16 @@ describe("figure specs render", () => {
     expect(svg).not.toContain("NaN");
   });
 
-  it("draws every decade label on the log axis, with an ASCII minus", async () => {
+  it("draws the decade labels on the log axis as powers of ten", async () => {
     const { spec, bindings } = chart("pairs-crossover");
     const svg = await renderSvg(spec, chartData(bindings), "wide");
 
-    for (const decade of [-13, -11, -9, -7, -5, -3, -1]) {
-      expect(svg).toContain(`1e${decade}`);
+    // Units ride on the top label instead of a rotated axis title.
+    for (const label of ["10⁻¹³", "10⁻¹⁰", "10⁻⁷", "10⁻⁴", "10⁻¹ rel. error"]) {
+      expect(svg).toContain(label);
     }
-    // d3-format's default is U+2212, which would disagree with the hyphen in
-    // the data table and the prose directly beneath the figure.
+    // d3-format's default minus is U+2212, which would disagree with the
+    // hyphen in the data table and the prose directly beneath the figure.
     expect(svg).not.toContain("−");
   });
 
