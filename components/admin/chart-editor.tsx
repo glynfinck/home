@@ -63,6 +63,9 @@ export function ChartEditor({
   const [pending, startTransition] = React.useTransition();
   const [preview, setPreview] = React.useState<string | null>(null);
   const [previewError, setPreviewError] = React.useState<string | null>(null);
+  // Phone and laptop are separate renders, and a spec's `usermeta.narrow`
+  // only shows on the phone one, so the editor has to be able to show both.
+  const [previewWidth, setPreviewWidth] = React.useState<"wide" | "narrow">("wide");
 
   function set<K extends keyof ChartInput>(key: K, value: ChartInput[K]) {
     setValues((previous) => ({ ...previous, [key]: value }));
@@ -85,7 +88,11 @@ export function ChartEditor({
         const response = await fetch("/admin/chart-preview", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ spec, bindings: values.bindings }),
+          body: JSON.stringify({
+            spec,
+            bindings: values.bindings,
+            breakpoint: previewWidth,
+          }),
         });
         const body = (await response.json()) as { svg?: string; error?: string };
         if (!response.ok) {
@@ -100,7 +107,7 @@ export function ChartEditor({
     }, 500);
 
     return () => clearTimeout(timer);
-  }, [values.spec, values.bindings]);
+  }, [values.spec, values.bindings, previewWidth]);
 
   const dirty = JSON.stringify(values) !== JSON.stringify(saved);
   useUnsavedGuard(dirty);
@@ -343,11 +350,23 @@ export function ChartEditor({
         }}
         className="field-sizing-content w-full resize-none bg-transparent font-serif text-[22px] leading-tight font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50"
       />
+      <div className="flex justify-end">
+        <Segmented
+          value={previewWidth}
+          onChange={setPreviewWidth}
+          options={[
+            { value: "wide", label: "Laptop" },
+            { value: "narrow", label: "Phone" },
+          ]}
+        />
+      </div>
       <div className="relative min-h-64 rounded-lg border border-border/70 bg-background p-3">
         {preview ? (
           <div
             className={
-              "overflow-x-auto [&>svg]:h-auto [&>svg]:max-w-full" + (previewError ? " opacity-40" : "")
+              "overflow-x-auto [&>svg]:h-auto [&>svg]:max-w-full" +
+              (previewWidth === "narrow" ? " mx-auto max-w-[360px]" : "") +
+              (previewError ? " opacity-40" : "")
             }
             dangerouslySetInnerHTML={{ __html: preview }}
           />

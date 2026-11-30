@@ -93,6 +93,41 @@ describe("figure specs render", () => {
     });
   }
 
+  it("gives phones their own layout without touching the laptop figure", async () => {
+    const { spec, bindings } = chart("pairs-volume-rank");
+    const data = chartData(bindings);
+    const { usermeta, ...withoutPhoneLayout } = spec as { usermeta?: unknown };
+    expect(usermeta).toBeDefined();
+
+    // The wide figure is the stored spec exactly: the phone patch never leaks.
+    // Clip-path ids come from a process-wide counter, so they are normalised.
+    const clipIds = (svg: string) => svg.replace(/clip\d+/g, "clip");
+    expect(clipIds(await renderSvg(spec, data, "wide"))).toBe(
+      clipIds(await renderSvg(withoutPhoneLayout, data, "wide")),
+    );
+
+    // On phones the bars run sideways, so every category reads in full in
+    // its own row instead of colliding with its neighbours.
+    const narrow = await renderSvg(spec, data, "narrow");
+    expect(narrow).toContain("51–100 (illiquid tail)");
+    expect(narrow).toContain("2–10 (majors)");
+    expect(narrow).toContain(`height="${BREAKPOINTS.narrow.height}"`);
+  });
+
+  it("swaps long in-plot labels for short tags on phones", async () => {
+    const { spec, bindings } = chart("pairs-trade-anatomy");
+    const data = chartData(bindings);
+
+    const wide = await renderSvg(spec, data, "wide");
+    expect(wide).toContain("optimal exit b*");
+
+    const narrow = await renderSvg(spec, data, "narrow");
+    expect(narrow).not.toContain("optimal exit b*");
+    for (const tag of [">b*<", ">d*<", ">θ<", ">enter<", ">exit<"]) {
+      expect(narrow).toContain(tag);
+    }
+  });
+
   it("keeps CSS custom properties intact, so the theme toggle needs no JS", async () => {
     const { spec, bindings } = chart("pairs-crossover");
     const svg = await renderSvg(spec, bindings ? chartData(bindings) : {}, "wide");

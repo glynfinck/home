@@ -6,6 +6,7 @@ import * as vegaLite from "vega-lite";
 import type { DatasetPayload } from "@/lib/charts/dataset";
 import { toRows } from "@/lib/charts/dataset";
 import { BREAKPOINTS, type Breakpoint } from "@/lib/charts/geometry";
+import { specForBreakpoint } from "@/lib/charts/responsive";
 
 /**
  * Vega-Lite spec to SVG string, on the server.
@@ -168,11 +169,22 @@ export type ChartData = Record<string, DatasetPayload>;
  * uses `main`, which is also what `data: {"name": "main"}` in the spec means.
  */
 export function prepareSpec(
-  spec: Record<string, unknown>,
+  stored: Record<string, unknown>,
   data: ChartData,
   breakpoint: Breakpoint,
 ): Record<string, unknown> {
-  const geometry = BREAKPOINTS[breakpoint];
+  // The phone copy can carry its own layout (`usermeta.narrow`); see
+  // lib/charts/responsive.ts.
+  const spec = specForBreakpoint(stored, breakpoint);
+  const base = BREAKPOINTS[breakpoint];
+  // A spec may widen its margins (room for tags outside the plot, or long
+  // category names down the left). The outer size never changes, so the
+  // loading placeholder stays exact; the plot area gives up the difference.
+  const padding = {
+    ...base.padding,
+    ...pickPadding(spec.padding),
+  };
+  const geometry = { ...base, padding };
   const inner = {
     width: geometry.width - geometry.padding.left - geometry.padding.right,
     height: geometry.height - geometry.padding.top - geometry.padding.bottom,
@@ -215,6 +227,16 @@ export function prepareSpec(
       ...((spec.config as Record<string, unknown>) ?? {}),
     },
   };
+}
+
+function pickPadding(value: unknown): Partial<Record<"left" | "top" | "right" | "bottom", number>> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: Partial<Record<"left" | "top" | "right" | "bottom", number>> = {};
+  for (const side of ["left", "top", "right", "bottom"] as const) {
+    const n = (value as Record<string, unknown>)[side];
+    if (typeof n === "number" && Number.isFinite(n) && n >= 0) out[side] = n;
+  }
+  return out;
 }
 
 /**

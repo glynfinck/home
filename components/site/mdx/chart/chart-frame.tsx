@@ -29,8 +29,8 @@ export function ChartFrame({
   controls?: React.ReactNode;
   readout?: React.ReactNode;
   /**
-   * Series key for multi-series figures. Always present when there are two or
-   * more series: identity must never depend on colour alone.
+   * Series key for multi-series figures (a `ChartLegend`). Always present when
+   * there are two or more series: identity must never depend on colour alone.
    */
   legend?: React.ReactNode;
   table?: React.ReactNode;
@@ -59,9 +59,9 @@ export function ChartFrame({
 
       {readout ? <div className="px-4 pb-1 sm:px-4">{readout}</div> : null}
 
-      {legend ? (
-        <div className="border-t border-border/60 px-4 py-3">{legend}</div>
-      ) : null}
+      {/* Brings its own spacing, so a phone-only key leaves nothing behind
+          on wider screens. See ChartLegend. */}
+      {legend}
 
       {controls ? (
         <div className="border-t border-border/60 px-4 py-4 print:hidden">

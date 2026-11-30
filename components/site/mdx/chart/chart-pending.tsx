@@ -5,7 +5,7 @@ import { BREAKPOINTS } from "@/lib/charts/geometry";
  * A figure's place in the article, held while it resolves.
  *
  * Sized from `BREAKPOINTS`, not from a guess: the narrow and wide plots differ
- * by 54px of height, and picking either one for both breakpoints means every
+ * in height, and picking either one for both breakpoints means every
  * paragraph after the figure jumps when the real SVG arrives. The two heights
  * are swapped by the same `sm:` boundary `ChartFigure` uses to choose which
  * rendered width to show.

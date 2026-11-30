@@ -5,6 +5,7 @@ import {
   ChartFigure,
   DatasetTable,
 } from "@/components/site/mdx/chart/chart-figure";
+import { ChartLegend } from "@/components/site/mdx/chart/chart-legend";
 import { ChartPending } from "@/components/site/mdx/chart/chart-pending";
 import {
   InteractiveFigure,
@@ -12,6 +13,7 @@ import {
 } from "@/components/site/mdx/chart/interactive-figure";
 import { numericColumn } from "@/lib/charts/dataset";
 import { renderFigure } from "@/lib/charts/render";
+import { chartLegend } from "@/lib/charts/responsive";
 import { getChartBySlug, type ResolvedChart } from "@/lib/data/charts";
 
 /**
@@ -98,6 +100,8 @@ async function renderChart(
   const source = data.main?.source ?? undefined;
   const control = (spec.usermeta as Usermeta | undefined)?.control;
   const description = control?.description ?? `${title}.`;
+  const key = chartLegend(spec);
+  const legend = key ? <ChartLegend legend={key} /> : undefined;
 
   const [narrow, wide] = await Promise.all([
     renderFigure(spec, payloads, "narrow"),
@@ -121,6 +125,7 @@ async function renderChart(
         svg={svg}
         spec={compiled}
         data={rows}
+        legend={legend}
         table={
           data.main ? <DatasetTable payload={data.main.payload} /> : undefined
         }
@@ -164,6 +169,7 @@ async function renderChart(
       svg={svg}
       spec={compiled}
       data={rows}
+      legend={legend}
       series={series}
       winRate={winRate}
     />

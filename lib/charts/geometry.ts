@@ -16,11 +16,16 @@
  * 6px label padding, an 11px label, a gap, an 11px title and a 2px margin.
  * At 32/34 the title's top edge landed on the labels' bottom edge, so the two
  * rows touched and, on the narrow figure, overlapped.
+ *
+ * The narrow figure is proportionally taller (6:5 against the wide one's
+ * roughly 7:3). A phone column is half as wide but a reader scrolls past it
+ * just as easily, and the extra height is what keeps a busy line from
+ * flattening into a band its labels have to sit on top of.
  */
 export const BREAKPOINTS = {
   narrow: {
     width: 360,
-    height: 260,
+    height: 300,
     padding: { left: 44, top: 12, right: 10, bottom: 40 },
   },
   wide: {

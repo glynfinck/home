@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { canonicalChecksum, datasetPayloadSchema, rowCount } from "@/lib/charts/dataset";
 import { assertRenderableSpec, compileSpec } from "@/lib/charts/render";
+import { specForBreakpoint } from "@/lib/charts/responsive";
 import {
   adminDatasetUsage,
   adminGetChart,
@@ -269,7 +270,13 @@ export const chartSchema = z.object({
   /** Raw JSON from the editor, or an object from MCP. */
   spec: z
     .union([z.string().min(1, "A spec is required"), z.record(z.string(), z.unknown())])
-    .describe("A Vega-Lite spec without data (as JSON text or an object); data comes from bindings"),
+    .describe(
+      "A Vega-Lite spec without data (as JSON text or an object); data comes from bindings. " +
+        "Phones get a 360px copy: usermeta.narrow is a JSON merge patch applied to that copy only " +
+        "(on arrays such as layer, {\"2\": null} removes an element and an index past the end appends one; " +
+        "padding widens the margins), and usermeta.legend {items: [{label, symbol?, mark?: line|dashed|dot|bar|rule, color?}], on?: narrow|always} " +
+        "draws a key under the plot, by default on phones only",
+    ),
   bindings: z
     .record(z.string(), bindingSchema)
     .describe("Named data sources the spec reads, each bound to a dataset by slug"),
@@ -339,8 +346,13 @@ export const saveChart = defineOp({
     // but tolerates some field-level ones; the editor's live preview catches
     // those, and renders through this same path.
     try {
-      assertRenderableSpec(spec);
-      compileSpec({ ...spec, data: { values: [] }, width: 100, height: 100 });
+      // The phone layout (`usermeta.narrow`) is a second spec in all but
+      // name, so it is held to the same check.
+      for (const breakpoint of ["wide", "narrow"] as const) {
+        const drawn = specForBreakpoint(spec, breakpoint);
+        assertRenderableSpec(drawn);
+        compileSpec({ ...drawn, data: { values: [] }, width: 100, height: 100 });
+      }
     } catch (error) {
       throw new OpError(`The spec will not compile: ${error instanceof Error ? error.message : String(error)}`);
     }
