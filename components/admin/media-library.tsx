@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { createClient } from "@/lib/supabase/client";
+import { listMediaFolder, type MediaItem } from "@/lib/media-list";
 import { formatBytes, formatDate } from "@/lib/format";
 import {
   MEDIA_IMAGE_ACCEPT,
@@ -28,46 +29,11 @@ import { AdminPageHeader } from "@/components/admin/admin-chrome";
 import { MediaGridSkeleton } from "@/components/admin/admin-skeletons";
 import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 
-export type MediaItem = {
-  path: string;
-  name: string;
-  folder: string;
-  url: string;
-  size: number | null;
-  mimetype: string;
-  createdAt: string | null;
-};
+export type { MediaItem };
 
-/** Recursively list the `media` bucket (folders come back as id-less rows). */
-export async function listFolder(
-  supabase: ReturnType<typeof createClient>,
-  prefix: string,
-  depth = 0,
-): Promise<MediaItem[]> {
-  const { data, error } = await supabase.storage
-    .from("media")
-    .list(prefix, { limit: 1000 });
-  if (error) throw error;
-
-  const items: MediaItem[] = [];
-  for (const entry of data ?? []) {
-    const path = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (!entry.id) {
-      if (depth < 3) items.push(...(await listFolder(supabase, path, depth + 1)));
-      continue;
-    }
-    const metadata = entry.metadata as { size?: number; mimetype?: string } | null;
-    items.push({
-      path,
-      name: entry.name,
-      folder: prefix || "/",
-      url: supabase.storage.from("media").getPublicUrl(path).data.publicUrl,
-      size: metadata?.size ?? null,
-      mimetype: metadata?.mimetype ?? "",
-      createdAt: entry.created_at ?? null,
-    });
-  }
-  return items;
+/** Recursively list the `media` bucket. */
+export function listFolder(supabase: ReturnType<typeof createClient>, prefix: string) {
+  return listMediaFolder(supabase, prefix);
 }
 
 function copyToClipboard(text: string, message: string) {

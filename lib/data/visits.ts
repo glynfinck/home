@@ -2,7 +2,7 @@ import "server-only";
 
 import { unstable_noStore } from "next/cache";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, type DbClient } from "@/lib/supabase/server";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -29,9 +29,9 @@ function rank(rows: { key: string | null; visitor: string }[], limit = 8): Ranke
  * days (UTC). A visitor id only holds within a day, so "visitors" over a
  * range is the sum of daily uniques.
  */
-export async function adminGetVisits(days = 30) {
+export async function adminGetVisits(days = 30, client?: DbClient) {
   unstable_noStore();
-  const supabase = await createClient();
+  const supabase = client ?? (await createClient());
   const since = new Date(Date.now() - (days - 1) * DAY_MS);
   since.setUTCHours(0, 0, 0, 0);
 
@@ -102,9 +102,9 @@ export async function adminGetVisits(days = 30) {
 
 export type AdminVisits = Awaited<ReturnType<typeof adminGetVisits>>;
 
-export async function adminListShareLinks() {
+export async function adminListShareLinks(client?: DbClient) {
   unstable_noStore();
-  const supabase = await createClient();
+  const supabase = client ?? (await createClient());
   const { data, error } = await supabase
     .from("share_links")
     .select("*")
@@ -114,9 +114,9 @@ export async function adminListShareLinks() {
 }
 
 /** "N on site" for the admin status line: distinct visitors in 5 minutes. */
-export async function adminOnSiteNow(): Promise<number> {
+export async function adminOnSiteNow(client?: DbClient): Promise<number> {
   unstable_noStore();
-  const supabase = await createClient();
+  const supabase = client ?? (await createClient());
   const { data } = await supabase
     .from("page_views")
     .select("visitor")

@@ -370,12 +370,14 @@ enabled = false
 
 # OAuth server configuration
 [auth.oauth_server]
-# Enable OAuth server functionality
-enabled = false
+# The admin MCP (/mcp) signs Claude in through Supabase's OAuth 2.1 server,
+# with Claude registering itself. Production: Authentication > OAuth Server
+# in the dashboard, with the same two settings and this path.
+enabled = true
 # Path for OAuth consent flow UI
 authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
-allow_dynamic_registration = false
+allow_dynamic_registration = true
 
 [edge_runtime]
 enabled = true
