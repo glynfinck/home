@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   chartLegend,
+  rowsForSpec,
   mergePatch,
   specForBreakpoint,
 } from "@/lib/charts/responsive";
@@ -74,5 +75,18 @@ describe("chartLegend", () => {
   it("is undefined when nothing is declared", () => {
     expect(chartLegend({})).toBeUndefined();
     expect(chartLegend({ usermeta: { legend: { items: [] } } })).toBeUndefined();
+  });
+});
+
+describe("rowsForSpec", () => {
+  it("keeps only the datasets a compiled spec defines", () => {
+    // A phone layout that drops the label layer leaves `labels` out of the
+    // compiled spec; handing it to the view anyway throws in the browser.
+    expect(
+      rowsForSpec(
+        { data: [{ name: "main" }, { name: "annotations" }, { name: "data_0", source: "main" }] },
+        { main: [1], annotations: [2], labels: [3] },
+      ),
+    ).toEqual({ main: [1], annotations: [2] });
   });
 });

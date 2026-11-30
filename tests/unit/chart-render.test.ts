@@ -11,6 +11,8 @@ import {
   type ChartData,
 } from "@/lib/charts/render";
 import { netTotal } from "@/lib/chart";
+import { renderFigure } from "@/lib/charts/render";
+import { rowsForSpec } from "@/lib/charts/responsive";
 
 /**
  * The four figures, as they are stored.
@@ -127,6 +129,34 @@ describe("figure specs render", () => {
       expect(narrow).toContain(tag);
     }
   });
+
+  /**
+   * What the browser does: both widths get the wide figure's rows, and each
+   * live view takes the ones its spec defines. A phone layout that drops a
+   * layer can drop a dataset with it, and handing Vega an unknown dataset
+   * throws, leaving the figure without tooltips (caught by the WebKit suite).
+   */
+  for (const slug of FIGURES) {
+    it(`${slug} hands over to a live view at both widths`, async () => {
+      const { spec, bindings } = chart(slug);
+      const data = chartData(bindings);
+      const wide = await renderFigure(spec, data, "wide");
+
+      for (const breakpoint of ["narrow", "wide"] as const) {
+        const figure = await renderFigure(spec, data, breakpoint);
+        const view = new vega.View(vega.parse(figure.spec as vega.Spec), {
+          renderer: "none",
+        });
+        for (const [name, values] of Object.entries(
+          rowsForSpec(figure.spec, wide.data),
+        )) {
+          view.data(name, values);
+        }
+        await view.runAsync();
+        view.finalize();
+      }
+    });
+  }
 
   it("keeps CSS custom properties intact, so the theme toggle needs no JS", async () => {
     const { spec, bindings } = chart("pairs-crossover");

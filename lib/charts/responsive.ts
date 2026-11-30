@@ -131,3 +131,27 @@ export function chartLegend(
 
   return { items, on: legend.on === "always" ? "always" : "narrow" };
 }
+
+/**
+ * The rows a compiled Vega spec can take, out of the rows shared by both
+ * widths.
+ *
+ * Both copies of a figure are handed one set of rows (see `ChartFigure`), but
+ * a phone layout that drops a layer can leave a dataset unused, and Vega-Lite
+ * leaves unused datasets out of the compiled spec. `view.data()` with a name
+ * the view does not define throws, which would leave the phone copy stuck on
+ * its server-rendered fallback with no tooltips.
+ */
+export function rowsForSpec(
+  spec: Record<string, unknown>,
+  rows: Record<string, unknown[]>,
+): Record<string, unknown[]> {
+  const names = new Set(
+    (Array.isArray(spec.data) ? spec.data : [])
+      .map((source) => (isObject(source) ? source.name : undefined))
+      .filter((name): name is string => typeof name === "string"),
+  );
+  return Object.fromEntries(
+    Object.entries(rows).filter(([name]) => names.has(name)),
+  );
+}
