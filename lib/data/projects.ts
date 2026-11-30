@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 
-import { supabasePublic } from "@/lib/supabase/public";
+import { contentDb } from "@/lib/supabase/content";
 import { safeRead } from "@/lib/data/util";
 import type { Tables } from "@/types/helpers";
 import { CACHE_TAGS } from "@/lib/data/settings";
@@ -9,7 +9,7 @@ export type Project = Tables<"projects">;
 
 const getPublishedProjectsCached = unstable_cache(
   async (): Promise<Project[]> => {
-    const { data, error } = await supabasePublic
+    const { data, error } = await contentDb
       .from("projects")
       .select("*")
       .eq("status", "published")
@@ -31,7 +31,7 @@ export function getProjectBySlug(slug: string): Promise<Project | null> {
     `project:${slug}`,
     unstable_cache(
       async (): Promise<Project | null> => {
-        const { data, error } = await supabasePublic
+        const { data, error } = await contentDb
           .from("projects")
           .select("*")
           .eq("slug", slug)

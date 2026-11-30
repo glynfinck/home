@@ -5,10 +5,12 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 
 /**
- * Service-role client — bypasses RLS. Server-only, used exclusively where a
- * privileged operation is genuinely required: signing research-PDF URLs, and
- * the admin MCP (/mcp) once it has confirmed the caller is the admin, plus
- * its approval rows (lib/mcp/approvals.ts).
+ * Service-role client — bypasses RLS. Server-only. The database grants the
+ * browser's roles nothing (migration 20261201000000_api_only), so this is how
+ * the app does all of its work once it has decided the caller may: admin
+ * actions and /mcp after the admin check (lib/actions/guard.ts,
+ * lib/ops/context.ts), a reader's own comments (lib/comments.ts), counters,
+ * download logging and signed URLs.
  */
 export function createAdminClient() {
   return createClient<Database>(

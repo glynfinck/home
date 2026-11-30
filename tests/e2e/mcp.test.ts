@@ -5,8 +5,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { SUPABASE_URL, adminClient, anonClient, createUser, signIn } from "../helpers/supabase";
 
 // The admin MCP over real HTTP (lib/mcp/server.ts): an app signs in the way
-// Claude does, through the local stack's OAuth server and the site's consent
-// page, then manages the site through /mcp, and only through /mcp. Deletes
+// Claude does, registering through the site's gatekeeper (/oauth/register),
+// then through the local stack's OAuth server and the site's consent page, then manages the site through /mcp, and only through /mcp. Deletes
 // wait for Glyn's approval on /approve/<id>.
 
 const BASE = "http://localhost:3000";
@@ -21,18 +21,23 @@ const auth = (path: string, init: RequestInit = {}) =>
     headers: { apikey: ANON_KEY, ...(init.headers ?? {}) },
   });
 
-/** The whole OAuth dance for `email`, as Claude and the consent page do it. Returns the app's access token. */
-async function connect(email: string): Promise<string> {
-  const registered = await auth("/oauth/clients/register", {
+const register = (body: Record<string, unknown>) =>
+  fetch(`${BASE}/oauth/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      client_name: "Test MCP client",
-      redirect_uris: [BACK],
-      token_endpoint_auth_method: "none",
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
+      ...body,
     }),
+  });
+
+/** The whole OAuth dance for `email`, as Claude and the consent page do it. Returns the app's access token. */
+async function connect(email: string): Promise<string> {
+  const registered = await register({
+    client_name: "Test MCP client",
+    redirect_uris: [BACK],
+    token_endpoint_auth_method: "none",
   });
   expect(registered.status).toBe(201);
   const { client_id: clientId } = (await registered.json()) as { client_id: string };
@@ -131,13 +136,54 @@ beforeAll(async () => {
 });
 
 describe("signing in", () => {
-  it("names Supabase Auth as where to sign in", async () => {
+  it("names glyn.dev as where to sign in, with Supabase's endpoints", async () => {
     const res = await fetch(`${BASE}/.well-known/oauth-protected-resource/mcp`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({
-      resource: `${BASE}/mcp`,
-      authorization_servers: [`${SUPABASE_URL}/auth/v1`],
+    expect(await res.json()).toMatchObject({ resource: `${BASE}/mcp`, authorization_servers: [BASE] });
+
+    const as = await fetch(`${BASE}/.well-known/oauth-authorization-server`);
+    expect(as.status).toBe(200);
+    expect(await as.json()).toMatchObject({
+      issuer: BASE,
+      registration_endpoint: `${BASE}/oauth/register`,
+      authorization_endpoint: `${SUPABASE_URL}/auth/v1/oauth/authorize`,
+      token_endpoint: `${SUPABASE_URL}/auth/v1/oauth/token`,
     });
+  });
+
+  it("keeps Supabase's own open registration shut", async () => {
+    const res = await auth("/oauth/clients/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ client_name: "Sneaky", redirect_uris: [BACK], token_endpoint_auth_method: "none" }),
+    });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("refuses to register an app that sends people anywhere but Claude or their own computer", async () => {
+    const res = await register({ client_name: "Phish", redirect_uris: ["https://evil.example/cb"] });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid_redirect_uri" });
+    const mixed = await register({ client_name: "Phish", redirect_uris: [BACK, "https://evil.example/cb"] });
+    expect(mixed.status).toBe(400);
+  });
+
+  it("hands the same public app back its existing entry", async () => {
+    const body = { client_name: "Test MCP client", redirect_uris: [BACK], token_endpoint_auth_method: "none" };
+    const first = (await (await register(body)).json()) as { client_id: string; client_secret?: string };
+    const again = (await (await register(body)).json()) as { client_id: string };
+    expect(again.client_id).toBe(first.client_id);
+    expect(first.client_secret).toBeUndefined();
+  });
+
+  it("gives an app with a secret its secret", async () => {
+    const res = await register({
+      client_name: `Claude ${stamp}`,
+      redirect_uris: ["https://claude.ai/api/mcp/auth_callback"],
+      token_endpoint_auth_method: "client_secret_post",
+    });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ client_secret: expect.any(String), token_endpoint_auth_method: "client_secret_post" });
   });
 
   it("challenges a request with no token", async () => {

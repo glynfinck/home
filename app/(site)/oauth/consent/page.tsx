@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
 import { ConsentCard } from "@/components/site/oauth-consent";
+import { currentIsAdmin } from "@/lib/actions/guard";
+import { allowedClientIds } from "@/lib/mcp/clients";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -24,9 +26,7 @@ export default async function ConsentPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: profile } = user
-    ? await supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle()
-    : { data: null };
+  const isAdmin = user ? await currentIsAdmin() : false;
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col px-4 py-12 sm:py-20">
@@ -34,7 +34,8 @@ export default async function ConsentPage({
         authorizationId={authorizationId}
         signedIn={!!user}
         email={user?.email ?? null}
-        isAdmin={!!profile?.is_admin}
+        isAdmin={isAdmin}
+        allowedClients={allowedClientIds()}
       />
     </div>
   );

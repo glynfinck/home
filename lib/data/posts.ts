@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 
-import { supabasePublic } from "@/lib/supabase/public";
+import { contentDb } from "@/lib/supabase/content";
 import { safeRead } from "@/lib/data/util";
 import type { Tables } from "@/types/helpers";
 import { CACHE_TAGS } from "@/lib/data/settings";
@@ -17,10 +17,11 @@ const LIST_COLUMNS =
 
 const getPublishedPostsCached = unstable_cache(
   async (): Promise<PostListItem[]> => {
-    const { data, error } = await supabasePublic
+    const { data, error } = await contentDb
       .from("posts")
       .select(LIST_COLUMNS)
       .eq("status", "published")
+      .lte("published_at", new Date().toISOString())
       .order("published_at", { ascending: false });
 
     if (error) throw error;
@@ -38,10 +39,12 @@ export function getPostBySlug(slug: string): Promise<Post | null> {
     `post:${slug}`,
     unstable_cache(
       async (): Promise<Post | null> => {
-        const { data, error } = await supabasePublic
+        const { data, error } = await contentDb
           .from("posts")
           .select("*")
           .eq("slug", slug)
+          .eq("status", "published")
+          .lte("published_at", new Date().toISOString())
           .maybeSingle();
 
         if (error) throw error;
@@ -131,12 +134,14 @@ export function getPapersForPost(postId: string): Promise<PaperRef[]> {
     "post-papers",
     unstable_cache(
       async (): Promise<PaperRef[]> => {
-        const { data, error } = await supabasePublic
+        const { data, error } = await contentDb
           .from("post_papers")
           .select(
             "research_papers!inner(id, slug, title, abstract, topics, published_at)",
           )
-          .eq("post_id", postId);
+          .eq("post_id", postId)
+          .eq("research_papers.status", "published")
+          .lte("research_papers.published_at", new Date().toISOString());
 
         if (error) throw error;
         return data.map((row) => row.research_papers);

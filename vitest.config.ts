@@ -12,6 +12,15 @@ loadEnv({ path: ".env.local" });
 // tests can import app modules the same way the app does.
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
 
+const appAliases = {
+  "@": rootDir,
+  // `server-only` throws on import outside a server bundle, which is the
+  // whole point of it — but it also makes server modules untestable. Stub it
+  // so the module under test can be imported; the guarantee it encodes is
+  // enforced by the bundler, not here.
+  "server-only": fileURLToPath(new URL("./tests/helpers/server-only-stub.ts", import.meta.url)),
+};
+
 export default defineConfig({
   test: {
     // Integration + e2e share one local database — keep them serial so they
@@ -21,18 +30,7 @@ export default defineConfig({
       {
         // Pure logic + component-contract tests. No database or server, so
         // this project runs standalone: `npm run test:unit`.
-        resolve: {
-          alias: {
-            "@": rootDir,
-            // `server-only` throws on import outside a server bundle, which is
-            // the whole point of it — but it also makes the chart renderer
-            // untestable. Stub it so the module under test can be imported;
-            // the guarantee it encodes is enforced by the bundler, not here.
-            "server-only": fileURLToPath(
-              new URL("./tests/helpers/server-only-stub.ts", import.meta.url),
-            ),
-          },
-        },
+        resolve: { alias: appAliases },
         test: {
           name: "unit",
           include: ["tests/unit/**/*.test.{ts,tsx}"],
@@ -40,6 +38,8 @@ export default defineConfig({
         },
       },
       {
+        // The comment rules (lib/comments.ts) run here against the database.
+        resolve: { alias: appAliases },
         test: {
           name: "integration",
           include: ["tests/integration/**/*.test.ts"],

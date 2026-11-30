@@ -48,6 +48,7 @@ export const OPERATIONS: readonly Operation[] = [
   tags.deleteTagKind,
   media.listMedia,
   media.uploadMedia,
+  media.createUploadUrl,
   media.uploadPaperPdf,
   media.deleteMedia,
   settings.getSettings,

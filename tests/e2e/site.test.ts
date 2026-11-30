@@ -17,6 +17,21 @@ describe("public pages", () => {
     expect(html).toContain("momentum-signal-decay");
     expect(html).not.toContain("draft-example");
   });
+
+  // The site reads with the service role, which RLS doesn't filter: every
+  // reader states "published" itself (lib/data). These keep drafts out.
+  it("404s a draft post and a draft paper", async () => {
+    expect((await get("/blog/draft-example")).status).toBe(404);
+    expect((await get("/research/draft-paper")).status).toBe(404);
+  });
+
+  it("keeps drafts out of the sitemap, feed and research list", async () => {
+    for (const path of ["/sitemap.xml", "/rss.xml", "/research"]) {
+      const body = await text(path);
+      expect(body, path).not.toContain("draft-example");
+      expect(body, path).not.toContain("draft-paper");
+    }
+  });
 });
 
 describe("MDX pipeline", () => {

@@ -41,3 +41,22 @@ export async function runAction(op: Operation, input: unknown, fallback: string)
     ...(outcome.message ? { message: outcome.message } : {}),
   };
 }
+
+export type DataResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+/** runAction for a page that needs the operation's data back (a listing, an upload URL). */
+export async function runForData<T>(op: Operation, input: unknown, fallback: string): Promise<DataResult<T>> {
+  let ctx;
+  try {
+    ctx = await requireAdmin();
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Not authorized" };
+  }
+  const outcome = await runOperation(op, ctx, input);
+  if (!outcome.ok) {
+    if (outcome.fault) console.error(`[${op.name}]`, outcome.fault);
+    return { ok: false, error: outcome.fault ? fallback : outcome.error };
+  }
+  expireInAction(outcome.revalidate);
+  return { ok: true, data: outcome.data as T };
+}

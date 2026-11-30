@@ -7,12 +7,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { createClient } from "@/lib/supabase/client";
 import { formatBytes, slugify } from "@/lib/format";
-import { MEDIA_IMAGE_ACCEPT, uploadToMediaBucket } from "@/lib/media";
+import { MEDIA_IMAGE_ACCEPT, uploadToMediaBucket, uploadToResearchBucket } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
-/** Direct browser upload to the public `media` bucket (admin storage RLS). */
+/** Upload to the public `media` bucket through a signed URL (lib/media.ts). */
 export function ImageUploadField({
   value,
   onChange,
@@ -86,17 +85,15 @@ export function ImageUploadField({
   );
 }
 
-/** Direct browser upload to the private `research` bucket. Returns the path. */
+/** Upload to the private `research` bucket (papers/), through a signed URL. */
 export function PdfUploadField({
   path,
   sizeBytes,
   onChange,
-  prefix,
 }: {
   path: string;
   sizeBytes: number | null;
   onChange: (path: string, sizeBytes: number) => void;
-  prefix: string;
 }) {
   const [uploading, setUploading] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -108,16 +105,7 @@ export function PdfUploadField({
     }
     setUploading(true);
     try {
-      const supabase = createClient();
-      const objectPath = `${prefix}/${Date.now()}.pdf`;
-      const { error } = await supabase.storage
-        .from("research")
-        .upload(objectPath, file, {
-          upsert: false,
-          contentType: "application/pdf",
-        });
-      if (error) throw error;
-      onChange(objectPath, file.size);
+      onChange(await uploadToResearchBucket(file), file.size);
     } catch (error) {
       toast.error("Upload failed", {
         description: error instanceof Error ? error.message : undefined,

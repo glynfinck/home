@@ -6,7 +6,8 @@ import type { Database } from "@/types/database";
 
 /**
  * Cookie-bound Supabase client for Server Components, Server Actions and
- * Route Handlers. Runs with the caller's session (RLS enforced).
+ * Route Handlers, carrying the caller's session. Used for auth only: the
+ * database grants a session's role nothing (migration 20261201000000_api_only).
  */
 export async function createClient() {
   const cookieStore = await cookies();
