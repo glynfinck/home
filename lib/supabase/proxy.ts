@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * Refreshes the auth session on every matched request and keeps the cookies
  * in sync between the request and response. Also pre-gates /admin for UX —
- * authoritative enforcement lives in RLS and the admin layout.
+ * authoritative enforcement lives in the admin layout and lib/actions/guard.ts.
  */
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });

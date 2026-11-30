@@ -20,7 +20,7 @@ export const useReloadComments = () => React.useContext(ReloadComments);
 /**
  * The comment thread under a post. Fetched in the browser so the post itself
  * can prerender (see `fetchPostComments`), and fetched again when the reader
- * signs in or out, which changes both the composer and what RLS lets them see.
+ * signs in or out, which changes both the composer and which comments they may see.
  */
 export function Comments({
   postId,
@@ -33,7 +33,7 @@ export function Comments({
   const [failed, setFailed] = React.useState(false);
 
   const reload = React.useCallback(() => {
-    fetchPostComments(createClient(), postId).then(
+    fetchPostComments(postId).then(
       (next) => {
         setData(next);
         setFailed(false);

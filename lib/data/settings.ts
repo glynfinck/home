@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 
-import { supabasePublic } from "@/lib/supabase/public";
+import { contentDb } from "@/lib/supabase/content";
 import { safeRead } from "@/lib/data/util";
 import {
   profileSettingsSchema,
@@ -42,7 +42,7 @@ export const ALL_CACHE_TAGS = [
 
 const getRawSettingsCached = unstable_cache(
   async (): Promise<Record<string, unknown>> => {
-    const { data, error } = await supabasePublic
+    const { data, error } = await contentDb
       .from("site_settings")
       .select("key, value");
 

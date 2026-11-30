@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Force the "configured" path so the test is self-contained (no reliance on
 // .env.local being present), letting it run anywhere including early in CI.
-vi.mock("@/lib/supabase/public", () => ({ supabaseConfigured: true }));
+vi.mock("@/lib/supabase/content", () => ({ supabaseConfigured: true }));
 
 import { safeRead } from "@/lib/data/util";
 

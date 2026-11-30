@@ -221,7 +221,6 @@ export function PaperEditor({
                   set("pdf_path", path);
                   set("pdf_size_bytes", size);
                 }}
-                prefix="papers"
               />
             </DetailSection>
             <DetailSection

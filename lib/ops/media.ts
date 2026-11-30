@@ -9,7 +9,10 @@ import { OpError, dbError, defineOp } from "@/lib/ops/define";
 
 // Files in Supabase Storage: the public `media` bucket (images, the resume,
 // chart JSON, tag logos) and the private `research` bucket (paper PDFs).
-// Uploads run as the admin, so storage's own admin-only policies decide.
+// These run with the service role after the caller is confirmed as the
+// admin; storage grants the browser's roles nothing (migration
+// 20261201000000_api_only). The admin pages upload through a signed URL
+// from create_upload_url, so big files never pass through the app.
 
 /** What the public bucket takes (its allowed_mime_types), by extension. */
 const MEDIA_TYPES: Record<string, string> = {
@@ -30,7 +33,7 @@ const EXTENSIONS: Record<string, string> = Object.fromEntries(
 const MEDIA_MAX_BYTES = 10 * 1024 * 1024; // the media bucket's file_size_limit
 const PDF_MAX_BYTES = 50 * 1024 * 1024; // the research bucket's
 
-const FOLDERS = ["mdx", "covers", "projects", "files", "kinds"] as const;
+const FOLDERS = ["mdx", "covers", "projects", "papers", "files", "kinds", "resume"] as const;
 
 const sourceSchema = {
   url: z
@@ -129,7 +132,7 @@ export const listMedia = defineOp({
 export const uploadMedia = defineOp({
   name: "upload_media",
   about:
-    "Put an image, PDF or JSON file in the public media bucket, copied from a URL or given as base64, and get its public URL to use in posts, projects, covers or tag logos. Every image on the site should live here, never on another host. Folders: mdx (images in post and project bodies), covers (post covers), projects (project card and page images), files (PDFs, JSON), kinds (tag logos). Up to 10 MB",
+    "Put an image, PDF or JSON file in the public media bucket, copied from a URL or given as base64, and get its public URL to use in posts, projects, covers or tag logos. Every image on the site should live here, never on another host. Folders: mdx (images in post and project bodies), covers (post covers), projects (project card and page images), papers (images in paper pages), files (PDFs, JSON), kinds (tag logos), resume. Up to 10 MB",
   effect: "write",
   additive: true,
   input: z.object({
@@ -185,5 +188,47 @@ export const uploadPaperPdf = defineOp({
       .upload(path, file.bytes, { upsert: false, contentType: "application/pdf" });
     if (error) throw dbError({ message: error.message });
     return { data: { pdf_path: path, pdf_size_bytes: file.bytes.byteLength } };
+  },
+});
+
+export const createUploadUrl = defineOp({
+  name: "create_upload_url",
+  about:
+    "A signed URL to upload one file straight to storage, for a file too big to pass as base64: PUT the bytes to signedUrl within two hours. Media bucket (up to 10 MB, images, PDF, JSON) gives back its public url; research bucket (paper PDFs, up to 50 MB) gives the pdf_path to save on the paper",
+  effect: "write",
+  additive: true,
+  input: z.object({
+    bucket: z.enum(["media", "research"]).default("media"),
+    folder: z.enum(FOLDERS).default("mdx").describe("Media folder (ignored for research, which keeps PDFs under papers/)"),
+    filename: z.string().trim().min(1).describe("The file's name, e.g. loss-curve.png"),
+    type: z.string().trim().optional().describe("Its MIME type; defaults to the extension's"),
+    size: z.number().int().positive().describe("Its size in bytes"),
+  }),
+  run: async ({ supabase }, { bucket, folder, filename, type: declared, size }) => {
+    const type = typeFor(filename, declared);
+    let path: string;
+    if (bucket === "research") {
+      if (type !== "application/pdf") throw new OpError("The research bucket takes PDFs only");
+      if (size > PDF_MAX_BYTES) throw new OpError("The file is over 50 MB");
+      path = `papers/${Date.now()}.pdf`;
+    } else {
+      if (!EXTENSIONS[type]) {
+        throw new OpError(`The media bucket doesn't take ${type} files. It takes ${Object.keys(EXTENSIONS).join(", ")}`);
+      }
+      if (size > MEDIA_MAX_BYTES) throw new OpError("The file is over 10 MB");
+      path = objectPath(folder, filename, type);
+    }
+    const { data, error } = await supabase.storage.from(bucket).createSignedUploadUrl(path);
+    if (error) throw new OpError(error.message);
+    return {
+      data: {
+        bucket,
+        path,
+        token: data.token,
+        signedUrl: data.signedUrl,
+        type,
+        ...(bucket === "media" ? { url: supabase.storage.from("media").getPublicUrl(path).data.publicUrl } : {}),
+      },
+    };
   },
 });

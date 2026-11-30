@@ -35,14 +35,14 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
 import { ADMIN_PAGES } from "@/components/admin/admin-pages";
-import { listFolder, type MediaItem } from "@/components/admin/media-library";
+import { listMedia, type MediaItem } from "@/components/admin/media-library";
 import { deleteTagKind, mergeTagKinds, upsertTagKind } from "@/lib/actions/admin";
 import {
   MEDIA_IMAGE_ACCEPT,
   mediaPathFromPublicUrl,
   uploadToMediaBucket,
 } from "@/lib/media";
-import { createClient } from "@/lib/supabase/client";
+import { deleteMediaFile } from "@/lib/actions/media";
 import { tagKey } from "@/lib/tag-icons";
 import { cn } from "@/lib/utils";
 import type { Tables } from "@/types/helpers";
@@ -58,7 +58,7 @@ type Tone = "dark" | "light" | "colour";
 function removeIconFile(url: string) {
   const path = mediaPathFromPublicUrl(url);
   if (!path?.startsWith("kinds/")) return;
-  void createClient().storage.from("media").remove([path]);
+  void deleteMediaFile(path);
 }
 
 /** "kdb, q,  kdb+" → ["kdb", "q", "kdb+"] */
@@ -307,7 +307,7 @@ function MediaPicker({
 
   React.useEffect(() => {
     if (!open || items) return;
-    listFolder(createClient(), "")
+    listMedia()
       .then((all) => setItems(all.filter((i) => i.mimetype.startsWith("image/"))))
       .catch(() => {
         toast.error("Couldn't list Media");
