@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
 import type { Database } from "@/types/database";
@@ -32,3 +33,6 @@ export async function createClient() {
     },
   );
 }
+
+/** Any Supabase client typed against this database: a cookie session, a bearer token, or the service role. */
+export type DbClient = SupabaseClient<Database>;

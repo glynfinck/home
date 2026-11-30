@@ -21,9 +21,12 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
 export function SignInButtons({
   size = "sm",
   className,
+  next,
 }: {
   size?: "sm" | "default";
   className?: string;
+  /** Where to land after signing in; this page by default. */
+  next?: string;
 }) {
   const pathname = usePathname();
   const [pending, setPending] = React.useState<"github" | "google" | null>(null);
@@ -34,7 +37,7 @@ export function SignInButtons({
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(pathname)}`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next ?? pathname)}`,
       },
     });
     if (error) {

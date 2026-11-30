@@ -247,6 +247,14 @@ the **deploy** job fails, since nothing else deploys `main`.
   After changing project settings/env vars, **redeploy** so the live
   deployment picks them up.
 
+## Admin operations and the MCP
+
+Every admin change is a named operation in `lib/ops/` (`save_post`, `upload_media`, `delete_chart`…): its input schema, one plain sentence on what it does, whether it reads, writes or deletes, and one handler. The admin pages' server actions (`lib/actions/*`) and the admin MCP both run them, so they can't drift apart.
+
+`/mcp` serves one MCP tool per operation, for Claude (Settings → Connectors → Add custom connector → `https://glyn.dev/mcp`). Sign-in is Supabase Auth's OAuth 2.1 server with the consent page at `/oauth/consent`; only the admin account gets in. A delete through MCP waits until it's approved at `/approve/<id>` (URL elicitation, rows in `mcp_approvals`). An app's token can't reach the Data API or Storage on its own: `is_admin()` is false for any token carrying `client_id`, so `/mcp` checks the token and then acts with the service role.
+
+Production needs Supabase's OAuth server on once: Authentication → OAuth Server → enable, allow dynamic client registration, authorization path `/oauth/consent` (the local stack has it in `supabase/config.toml`). The Site URL must be `https://glyn.dev`.
+
 ## Project layout
 
 ```

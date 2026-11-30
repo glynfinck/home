@@ -262,6 +262,48 @@ export type Database = {
           },
         ]
       }
+      mcp_approvals: {
+        Row: {
+          approved_at: string | null
+          client_id: string | null
+          created_at: string
+          declined_at: string | null
+          expires_at: string
+          id: string
+          input: Json
+          operation: string
+          request_hash: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          approved_at?: string | null
+          client_id?: string | null
+          created_at?: string
+          declined_at?: string | null
+          expires_at: string
+          id?: string
+          input: Json
+          operation: string
+          request_hash: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          approved_at?: string | null
+          client_id?: string | null
+          created_at?: string
+          declined_at?: string | null
+          expires_at?: string
+          id?: string
+          input?: Json
+          operation?: string
+          request_hash?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       paper_downloads: {
         Row: {
           country: string | null
