@@ -2,7 +2,7 @@ import { NextResponse, after } from "next/server";
 
 import { sendAlert } from "@/lib/alerts";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { REF_CODE, SELF_COOKIE, isBot } from "@/lib/visits";
+import { REF_CODE, SELF_COOKIE, isBot, sharePreviewHtml } from "@/lib/visits";
 
 /**
  * Tagged share link: /r/<code> counts the click and redirects to the page
@@ -18,8 +18,8 @@ export async function GET(
   if (!REF_CODE.test(code)) return NextResponse.redirect(home, 302);
 
   const userAgent = request.headers.get("user-agent");
-  const counted =
-    !isBot(userAgent) && !request.headers.get("cookie")?.includes(`${SELF_COOKIE}=1`);
+  const bot = isBot(userAgent);
+  const counted = !bot && !request.headers.get("cookie")?.includes(`${SELF_COOKIE}=1`);
   const admin = createAdminClient();
 
   let target: string | null = null;
@@ -39,6 +39,13 @@ export async function GET(
   const url = new URL(target, request.url);
   url.searchParams.set("ref", code);
 
+  // A link previewer (LinkedInBot, Slackbot, …) gets the page itself, with
+  // og:url set to this share link, so the card it builds keeps pointing here.
+  if (bot) {
+    const preview = await previewFor(url, new URL(`/r/${code}`, request.url));
+    if (preview) return preview;
+  }
+
   if (counted) {
     const country = request.headers.get("x-vercel-ip-country");
     after(() =>
@@ -49,4 +56,23 @@ export async function GET(
     );
   }
   return NextResponse.redirect(url, 302);
+}
+
+async function previewFor(page: URL, shareUrl: URL): Promise<Response | null> {
+  try {
+    const res = await fetch(page, {
+      headers: { "user-agent": "glyn.dev share-link preview" },
+      cache: "no-store",
+    });
+    if (!res.ok || !res.headers.get("content-type")?.includes("text/html")) return null;
+    return new Response(sharePreviewHtml(await res.text(), shareUrl.toString()), {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex",
+      },
+    });
+  } catch {
+    return null;
+  }
 }
