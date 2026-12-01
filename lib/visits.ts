@@ -60,3 +60,17 @@ export function externalReferrer(referrer: unknown, siteHost: string | null): st
 }
 
 export const REF_CODE = /^[a-z0-9][a-z0-9-]{1,39}$/;
+
+/**
+ * The target page's HTML as a link previewer should see it for a share link:
+ * og:url points back at the share link itself. Without this, LinkedIn (and
+ * others) build the preview card from the page's own og:url, so a post made
+ * with glyn.dev/r/linkedin ends up linking to plain glyn.dev and the click is
+ * never counted.
+ */
+export function sharePreviewHtml(html: string, shareUrl: string): string {
+  const tag = `<meta property="og:url" content="${shareUrl.replace(/"/g, "&quot;")}"/>`;
+  const existing = /<meta[^>]*property="og:url"[^>]*>/i;
+  if (existing.test(html)) return html.replace(existing, tag);
+  return html.replace(/<head([^>]*)>/i, `<head$1>${tag}`);
+}

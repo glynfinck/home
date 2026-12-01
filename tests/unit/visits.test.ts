@@ -6,6 +6,7 @@ import {
   deviceOf,
   externalReferrer,
   isBot,
+  sharePreviewHtml,
   visitorId,
 } from "@/lib/visits";
 
@@ -17,6 +18,7 @@ const CHROME =
 describe("visit tracking", () => {
   it("drops bots, link previewers and empty user agents", () => {
     expect(isBot(null)).toBe(true);
+    expect(isBot("LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)")).toBe(true);
     expect(isBot("Googlebot/2.1 (+http://www.google.com/bot.html)")).toBe(true);
     expect(isBot("facebookexternalhit/1.1")).toBe(true);
     expect(isBot("Slackbot-LinkExpanding 1.0")).toBe(true);
@@ -65,5 +67,23 @@ describe("visit tracking", () => {
     expect(REF_CODE.test("a")).toBe(false);
     expect(REF_CODE.test("-x")).toBe(false);
     expect(REF_CODE.test("Has Caps")).toBe(false);
+  });
+});
+
+describe("share link previews", () => {
+  const share = "https://glyn.dev/r/linkedin";
+
+  it("points an existing og:url at the share link", () => {
+    const html =
+      '<html><head><meta property="og:title" content="Glyn"/><meta property="og:url" content="https://glyn.dev"/></head></html>';
+    const out = sharePreviewHtml(html, share);
+    expect(out).toContain(`<meta property="og:url" content="${share}"/>`);
+    expect(out).not.toContain('content="https://glyn.dev"/>');
+    expect(out).toContain('og:title');
+  });
+
+  it("adds og:url when the page has none", () => {
+    const out = sharePreviewHtml('<html><head lang="en"><title>x</title></head></html>', share);
+    expect(out).toContain(`<head lang="en"><meta property="og:url" content="${share}"/>`);
   });
 });
