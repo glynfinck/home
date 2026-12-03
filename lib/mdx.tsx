@@ -73,3 +73,34 @@ export function Mdx({ source }: { source: string }) {
     </div>
   );
 }
+
+/** A link inside one-line MDX: brand colour, underline on hover, like prose. */
+function InlineLink(props: React.ComponentProps<"a">) {
+  const external = /^https?:\/\//.test(props.href ?? "");
+  return (
+    <a
+      {...props}
+      className="text-brand underline-offset-4 hover:underline"
+      {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
+    />
+  );
+}
+
+/**
+ * One line of admin-authored MDX (an About timeline entry): links, emphasis
+ * and inline code, with no paragraph wrapper or article typography, so it
+ * sits inside the surrounding text style.
+ */
+export function InlineMdx({ source }: { source: string }) {
+  return (
+    <MDXRemote
+      source={source}
+      components={{
+        ...mdxComponents,
+        p: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+        a: InlineLink,
+      }}
+      options={mdxOptions}
+    />
+  );
+}

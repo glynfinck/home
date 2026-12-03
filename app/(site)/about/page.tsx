@@ -14,7 +14,7 @@ import { getProfileSettings, getSocialLinks } from "@/lib/data/settings";
 import { SITE_COMMANDS } from "@/lib/commands";
 import { profileFacts } from "@/lib/settings";
 import { cn } from "@/lib/utils";
-import { Mdx } from "@/lib/mdx";
+import { InlineMdx, Mdx } from "@/lib/mdx";
 
 export const metadata: Metadata = {
   title: "About",
@@ -111,7 +111,11 @@ export default async function AboutPage() {
                     <p className="font-mono text-xs text-muted-foreground">
                       {entry.when}
                     </p>
-                    <p className="mt-0.5 leading-relaxed">{entry.text}</p>
+                    <p className="mt-0.5 leading-relaxed">
+                      {/* MDX, so an entry can link to the project or post
+                          it is about. */}
+                      <InlineMdx source={entry.text} />
+                    </p>
                   </li>
                 ))}
               </ol>
