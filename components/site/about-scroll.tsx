@@ -7,21 +7,24 @@ import * as React from "react";
  * data attributes; this finds them and writes styles straight to the DOM on
  * each animation frame (no React state per scroll event):
  *
- * - `[data-about-story]`: the text, with `<When>` markers (`[data-when]`)
- *   starting each part of the story, and on a phone a rail at its left
- *   edge (`[data-about-rail-fill]`, `[data-about-rail-tail]`).
- * - `[data-about-tl]`: the timeline beside the text on a laptop. Each
- *   `[data-about-item]` names its marker in `data-anchor`; `data-next` marks
- *   one still to come.
+ * - `[data-about-story]`: the text, with a `<Milestone>` (`[data-milestone]`)
+ *   for each timeline entry where it belongs in the story, and on a phone a
+ *   rail at its left edge (`[data-about-rail-fill]`, `[data-about-rail-tail]`).
+ * - `[data-about-tl]`: the timeline beside the text on a laptop, one
+ *   `[data-about-item]` per milestone in the same order; `data-anchor` names
+ *   its tag and `data-next` marks one still to come.
  * - `[data-about-end]`: the ending. Once the reader reaches the bottom the
  *   line runs on (dashed) into what's next and a terminal line types out.
  *
  * A reading line sits 35% down the screen at the top of the page and slides
  * to 95% by the bottom, so the last parts of the story still reach it.
- * Entries that share a part of the story are spread through it, so the line
- * keeps moving while you read.
+ * Milestones written next to each other (no text between) are spread through
+ * the text that follows them, so the line keeps moving while you read.
  */
 const MESSAGE = 'echo "to be continued"';
+
+const textOf = (m: HTMLElement) =>
+  m.querySelector("[data-milestone-text]")?.textContent?.trim() ?? "";
 
 export function AboutScroll() {
   const barRef = React.useRef<HTMLDivElement>(null);
@@ -33,7 +36,7 @@ export function AboutScroll() {
     const story = document.querySelector<HTMLElement>("[data-about-story]");
     if (!story) return;
     const markers = Array.from(
-      story.querySelectorAll<HTMLElement>("[data-when]"),
+      story.querySelectorAll<HTMLElement>("[data-milestone]"),
     );
     if (markers.length === 0) return;
     const railFill = story.querySelector<HTMLElement>("[data-about-rail-fill]");
@@ -55,29 +58,29 @@ export function AboutScroll() {
     const docTop = (el: Element) =>
       el.getBoundingClientRect().top + window.scrollY;
 
-    // Where each past entry sits in the text, in page coordinates.
+    // Where each past entry sits in the text, in page coordinates. Tags
+    // written together share a spot, so spread them to the next one.
+    const pastMarkers = past.map(
+      (li) =>
+        markers.find((m) => m.id === li.dataset.anchor) ??
+        markers[items.indexOf(li)],
+    );
     const anchors = () => {
-      const tops = markers.map(docTop);
+      const tops = pastMarkers.map((m) => (m ? docTop(m) : 0));
       const storyEnd = end ? docTop(end) : docTop(story) + story.offsetHeight;
-      const groups = new Map<string, HTMLElement[]>();
-      for (const li of past) {
-        const key = li.dataset.anchor ?? "";
-        groups.set(key, [...(groups.get(key) ?? []), li]);
+      const out: number[] = [];
+      let i = 0;
+      while (i < tops.length) {
+        let j = i;
+        while (j + 1 < tops.length && Math.abs(tops[j + 1] - tops[i]) < 4) j++;
+        const start = tops[i];
+        const stop = j + 1 < tops.length ? tops[j + 1] : storyEnd;
+        const size = j - i + 1;
+        for (let k = 0; k < size; k++) out.push(start + ((stop - start) * k) / size);
+        i = j + 1;
       }
       let prev = Number.NEGATIVE_INFINITY;
-      return past.map((li) => {
-        const i = Math.max(
-          0,
-          markers.findIndex((m) => m.id === li.dataset.anchor),
-        );
-        const group = groups.get(li.dataset.anchor ?? "") ?? [li];
-        const start = tops[i];
-        const stop = i + 1 < tops.length ? tops[i + 1] : storyEnd;
-        let at = start + (stop - start) * (group.indexOf(li) / group.length);
-        at = Math.max(at, prev + 1);
-        prev = at;
-        return at;
-      });
+      return out.map((at) => (prev = Math.max(at, prev + 1)));
     };
 
     let done = false;
@@ -147,7 +150,7 @@ export function AboutScroll() {
         lastEra = cur;
         setEra({
           at: markers[cur].dataset.when ?? "",
-          title: markers[cur].dataset.title ?? "",
+          title: textOf(markers[cur]),
         });
       }
 
