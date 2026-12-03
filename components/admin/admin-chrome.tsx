@@ -23,7 +23,10 @@ export function AdminStatusLine({
   const city = location.split(",")[0].trim();
 
   return (
-    <footer className="flex h-8 shrink-0 items-center gap-3 border-t border-border/60 bg-card/60 px-4 font-mono text-[11px] whitespace-nowrap text-muted-foreground">
+    <footer
+      data-admin-status=""
+      className="flex h-8 shrink-0 items-center gap-3 border-t border-border/60 bg-card/60 px-4 font-mono text-[11px] whitespace-nowrap text-muted-foreground"
+    >
       <span className="shrink-0 rounded-sm bg-brand px-1.5 py-px font-medium text-background">
         glyn.dev
       </span>

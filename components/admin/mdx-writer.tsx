@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Segmented, Shortcut } from "@/components/admin/editor-shell";
+import { ScrollRow, Segmented, Shortcut } from "@/components/admin/editor-shell";
 import {
   MEDIA_IMAGE_ACCEPT,
   altFromFileName,
@@ -155,8 +155,29 @@ export function useMdxWriter({
   const scrollerRef = React.useRef<HTMLDivElement | null>(null);
   const fileRef = React.useRef<HTMLInputElement | null>(null);
   // Callback refs, so the hook hands out functions rather than ref objects.
+  // The text box is mounted again each time its tab or the Write view comes
+  // back, so it is sized to its text here, not only when the text changes;
+  // and again when its width changes (rotating a phone, opening Split) or
+  // the fonts arrive, both of which rewrap the lines.
   const bindTextarea = React.useCallback((el: HTMLTextAreaElement | null) => {
     textareaRef.current = el;
+    if (!el) return;
+    const fit = () => {
+      if (el.isConnected) fitHeight(el, scrollerRef.current);
+    };
+    fit();
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fit();
+    });
+    observer.observe(el);
+    void document.fonts?.ready.then(fit);
+    return () => {
+      observer.disconnect();
+      if (textareaRef.current === el) textareaRef.current = null;
+    };
   }, []);
   const bindScroller = React.useCallback((el: HTMLDivElement | null) => {
     scrollerRef.current = el;
@@ -348,11 +369,14 @@ export function useMdxWriter({
 /**
  * Grows the text area to fit its text, so the pane around it does the
  * scrolling. Keeps the pane where it was while the height is re-measured.
+ * The text area keeps `overflow-y: auto`, so if it is ever left unfitted it
+ * scrolls by itself rather than trapping the text.
  */
 function fitHeight(el: HTMLTextAreaElement, scroller: HTMLElement | null) {
   const top = scroller?.scrollTop ?? 0;
   el.style.minHeight = "0px";
-  el.style.minHeight = `${el.scrollHeight}px`;
+  // A couple of spare pixels, so rounding never leaves the box a scrollbar.
+  el.style.minHeight = `${el.scrollHeight + 2}px`;
   if (scroller) scroller.scrollTop = top;
 }
 
@@ -417,8 +441,9 @@ function revealCaret(el: HTMLTextAreaElement, scroller: HTMLElement, pos: number
 /**
  * The writing tools, for the editor's pinned tab row: headings, inline
  * formatting, math, the Insert menu (also opened by typing `/` at the start
- * of a line), a word count, and Write / Split / Preview. On a phone the
- * buttons scroll sideways and only Write and Preview are offered.
+ * of a line), a word count, and Write / Split / Preview. When the tools
+ * don't fit (a phone) they scroll sideways, with Insert first, while Write /
+ * Preview stays put at the end of the row.
  */
 export function MdxToolbar({
   writer,
@@ -450,13 +475,11 @@ export function MdxToolbar({
   return (
     <TooltipProvider delayDuration={400}>
       <div className="flex h-full min-w-0 flex-1 items-center gap-1 pr-1 pl-1 sm:gap-2 sm:pr-3 sm:pl-2">
-        <div
+        <ScrollRow
           role="toolbar"
           aria-label="Formatting"
-          className={cn(
-            "flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-            !writing && "invisible",
-          )}
+          className={cn("flex-1", !writing && "invisible")}
+          rowClassName="gap-0.5"
           // Keep the text's focus and selection while a tool is clicked.
           onMouseDown={(e) => {
             if ((e.target as HTMLElement).closest("button")) e.preventDefault();
@@ -465,7 +488,7 @@ export function MdxToolbar({
           <Tool label="Heading 2" onClick={() => actions.heading(2)} className="font-mono text-xs">
             H2
           </Tool>
-          <Tool label="Heading 3" onClick={() => actions.heading(3)} className="hidden font-mono text-xs sm:inline-flex">
+          <Tool label="Heading 3" onClick={() => actions.heading(3)} className="font-mono text-xs">
             H3
           </Tool>
           <ToolDivider />
@@ -478,18 +501,23 @@ export function MdxToolbar({
           <Tool label="Link" keys="K" onClick={actions.link}>
             <Link2 />
           </Tool>
-          <Tool label="Inline code" onClick={actions.code} className="hidden sm:inline-flex">
+          <Tool label="Inline code" onClick={actions.code}>
             <Code />
           </Tool>
           <Tool label="Inline math, $x$" onClick={actions.math} className="text-[15px]">
             ∑
           </Tool>
-          <ToolDivider />
+          <ToolDivider className="max-sm:hidden" />
           <DropdownMenu modal={false} open={writer.insertOpen} onOpenChange={writer.openInsert}>
+            {/* First on a phone, so it is in view without scrolling. */}
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-8 gap-1 px-1.5 text-brand hover:text-brand aria-expanded:text-brand sm:h-7 sm:px-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 shrink-0 gap-1 px-2 text-brand hover:text-brand aria-expanded:text-brand max-sm:order-first sm:h-7"
+              >
                 {uploading ? <Spinner /> : <Plus />} Insert
-                <ChevronDown className="hidden size-3 opacity-70 sm:block" />
+                <ChevronDown className="size-3 opacity-70" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -539,6 +567,7 @@ export function MdxToolbar({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          <ToolDivider className="order-first sm:hidden" />
           <input
             ref={bindFile}
             type="file"
@@ -546,7 +575,7 @@ export function MdxToolbar({
             className="hidden"
             onChange={onFileChange}
           />
-        </div>
+        </ScrollRow>
         {meta ? (
           <span className="hidden shrink-0 font-mono text-[11px] whitespace-nowrap text-muted-foreground md:inline">
             {meta}
@@ -563,12 +592,12 @@ export function MdxToolbar({
           ]}
         />
         <Segmented
-          className="lg:hidden"
+          className="shrink-0 lg:hidden"
           value={mode === "split" ? "write" : mode}
           onChange={onModeChange}
           options={[
-            { value: "write", label: "Write", className: "max-sm:px-2" },
-            { value: "preview", label: "Preview", className: "max-sm:px-2" },
+            { value: "write", label: "Write" },
+            { value: "preview", label: "Preview" },
           ]}
         />
       </div>
@@ -611,8 +640,8 @@ function Tool({
   );
 }
 
-function ToolDivider() {
-  return <span aria-hidden className="mx-1 hidden h-4 w-px shrink-0 bg-border sm:block" />;
+function ToolDivider({ className }: { className?: string }) {
+  return <span aria-hidden className={cn("mx-1 h-4 w-px shrink-0 bg-border", className)} />;
 }
 
 /** True from the `sm` breakpoint up (and on the server). */
@@ -765,7 +794,7 @@ export function MdxWriter({
             aria-label="Content (MDX)"
             spellCheck
             placeholder={placeholder}
-            className="min-h-40 w-full flex-1 resize-none overflow-hidden bg-transparent px-4 pt-4 pb-[40vh] font-mono text-[13px] leading-[1.75] outline-none placeholder:text-muted-foreground/60 sm:px-6"
+            className="min-h-40 w-full flex-1 resize-none overflow-y-auto bg-transparent px-4 pt-4 pb-[40vh] font-mono text-[13px] leading-[1.75] outline-none placeholder:text-muted-foreground/60 sm:px-6"
           />
         </div>
       ) : null}

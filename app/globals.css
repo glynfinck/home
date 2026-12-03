@@ -878,6 +878,12 @@
 body:has([data-editor-shell]) [data-admin-bar] {
   display: none;
 }
+/* On a phone the status line goes too, so the writing gets that room. */
+@media (width < 40rem) {
+  body:has([data-editor-shell]) [data-admin-status] {
+    display: none;
+  }
+}
 
 .admin-grid {
   background-image:
