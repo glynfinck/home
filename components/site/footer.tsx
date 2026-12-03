@@ -1,5 +1,6 @@
 import { DeployAge, LocalClock } from "@/components/site/status-clock";
 import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export type SocialLink = {
   label: string;
@@ -19,6 +20,8 @@ export function Footer({
   socialLinks = [],
   location = "",
   timezone = "",
+  links,
+  className,
 }: {
   name?: string;
   socialLinks?: SocialLink[];
@@ -26,6 +29,12 @@ export function Footer({
   location?: string;
   /** IANA zone for the clock. Without it the clock is left out. */
   timezone?: string;
+  /**
+   * Stands in for rss and the social links: the admin puts its own status
+   * there (root, visitors on the site, the way back to the site).
+   */
+  links?: React.ReactNode;
+  className?: string;
 }) {
   const sha = process.env.BUILD_SHA;
   const ref = process.env.BUILD_REF;
@@ -34,7 +43,12 @@ export function Footer({
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-border/60 bg-card/40 font-mono text-xs text-muted-foreground">
+    <footer
+      className={cn(
+        "border-t border-border/60 bg-card/40 font-mono text-xs text-muted-foreground",
+        className,
+      )}
+    >
       {/* One line on a laptop. Below that, two rows that each run edge to
           edge, shortened to what fits a phone:
 
@@ -85,12 +99,16 @@ export function Footer({
             aria-label="Elsewhere"
             className="flex flex-wrap gap-x-4 gap-y-2 lg:order-5 lg:gap-x-3"
           >
-            <FooterLink href="/rss.xml">rss</FooterLink>
-            {socialLinks.map((link) => (
-              <FooterLink key={link.url} href={link.url}>
-                {link.label.toLowerCase()}
-              </FooterLink>
-            ))}
+            {links ?? (
+              <>
+                <FooterLink href="/rss.xml">rss</FooterLink>
+                {socialLinks.map((link) => (
+                  <FooterLink key={link.url} href={link.url}>
+                    {link.label.toLowerCase()}
+                  </FooterLink>
+                ))}
+              </>
+            )}
           </nav>
           <span className="shrink-0 whitespace-nowrap lg:order-2">
             © {year}

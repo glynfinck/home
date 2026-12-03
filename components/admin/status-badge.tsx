@@ -1,19 +1,22 @@
-import { Badge } from "@/components/ui/badge";
+import { Chip } from "@/components/site/chip";
 import { cn } from "@/lib/utils";
 
+/**
+ * A post's, project's or paper's status, as the site's own chip (the mono
+ * outline used for tags): green when it is live, muted while it is a draft,
+ * struck through once archived.
+ */
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
   return (
-    <Badge
-      variant="outline"
+    <Chip
       className={cn(
-        "font-mono text-[10px] uppercase",
         status === "published" && "border-brand/40 text-brand",
-        status === "draft" && "text-muted-foreground",
-        status === "archived" && "border-border text-muted-foreground line-through",
+        status !== "published" && "text-muted-foreground",
+        status === "archived" && "line-through",
         className,
       )}
     >
       {status}
-    </Badge>
+    </Chip>
   );
 }

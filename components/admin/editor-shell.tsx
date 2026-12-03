@@ -161,7 +161,8 @@ export function EditorShell<T extends string>({
  * While there is more one way, that edge fades out and shows an arrow that
  * scrolls the row (for a mouse, which can't swipe); a swipe, a trackpad or
  * tabbing through the items works too. When `active` changes, the selected
- * item (`aria-selected="true"`, such as the current tab) is brought into view.
+ * item (`aria-selected="true"`, such as the current tab, or the current page's
+ * link) is brought into view.
  *
  * It only ever moves sideways: a vertical drag on it does nothing (iOS
  * would otherwise let the items be dragged up and down inside the row).
@@ -202,7 +203,7 @@ export function ScrollRow({
 
   React.useEffect(() => {
     const row = ref.current;
-    const item = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+    const item = row?.querySelector<HTMLElement>('[aria-selected="true"], [aria-current="page"]');
     if (!row || !item) return;
     const edge = 32;
     const box = row.getBoundingClientRect();

@@ -27,7 +27,7 @@ export default async function AdminOverviewPage() {
   const totalDownloads = stats.totalDownloads + stats.totalResumeDownloads;
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <AdminPageHeader
           {...ADMIN_PAGES.overview}

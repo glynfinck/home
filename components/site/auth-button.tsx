@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
-import { LogIn, LogOut, ShieldCheck } from "lucide-react";
+import { Globe, LogIn, LogOut, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -38,6 +38,7 @@ export function AuthButton({
   onNavigate?: () => void;
 } = {}) {
   const router = useRouter();
+  const inAdmin = usePathname().startsWith("/admin");
   const [user, setUser] = React.useState<User | null>(null);
   const [isAdmin, setIsAdmin] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
@@ -112,7 +113,14 @@ export function AuthButton({
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuLabel className="truncate">{name}</DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {isAdmin ? (
+        {/* The same menu in the admin's navbar leads back the other way. */}
+        {inAdmin ? (
+          <DropdownMenuItem asChild>
+            <Link href="/" onClick={onNavigate}>
+              <Globe className="size-4" /> View site
+            </Link>
+          </DropdownMenuItem>
+        ) : isAdmin ? (
           <DropdownMenuItem asChild>
             <Link href="/admin" onClick={onNavigate}>
               <ShieldCheck className="size-4" /> Admin

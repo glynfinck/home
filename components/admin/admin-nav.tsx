@@ -1,15 +1,28 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu } from "lucide-react";
 
-import { cn } from "@/lib/utils";
-import { ADMIN_NAV } from "@/components/admin/nav-items";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { ScrollRow } from "@/components/admin/editor-shell";
+import { ADMIN_NAV, type AdminNavItem } from "@/components/admin/nav-items";
+import { RefreshSiteButton } from "@/components/admin/refresh-site-button";
+import { AuthButton } from "@/components/site/auth-button";
 import { LinkPending } from "@/components/site/route-progress";
+import { ThemeToggle } from "@/components/site/theme-toggle";
+import { Wordmark } from "@/components/site/wordmark";
 import type { AdminNavCounts } from "@/lib/data/admin";
+import { cn } from "@/lib/utils";
 
 /**
  * Overview ("/admin") is a prefix of every admin route, so it must match
@@ -20,157 +33,200 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** The sections in their groups, for the gaps between them. */
+function groups(): AdminNavItem[][] {
+  const out: AdminNavItem[][] = [];
+  for (const item of ADMIN_NAV) {
+    const last = out.at(-1);
+    if (last && last[0].group === item.group) last.push(item);
+    else out.push([item]);
+  }
+  return out;
+}
+
+/** "3 new" comments is the one count that asks for something. */
+function NewCount({ item, counts }: { item: AdminNavItem; counts: AdminNavCounts }) {
+  if (!("count" in item) || item.count !== "newComments" || !counts.newComments) return null;
+  return (
+    <span className="font-mono text-[11px] text-amber-600 tabular-nums dark:text-amber-400">
+      {counts.newComments}
+      <span className="sr-only"> new</span>
+    </span>
+  );
+}
+
 /**
- * The admin nav as a file tree under `~/admin`, with tree connectors, a gap
- * between groups and a count per section. Shared by the laptop sidebar and the
- * full-screen phone menu, so the two never drift apart.
+ * The admin's navbar: the public site's navbar with the admin's sections in a
+ * second row under it.
+ *
+ * The first row is the site's own, piece for piece: the typed address on the
+ * left (`glyn.dev/admin/posts`), then theme and account on the right, in the
+ * same width and height, so following "Admin" from the account menu changes
+ * the page and not the furniture. Where the site lists its four sections, the
+ * admin links back to the site.
+ *
+ * The admin has twelve sections, too many for that row, so they get a row of
+ * their own in the site's link style, underlined in the brand colour like the
+ * editors' tabs. Below `md` both rows fold into the site's menu button and its
+ * full-screen sheet, as the public nav does.
  */
-export function AdminTree({
-  counts,
-  onNavigate,
-  large = false,
-}: {
-  counts: AdminNavCounts;
-  onNavigate?: () => void;
-  large?: boolean;
-}) {
+export function AdminNavbar({ counts }: { counts: AdminNavCounts }) {
   const pathname = usePathname();
-  const last = ADMIN_NAV.length - 1;
 
   return (
-    <nav aria-label="Admin" className="font-mono">
-      <p className={cn("px-2 pb-1.5 text-muted-foreground", large ? "text-sm" : "text-xs")}>
-        ~/admin
-      </p>
-      {ADMIN_NAV.map((item, i) => {
-        const active = isActive(pathname, item.href);
-        const value = "count" in item ? counts[item.count] : null;
-        const isNew = "count" in item && item.count === "newComments";
-        const gap = i > 0 && ADMIN_NAV[i - 1].group !== item.group;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "group flex items-center gap-2 rounded-md px-2 transition-colors duration-150",
-              large ? "py-2.5 text-base" : "py-1.5 text-[13px]",
-              gap && (large ? "mt-4" : "mt-2.5"),
-              active
-                ? "bg-accent text-foreground"
-                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                "w-3 shrink-0 text-muted-foreground/50",
-                active && "text-brand",
-              )}
-            >
-              {i === last ? "└" : "├"}
-            </span>
-            <span className="min-w-0 flex-1 truncate">{item.file}</span>
-            {value ? (
-              <span
-                className={cn(
-                  "shrink-0 text-[11px] tabular-nums",
-                  isNew ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground/70",
-                )}
-              >
-                {isNew ? `${value} new` : value}
-              </span>
-            ) : null}
-            <LinkPending />
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
-/** "$ exit → view site": leaves the root shell for the public site. */
-export function AdminExit({ onNavigate }: { onNavigate?: () => void }) {
-  return (
-    <Link
-      href="/"
-      onClick={onNavigate}
-      className="block px-2 font-mono text-xs text-muted-foreground transition-colors duration-150 hover:text-foreground"
+    <header
+      data-admin-bar=""
+      className="shrink-0 border-b border-border/60 bg-background/80 backdrop-blur-md"
     >
-      $ exit <span className="text-brand">→</span> view site
-    </Link>
+      <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-6 px-6">
+        <Wordmark />
+        <Link
+          href="/"
+          className="hidden shrink-0 items-center gap-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground md:flex"
+        >
+          View site <ArrowUpRight className="size-3.5" />
+        </Link>
+        <div className="flex shrink-0 items-center gap-1">
+          <div className="hidden items-center gap-1 md:flex">
+            <RefreshSiteButton variant="ghost" />
+            <ThemeToggle />
+            <AuthButton />
+          </div>
+          <AdminMobileNav counts={counts} />
+        </div>
+      </div>
+
+      <nav aria-label="Admin" className="hidden md:block">
+        <ScrollRow
+          active={pathname}
+          className="mx-auto w-full max-w-5xl"
+          rowClassName="h-10 gap-5 px-6"
+        >
+          {groups().map((group, g) => (
+            <React.Fragment key={group[0].href}>
+              {g > 0 ? (
+                <span aria-hidden className="h-3.5 w-px shrink-0 bg-border" />
+              ) : null}
+              {group.map((item) => {
+                const active = isActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex h-full shrink-0 items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground transition-colors duration-150 hover:text-foreground",
+                      "after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand after:opacity-0 after:transition-opacity",
+                      active && "text-foreground after:opacity-100",
+                    )}
+                  >
+                    {item.label}
+                    <NewCount item={item} counts={counts} />
+                    <LinkPending />
+                  </Link>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </ScrollRow>
+      </nav>
+    </header>
   );
 }
 
 /**
- * Below `sm` the sidebar becomes a full-screen menu holding the same tree,
- * opened from the top bar. It closes on navigation and on Escape.
+ * Below `md`: the site's menu button and full-screen sheet, with the admin's
+ * sections in the site's large nav type and the section counts beside them.
+ * Theme, refresh and account sit along the bottom, where the site keeps theme
+ * and account.
  */
 export function AdminMobileNav({ counts }: { counts: AdminNavCounts }) {
   const [open, setOpen] = React.useState(false);
   const pathname = usePathname();
-  const [openedAt, setOpenedAt] = React.useState(pathname);
 
-  // Close when the route changes underneath (back button, link elsewhere).
-  if (open && openedAt !== pathname) {
-    setOpen(false);
-    setOpenedAt(pathname);
-  }
-
-  // On a laptop the sidebar's links are on screen, so Next prefetches each
+  // On a laptop the section row is on screen, so Next prefetches each
   // section's loading state and a click shows its skeleton at once. On a phone
-  // they sit in this closed menu, nothing prefetches, and a tap waited for the
-  // whole page with nothing on screen. Prefetching here gives the phone the
-  // same instant skeleton; for these dynamic routes it fetches only the
-  // loading shell, not the data.
+  // the links sit in this closed sheet, nothing prefetches, and a tap waited
+  // for the whole page with nothing on screen. Prefetching here gives the
+  // phone the same instant skeleton; for these dynamic routes it fetches only
+  // the loading shell, not the data.
   const router = useRouter();
   React.useEffect(() => {
-    if (!window.matchMedia("(max-width: 639px)").matches) return;
+    if (!window.matchMedia("(max-width: 767px)").matches) return;
     for (const item of ADMIN_NAV) router.prefetch(item.href);
   }, [router]);
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
-    };
-  }, [open]);
+  const close = () => setOpen(false);
 
   return (
-    <>
-      <button
-        type="button"
-        aria-label={open ? "Close admin menu" : "Open admin menu"}
-        aria-expanded={open}
-        onClick={() => {
-          setOpenedAt(pathname);
-          setOpen((value) => !value);
-        }}
-        className="grid size-9 shrink-0 place-items-center rounded-md border border-border/70 bg-card text-foreground sm:hidden"
-      >
-        {open ? <X className="size-4" /> : <Menu className="size-4" />}
-      </button>
-      {/* Portalled: the header's backdrop blur would otherwise become the
-          containing block and clip a fixed overlay to the header. */}
-      {open ? createPortal(
-        <div className="admin-grid fixed inset-x-0 top-14 bottom-0 z-50 flex flex-col bg-background sm:hidden">
-          <div className="admin-rise min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-6">
-            <AdminTree counts={counts} large onNavigate={() => setOpen(false)} />
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label="Open menu" className="md:hidden">
+          <Menu className="size-4" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="top" className="w-full max-w-full gap-0 data-[side=top]:h-dvh">
+        <SheetHeader>
+          <SheetTitle className="text-left font-mono text-sm font-medium">
+            glyn<span className="text-brand">.dev</span>
+            <span className="font-normal text-muted-foreground">/admin</span>
+          </SheetTitle>
+        </SheetHeader>
+        <nav aria-label="Admin" className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6">
+          {groups().map((group, g) => (
+            <div key={group[0].href} className={cn("flex flex-col gap-3", g > 0 && "mt-7")}>
+              {group.map((item) => {
+                const active = isActive(pathname, item.href);
+                const value = "count" in item ? counts[item.count] : 0;
+                const isNew = "count" in item && item.count === "newComments";
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={close}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex items-baseline justify-between gap-4 text-xl font-medium tracking-tight text-muted-foreground transition-colors duration-150 hover:text-foreground",
+                      active && "text-foreground",
+                    )}
+                  >
+                    <span>
+                      {item.label}
+                      <LinkPending />
+                    </span>
+                    {value ? (
+                      <span
+                        className={cn(
+                          "font-mono text-xs font-normal tabular-nums",
+                          isNew ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground/70",
+                        )}
+                      >
+                        {isNew ? `${value} new` : value}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+        <Separator />
+        <div className="flex items-center justify-between gap-2 px-6 py-5">
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            <RefreshSiteButton variant="ghost" />
           </div>
-          <div className="border-t border-border/60 px-4 py-4">
-            <AdminExit onNavigate={() => setOpen(false)} />
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="flex items-center gap-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground"
+            >
+              View site <ArrowUpRight className="size-3.5" />
+            </Link>
+            <AuthButton onNavigate={close} />
           </div>
-        </div>,
-        document.body,
-      ) : null}
-    </>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

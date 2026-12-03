@@ -73,10 +73,10 @@ function PanelSkeleton({
 }
 
 /**
- * `AdminList` while it loads: the summary strip, then rows of status badge,
- * serif title, mono meta and the right-hand numbers. On a phone the badge
- * moves to the corner and the numbers drop under the meta, as the real rows
- * do.
+ * `AdminList` while it loads: the brand summary line over its rule, then
+ * hairline rows of status chip, title, mono meta and the right-hand numbers.
+ * On a phone the chip moves to the corner and the numbers drop under the
+ * meta, as the real rows do.
  */
 export function AdminListSkeleton({
   rows = 6,
@@ -90,28 +90,29 @@ export function AdminListSkeleton({
 }) {
   const titles = ["w-3/5", "w-2/5", "w-1/2", "w-3/4", "w-2/5", "w-1/2"];
   return (
-    <PanelSkeleton hint={hint}>
-      <div className="divide-y divide-border/70">
+    <section>
+      <div className="flex h-[26px] items-start justify-between gap-3 border-b border-border/60">
+        <Skeleton className="mt-1 h-3 w-36" />
+        {hint ? <Skeleton className="mt-1 hidden h-3 w-24 sm:block" /> : null}
+      </div>
+      <div className="divide-y divide-border/60">
         {Array.from({ length: rows }, (_, i) => (
-          <div
-            key={i}
-            className="relative flex gap-3 px-4 py-3 sm:items-center sm:gap-4"
-          >
-            <span className="absolute top-3 right-4 sm:static sm:w-24 sm:shrink-0">
+          <div key={i} className="relative flex gap-3 py-4 sm:items-center sm:gap-4">
+            <span className="absolute top-4 right-0 sm:static sm:w-24 sm:shrink-0">
               <Skeleton className="h-5 w-[4.5rem] rounded-full" />
             </span>
             {lead ? (
               <Skeleton className="h-10 w-16 shrink-0 sm:h-11 sm:w-20" />
             ) : null}
             <span className="min-w-0 flex-1 pr-24 sm:pr-0">
-              <span className="flex h-[23px] items-center">
+              <span className="flex h-[22px] items-center">
                 <Skeleton className={cn("h-4", titles[i % titles.length])} />
               </span>
-              <span className="mt-1 flex h-[17px] items-center gap-3">
+              <span className="mt-1 flex h-4 items-center gap-3">
                 <Skeleton className="h-2.5 w-32" />
                 <Skeleton className="h-2.5 w-20" />
               </span>
-              <span className="mt-1.5 flex h-[17px] items-center sm:hidden">
+              <span className="mt-1.5 flex h-4 items-center sm:hidden">
                 <Skeleton className="h-2.5 w-16" />
               </span>
             </span>
@@ -119,7 +120,7 @@ export function AdminListSkeleton({
           </div>
         ))}
       </div>
-    </PanelSkeleton>
+    </section>
   );
 }
 
@@ -136,7 +137,7 @@ export function ListPageSkeleton({
   hint?: boolean;
 }) {
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <AdminHeaderSkeleton page={page} action />
       <AdminListSkeleton rows={rows} lead={lead} hint={hint} />
     </div>
@@ -189,7 +190,7 @@ function RankRowsSkeleton({ rows = 4 }: { rows?: number }) {
 /** The overview: four stat tiles, the downloads chart, rankings, recents. */
 export function OverviewSkeleton() {
   return (
-    <div className="mx-auto max-w-6xl">
+    <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <AdminHeaderSkeleton page={ADMIN_PAGES.overview} />
         <Skeleton className="h-3 w-24" />
@@ -299,7 +300,7 @@ function SegmentedSkeleton() {
 /** Comments: the filter, then one card per post with its threads. */
 export function CommentsSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <AdminHeaderSkeleton page={ADMIN_PAGES.comments} />
       <div className="mt-6">
         <SegmentedSkeleton />
@@ -339,7 +340,7 @@ function FieldSkeleton({ className }: { className?: string }) {
 /** Share links: the new-link form, then the list of links. */
 export function LinksSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <AdminHeaderSkeleton page={ADMIN_PAGES.links} />
       <div className="mt-6 grid gap-5">
         <section className="grid gap-4 rounded-xl border border-border/70 bg-card p-4 sm:p-5">
@@ -416,7 +417,7 @@ export function MediaSkeleton() {
 /** Tag icons: the add form, then the list of logos. */
 export function KindsSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <AdminHeaderSkeleton page={ADMIN_PAGES.kinds} />
       <section className="mt-6 grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2">
         <div className="grid content-start gap-4">
@@ -448,7 +449,7 @@ export function KindsSkeleton() {
 /** Settings: the About / Links / SEO switch, then the profile form. */
 export function SettingsSkeleton() {
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="max-w-3xl">
       <AdminHeaderSkeleton page={ADMIN_PAGES.settings} />
       <div className="mt-6">
         <SegmentedSkeleton />

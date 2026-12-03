@@ -21,7 +21,7 @@ export default async function AdminSettingsPage() {
   const seo = seoSettingsSchema.parse(settings.seo ?? {});
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="max-w-3xl">
       <AdminPageHeader
         {...ADMIN_PAGES.settings}
       />
