@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { usePathname } from "next/navigation";
+
+import { useSitePathname } from "@/lib/use-site-pathname";
 
 /**
  * Counts a page view on every client-side navigation. Cookieless: the server
@@ -9,7 +10,7 @@ import { usePathname } from "next/navigation";
  * `ref` (from a /r/<code> share link) is read off the URL on arrival.
  */
 export function VisitBeacon() {
-  const pathname = usePathname();
+  const pathname = useSitePathname();
   const first = React.useRef(true);
 
   React.useEffect(() => {

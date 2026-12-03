@@ -32,6 +32,18 @@ function decode(segment: string): string {
   }
 }
 
+/**
+ * The path a page is really at. When Vercel regenerates the prerendered home
+ * page in the background (ISR), it renders it as `/index`, so the server-side
+ * `usePathname()` returns `/index` while the browser's returns `/`
+ * (vercel/next.js#95648). The address bar then read `glyn.dev/index` and React
+ * threw away the server HTML over the mismatch. No page lives at `/index`, so
+ * it can only ever mean the root.
+ */
+export function sitePathname(pathname: string): string {
+  return pathname === "/index" ? "/" : pathname;
+}
+
 /** The path as breadcrumb segments, root excluded. `/` is an empty list. */
 export function breadcrumb(pathname: string): Crumb[] {
   const segments = pathname.split("/").filter(Boolean);

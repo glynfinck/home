@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 
 import { Caret } from "@/components/site/caret";
 import { NAV_ITEMS, nearestSection } from "@/lib/nav";
+import { useSitePathname } from "@/lib/use-site-pathname";
 
 /** Long enough for any real slug, short enough that a pasted blob of junk
  *  does not push the listing off the screen. */
@@ -23,7 +23,7 @@ const MAX_ECHO = 96;
  * when the path looks like a typo of one.
  */
 export function NotFoundContent() {
-  const pathname = usePathname();
+  const pathname = useSitePathname();
   const echoed =
     pathname.length > MAX_ECHO ? `${pathname.slice(0, MAX_ECHO)}…` : pathname;
   const suggestion = nearestSection(pathname);
