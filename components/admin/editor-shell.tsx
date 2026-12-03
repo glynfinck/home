@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -52,12 +53,38 @@ import { cn } from "@/lib/utils";
  *   rather than squashing or hiding anything.
  * - `EditorTab` is one tab's body. It scrolls by itself, so both rows above
  *   it are always in view.
+ * - `useTabParam` keeps the open tab in the address (`?tab=writeup`).
  */
 
 export type EditorTabItem<T extends string> = {
   value: T;
   label: React.ReactNode;
 };
+
+/**
+ * The open tab, kept in the address as `?tab=` (`/admin/projects/…?tab=writeup`)
+ * so a link, a bookmark or a reload opens the same tab. The first tab, the
+ * `fallback`, leaves the address bare. Switching tabs replaces the history
+ * entry rather than adding one, so Back leaves the editor instead of
+ * stepping through its tabs.
+ */
+export function useTabParam<T extends string>(values: readonly T[], fallback: T) {
+  const params = useSearchParams();
+  const asked = params.get("tab");
+  const tab = values.find((value) => value === asked) ?? fallback;
+
+  const setTab = React.useCallback(
+    (next: T) => {
+      const url = new URL(window.location.href);
+      if (next === fallback) url.searchParams.delete("tab");
+      else url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url);
+    },
+    [fallback],
+  );
+
+  return [tab, setTab] as const;
+}
 
 export function EditorShell<T extends string>({
   label,
@@ -136,6 +163,9 @@ export function EditorShell<T extends string>({
  * tabbing through the items works too. When `active` changes, the selected
  * item (`aria-selected="true"`, such as the current tab) is brought into view.
  *
+ * It only ever moves sideways: a vertical drag on it does nothing (iOS
+ * would otherwise let the items be dragged up and down inside the row).
+ *
  * `className` sizes the row in its parent; `rowClassName` lays out the
  * items, and other props (role, aria-label, handlers) go on the items' row.
  */
@@ -198,7 +228,7 @@ export function ScrollRow({
       <div
         ref={ref}
         className={cn(
-          "flex w-full min-w-0 items-center overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          "flex w-full min-w-0 touch-pan-x items-center overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           rowClassName,
         )}
         style={more.before || more.after ? { ...style, maskImage: fade, WebkitMaskImage: fade } : style}
@@ -317,14 +347,13 @@ export function EditorHeader({
           <ChevronLeft className="size-5" />
         </Link>
       </Button>
-      <div className="min-w-0 flex-1 sm:hidden">
-        <p className="truncate font-mono text-[11px] leading-4 text-muted-foreground">
-          {backLabel}/{" "}
-          {status ? (
-            <span className={status === "published" ? "text-brand" : undefined}>{status}</span>
-          ) : null}
-        </p>
-        <p className="truncate font-serif text-base leading-5 font-semibold">{title}</p>
+      {/* A phone has room for one line: the title, plus a badge when the
+          page isn't live (draft, archived) and there's room for it. */}
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:hidden">
+        <p className="min-w-0 truncate text-[15px] leading-5 font-medium">{title}</p>
+        {status && status !== "published" ? (
+          <StatusBadge status={status} className="shrink-0 max-[379px]:hidden" />
+        ) : null}
       </div>
 
       <Wordmark lastLabel={address} className="hidden flex-initial sm:flex" />

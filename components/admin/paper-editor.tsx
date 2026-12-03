@@ -26,6 +26,7 @@ import {
   Segmented,
   useLocalDraft,
   useShortcuts,
+  useTabParam,
   useUnsavedGuard,
 } from "@/components/admin/editor-shell";
 import {
@@ -73,7 +74,7 @@ export function PaperEditor({
   const [values, setValues] = React.useState(initial);
   const [saved, setSaved] = React.useState(initial);
   const [slugTouched, setSlugTouched] = React.useState(Boolean(initial.id));
-  const [tab, setTab] = React.useState<Tab>("paper");
+  const [tab, setTab] = useTabParam(TABS.map((t) => t.value), "paper");
   const [mode, setMode] = React.useState<WriterMode>("write");
   const [pending, startTransition] = React.useTransition();
 
@@ -101,7 +102,7 @@ export function PaperEditor({
       }
       setSaved(next);
       toast.success("Paper saved");
-      if (!next.id && result.id) router.replace(`/admin/research/${result.id}`);
+      if (!next.id && result.id) router.replace(`/admin/research/${result.id}${window.location.search}`);
       else router.refresh();
     });
   }
