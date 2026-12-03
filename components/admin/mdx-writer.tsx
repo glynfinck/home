@@ -794,7 +794,7 @@ export function MdxWriter({
             aria-label="Content (MDX)"
             spellCheck
             placeholder={placeholder}
-            className="min-h-40 w-full flex-1 resize-none overflow-y-auto bg-transparent px-4 pt-4 pb-[40vh] font-mono text-[13px] leading-[1.75] outline-none placeholder:text-muted-foreground/60 sm:px-6"
+            className="min-h-40 w-full flex-1 resize-none overflow-y-auto bg-transparent px-4 pt-4 pb-[40vh] font-mono text-base leading-[1.75] md:text-[13px] outline-none placeholder:text-muted-foreground/60 sm:px-6"
           />
         </div>
       ) : null}

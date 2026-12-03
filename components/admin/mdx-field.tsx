@@ -188,7 +188,7 @@ export function MdxField({
           }
         }}
         rows={rows}
-        className="font-mono text-sm leading-relaxed"
+        className="font-mono leading-relaxed"
         placeholder={placeholder}
       />
       {showPreview ? (

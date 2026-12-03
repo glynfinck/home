@@ -84,7 +84,7 @@ export function ShareLinks({
             />
           </Field>
           <Field label="Code">
-            <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-sm">
+            <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-base md:text-sm">
               <span className="shrink-0 pl-3 text-muted-foreground">/r/</span>
               <input
                 value={code}
@@ -102,7 +102,7 @@ export function ShareLinks({
             <Input
               value={target}
               onChange={(e) => setTarget(e.target.value)}
-              className="font-mono text-sm sm:flex-1"
+              className="font-mono sm:flex-1"
             />
             <Select value="" onValueChange={(path) => setTarget(path)}>
               <SelectTrigger aria-label="Pick a page" className="h-9 w-full min-w-0 sm:w-64">

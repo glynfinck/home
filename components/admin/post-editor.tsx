@@ -222,7 +222,7 @@ export function PostEditor({
                     value={values.excerpt}
                     placeholder="One or two sentences for the card, search results and link previews."
                     onChange={(e) => set("excerpt", e.target.value)}
-                    className="field-sizing-content min-h-12 flex-1 resize-none bg-transparent font-serif text-[15px] leading-relaxed text-muted-foreground italic outline-none placeholder:text-muted-foreground/50"
+                    className="field-sizing-content min-h-12 flex-1 resize-none bg-transparent font-serif text-base leading-relaxed md:text-[15px] text-muted-foreground italic outline-none placeholder:text-muted-foreground/50"
                   />
                   <CharCount value={values.excerpt} max={EXCERPT_MAX} />
                 </div>
@@ -317,7 +317,7 @@ function PostSettings({
         </label>
         <label className="grid gap-1.5">
           <span className="font-mono text-[11px] text-muted-foreground uppercase">URL</span>
-          <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-sm">
+          <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-base md:text-sm">
             <span className="shrink-0 pl-3 text-muted-foreground">/blog/</span>
             <input
               value={values.slug}

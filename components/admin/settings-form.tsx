@@ -142,7 +142,7 @@ export function ProfileSettingsForm({ initial }: { initial: ProfileSettings }) {
             value={values.timezone}
             onChange={(e) => set("timezone", e.target.value)}
             placeholder="Europe/London"
-            className="font-mono text-sm"
+            className="font-mono"
           />
         </div>
         <div className="grid gap-2">
@@ -189,7 +189,7 @@ export function ProfileSettingsForm({ initial }: { initial: ProfileSettings }) {
               value={factsText}
               onChange={(e) => setFactsText(e.target.value)}
               rows={6}
-              className="font-mono text-sm"
+              className="font-mono"
               placeholder={"role: Systems developer\nbased: London, England"}
             />
           </div>
@@ -205,7 +205,7 @@ export function ProfileSettingsForm({ initial }: { initial: ProfileSettings }) {
               value={timelineText}
               onChange={(e) => setTimelineText(e.target.value)}
               rows={6}
-              className="font-mono text-sm"
+              className="font-mono"
               placeholder={"2022 to now | Connor Clark & Lunn, London"}
             />
           </div>
@@ -362,7 +362,7 @@ export function SeoSettingsForm({ initial }: { initial: SeoSettings }) {
               value={values.title_template}
               onChange={(e) => set("title_template", e.target.value)}
               placeholder="%s · glyn.dev"
-              className="font-mono text-sm"
+              className="font-mono"
             />
           </div>
         </div>
@@ -379,7 +379,7 @@ export function SeoSettingsForm({ initial }: { initial: SeoSettings }) {
           <Input
             value={values.url}
             onChange={(e) => set("url", e.target.value)}
-            className="font-mono text-sm"
+            className="font-mono"
           />
         </div>
         <div className="grid gap-1.5">

@@ -1,11 +1,12 @@
-import { useEffect } from "react";
+import { useCallback, useRef, type Ref } from "react";
 
 /**
- * Lets an element scroll by touch inside a Radix modal (Dialog, Sheet) on iOS.
+ * Lets lists inside a Radix modal (Dialog, Sheet, Select) scroll by touch on
+ * iOS. Returns a ref for the modal's content element.
  *
- * A modal Radix dialog locks page scroll with react-remove-scroll. It listens
+ * A modal Radix overlay locks page scroll with react-remove-scroll. It listens
  * for every `touchmove` on the document and cancels the ones it thinks would
- * scroll something outside the dialog. It decides from the first move of a
+ * scroll something outside the overlay. It decides from the first move of a
  * swipe: if that move is even a pixel more sideways than vertical, or has no
  * vertical part, it finds nothing that scrolls that way and cancels it.
  *
@@ -16,30 +17,55 @@ import { useEffect } from "react";
  * about 15px before sending `touchmove`, by which point the swipe is plainly
  * vertical, so the bug never shows in Chrome or its phone emulator.
  *
- * This keeps the element's own `touchmove` events from reaching
- * that document listener whenever the element has something to scroll. Give
- * the element `overscroll-contain` as well, so a swipe that reaches either end
- * of it bounces there instead of passing on to the page behind the dialog.
- * When nothing overflows, events pass through and the lock behaves as before.
+ * When a touch moves over something inside the content that can scroll up or
+ * down, this keeps the event from reaching that document listener, so the
+ * browser scrolls it as usual. Everything else still goes to the lock, which
+ * keeps the page behind from moving. Give the content `**:overscroll-contain`
+ * too, so a swipe that reaches the end of a list stops there.
  *
- * Takes the element itself rather than a ref object: dialog content mounts a
- * render after the dialog opens (its portal waits for the client), so keep the
- * element in state with a callback ref, e.g. `ref={setList}`, and the
- * listener attaches when it actually appears.
+ * Pass the caller's own ref, if any, to have it set as well.
  */
-export function useTouchScrollUnderLock(element: HTMLElement | null) {
-  useEffect(() => {
-    if (!element) return;
-    const scroller = element;
+export function useTouchScrollUnderLock<T extends HTMLElement>(
+  forwarded?: Ref<T>,
+) {
+  const detach = useRef<(() => void) | null>(null);
 
-    function onTouchMove(event: TouchEvent) {
-      if (scroller.scrollHeight > scroller.clientHeight) {
-        event.stopPropagation();
+  return useCallback(
+    (node: T | null) => {
+      detach.current?.();
+      detach.current = null;
+      setRef(forwarded, node);
+      if (!node) return;
+
+      function onTouchMove(event: TouchEvent) {
+        if (scrollerWithin(event.target, node!)) event.stopPropagation();
       }
-    }
 
-    // Passive: it never cancels anything, so the browser needn't wait for it.
-    scroller.addEventListener("touchmove", onTouchMove, { passive: true });
-    return () => scroller.removeEventListener("touchmove", onTouchMove);
-  }, [element]);
+      // Passive: it never cancels anything, so the browser needn't wait for it.
+      node.addEventListener("touchmove", onTouchMove, { passive: true });
+      detach.current = () => node.removeEventListener("touchmove", onTouchMove);
+    },
+    [forwarded],
+  );
+}
+
+/** The nearest element from `target` up to `root` that can scroll vertically. */
+function scrollerWithin(target: EventTarget | null, root: Element) {
+  for (
+    let element = target instanceof Element ? target : null;
+    element;
+    element = element.parentElement
+  ) {
+    if (element.scrollHeight > element.clientHeight) {
+      const { overflowY } = getComputedStyle(element);
+      if (overflowY === "auto" || overflowY === "scroll") return element;
+    }
+    if (element === root) break;
+  }
+  return null;
+}
+
+function setRef<T>(ref: Ref<T> | undefined, value: T | null) {
+  if (typeof ref === "function") ref(value);
+  else if (ref) ref.current = value;
 }

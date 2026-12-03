@@ -763,7 +763,7 @@ function KindRow({
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
           }}
-          className="h-8 font-mono text-xs"
+          className="h-8 font-mono"
         />
       </div>
 

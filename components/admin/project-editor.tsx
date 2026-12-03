@@ -229,7 +229,7 @@ export function ProjectEditor({
                   value={values.summary}
                   placeholder="One or two sentences for the card."
                   onChange={(e) => set("summary", e.target.value)}
-                  className="min-h-16 resize-none text-sm leading-relaxed md:text-sm"
+                  className="min-h-16 resize-none leading-relaxed"
                 />
               </Field>
               <Field
@@ -271,7 +271,7 @@ export function ProjectEditor({
                     value={values.github_url}
                     onChange={(e) => set("github_url", e.target.value)}
                     placeholder="https://github.com/…"
-                    className="font-mono text-sm"
+                    className="font-mono"
                   />
                 </Field>
                 <Field label="Live site">
@@ -279,7 +279,7 @@ export function ProjectEditor({
                     value={values.live_url}
                     onChange={(e) => set("live_url", e.target.value)}
                     placeholder="https://…"
-                    className="font-mono text-sm"
+                    className="font-mono"
                   />
                 </Field>
               </div>
@@ -338,7 +338,7 @@ export function ProjectEditor({
                   value={values.description}
                   placeholder="Optional. A longer paragraph than the card's summary."
                   onChange={(e) => set("description", e.target.value)}
-                  className="min-h-24 resize-none text-sm leading-relaxed md:text-sm"
+                  className="min-h-24 resize-none leading-relaxed"
                 />
               </Field>
             </DetailSection>
@@ -368,7 +368,7 @@ export function ProjectEditor({
               ]}
             />
             <Field label="URL">
-              <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-sm">
+              <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-base md:text-sm">
                 <span className="shrink-0 pl-3 text-muted-foreground">/projects/</span>
                 <input
                   value={values.slug}
@@ -468,7 +468,7 @@ function FillFromGithub({
             value={repo}
             onChange={(e) => setRepo(e.target.value)}
             placeholder="glynfinck/repo or a github.com link"
-            className="min-w-0 flex-1 bg-transparent py-2 font-mono text-sm outline-none"
+            className="min-w-0 flex-1 bg-transparent py-2 font-mono text-base outline-none md:text-sm"
           />
         </div>
         <Button type="submit" size="sm" variant="outline" className="h-auto" disabled={pending || !repo.trim()}>

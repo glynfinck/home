@@ -26,7 +26,6 @@ import {
 } from "@/components/ui/command";
 import type { SearchGroup, SearchItem } from "@/lib/data/search";
 import { NAV_ITEMS } from "@/lib/nav";
-import { useTouchScrollUnderLock } from "@/lib/touch-scroll";
 import { useVisualViewportVars } from "@/lib/visual-viewport";
 
 const GROUP_ORDER: SearchGroup[] = ["Posts", "Research", "Projects", "Tags"];
@@ -61,11 +60,9 @@ export function CommandPalette({ email }: { email?: string }) {
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
 
-  // Phones: the dialog's scroll lock otherwise swallows most swipes on the
-  // results in iOS Safari, and the keyboard covers the bottom of a dialog
-  // sized in viewport units. See each hook for the detail.
-  const [list, setList] = useState<HTMLDivElement | null>(null);
-  useTouchScrollUnderLock(list);
+  // On phones the keyboard covers the bottom of a dialog sized in viewport
+  // units; see the hook. (Touch scrolling of the results under the dialog's
+  // scroll lock is handled by DialogContent itself.)
   useVisualViewportVars(open);
 
   // Guards the one-shot fetch. A ref, not state, so repeated calls in the
@@ -161,10 +158,7 @@ export function CommandPalette({ email }: { email?: string }) {
           />
         </div>
 
-        <CommandList
-          ref={setList}
-          className="max-h-[60vh] min-h-0 flex-1 overscroll-contain px-1 py-1"
-        >
+        <CommandList className="max-h-[60vh] min-h-0 flex-1 px-1 py-1">
           {pathMode ? (
             <CommandGroup heading="Go to path">
               <CommandItem
