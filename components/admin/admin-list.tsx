@@ -33,7 +33,7 @@ export function AdminList({
       style={{ "--i": 3 } as React.CSSProperties}
     >
       <div className="flex items-baseline justify-between gap-3 border-b border-border/60 pb-2 font-mono text-xs">
-        <span className="tracking-widest text-brand">{summary}</span>
+        <span className="tracking-widest text-brand uppercase">{summary}</span>
         {hint ? <span className="hidden text-muted-foreground sm:inline">{hint}</span> : null}
       </div>
       {hasRows ? (

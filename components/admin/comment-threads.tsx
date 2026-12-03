@@ -92,7 +92,7 @@ export function CommentThreads({
             <header className="flex items-baseline justify-between gap-3 border-b border-border/70 px-4 py-2.5">
               <Link
                 href={`/blog/${group.slug}#comments`}
-                className="min-w-0 truncate font-serif text-[15px] font-semibold tracking-tight hover:text-brand"
+                className="min-w-0 truncate font-medium tracking-tight transition-colors duration-150 hover:text-brand"
               >
                 {group.title}
               </Link>

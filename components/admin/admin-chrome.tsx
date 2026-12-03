@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { CommandLine } from "@/components/site/command-line";
 import { Footer } from "@/components/site/footer";
 import { cn } from "@/lib/utils";
@@ -33,16 +35,16 @@ export function AdminFooter({
             root
           </span>
           {onSite > 0 ? (
-            <a
+            <Link
               href="/admin/analytics"
               className="text-foreground transition-colors duration-150 hover:text-brand"
             >
               {onSite} on site
-            </a>
+            </Link>
           ) : null}
-          <a href="/" className="transition-colors duration-150 hover:text-foreground">
+          <Link href="/" className="transition-colors duration-150 hover:text-foreground">
             view site
-          </a>
+          </Link>
         </>
       }
     />

@@ -80,12 +80,12 @@ export function AdminNavbar({ counts }: { counts: AdminNavCounts }) {
     >
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-6 px-6">
         <Wordmark />
-        <a
+        <Link
           href="/"
           className="hidden shrink-0 items-center gap-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground md:flex"
         >
           View site <ArrowUpRight className="size-3.5" />
-        </a>
+        </Link>
         <div className="flex shrink-0 items-center gap-1">
           <div className="hidden items-center gap-1 md:flex">
             <RefreshSiteButton variant="ghost" />
@@ -217,12 +217,12 @@ export function AdminMobileNav({ counts }: { counts: AdminNavCounts }) {
             <RefreshSiteButton variant="ghost" />
           </div>
           <div className="flex items-center gap-3">
-            <a
+            <Link
               href="/"
               className="flex items-center gap-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground"
             >
               View site <ArrowUpRight className="size-3.5" />
-            </a>
+            </Link>
             <AuthButton onNavigate={close} />
           </div>
         </div>
