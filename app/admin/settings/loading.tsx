@@ -1,5 +1,5 @@
-import { SettingsSkeleton } from "@/components/admin/admin-skeletons";
+import { EditorSkeleton } from "@/components/admin/admin-skeletons";
 
 export default function Loading() {
-  return <SettingsSkeleton />;
+  return <EditorSkeleton shape="settings" />;
 }

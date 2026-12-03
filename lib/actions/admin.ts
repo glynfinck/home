@@ -113,6 +113,15 @@ export async function saveSettings(input: SettingsInput): Promise<ActionResult> 
   return run(settings.saveSettings, { [input.key]: input.value }, "Could not save settings");
 }
 
+/** The Settings editor saves profile, links and SEO together. */
+export async function saveAllSettings(input: {
+  profile: z.infer<typeof profileSettingsSchema>;
+  social_links: z.infer<typeof socialLinksSchema>;
+  seo: z.infer<typeof seoSettingsSchema>;
+}): Promise<ActionResult> {
+  return run(settings.saveSettings, input, "Could not save settings");
+}
+
 /* ------------------------------- refresh -------------------------------- */
 
 /**
