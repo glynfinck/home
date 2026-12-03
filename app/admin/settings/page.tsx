@@ -1,37 +1,31 @@
+import { SettingsEditor } from "@/components/admin/settings-form";
 import {
-  ProfileSettingsForm,
-  SeoSettingsForm,
-  SettingsTabs,
-  SocialLinksForm,
-} from "@/components/admin/settings-form";
-import { adminGetSettings } from "@/lib/data/admin";
+  adminGetSettings,
+  adminListCharts,
+  adminListPapers,
+} from "@/lib/data/admin";
 import {
   profileSettingsSchema,
   seoSettingsSchema,
   socialLinksSchema,
 } from "@/lib/settings";
-import { AdminPageHeader } from "@/components/admin/admin-chrome";
-import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 
 export default async function AdminSettingsPage() {
-  const settings = await adminGetSettings();
-
-  const profile = profileSettingsSchema.parse(settings.profile ?? {});
-  const socialLinks = socialLinksSchema.parse(settings.social_links ?? []);
-  const seo = seoSettingsSchema.parse(settings.seo ?? {});
+  const [settings, papers, charts] = await Promise.all([
+    adminGetSettings(),
+    adminListPapers(),
+    adminListCharts(),
+  ]);
 
   return (
-    <div>
-      <AdminPageHeader
-        {...ADMIN_PAGES.settings}
-      />
-      <div className="mt-6">
-        <SettingsTabs
-          about={<ProfileSettingsForm initial={profile} />}
-          links={<SocialLinksForm initial={socialLinks} />}
-          seo={<SeoSettingsForm initial={seo} />}
-        />
-      </div>
-    </div>
+    <SettingsEditor
+      initial={{
+        profile: profileSettingsSchema.parse(settings.profile ?? {}),
+        social_links: socialLinksSchema.parse(settings.social_links ?? []),
+        seo: seoSettingsSchema.parse(settings.seo ?? {}),
+      }}
+      papers={papers.map((p) => ({ slug: p.slug, title: p.title }))}
+      charts={charts.map((c) => ({ slug: c.slug, title: c.title }))}
+    />
   );
 }

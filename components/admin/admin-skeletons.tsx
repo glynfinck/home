@@ -603,7 +603,7 @@ export function SettingsSkeleton() {
 /* editors                                                                  */
 /* ------------------------------------------------------------------------ */
 
-export type EditorShape = "post" | "project" | "paper" | "dataset" | "chart";
+export type EditorShape = "post" | "project" | "paper" | "dataset" | "chart" | "settings";
 
 /**
  * What each editor's bar and tab row hold, so the skeleton's pieces sit where
@@ -621,6 +621,7 @@ const EDITOR_SHAPES: Record<
   paper: { tabs: ["w-9", "w-14", "w-24", "w-13"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
   dataset: { tabs: ["w-8", "w-10", "w-11"], save: "w-26", phoneSave: "w-16", note: "w-21" },
   chart: { tabs: ["w-8", "w-9", "w-8"], save: "w-26", phoneSave: "w-16", note: "w-11" },
+  settings: { tabs: ["w-20", "w-28", "w-13", "w-9", "w-8"], view: "w-38", save: "w-30", phoneSave: "w-11", note: "w-11", toolbar: true },
 };
 
 /** A writing tool: a 28px button (32px on a phone) with its glyph. */
