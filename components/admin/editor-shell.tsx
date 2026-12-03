@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -44,7 +45,7 @@ import { cn } from "@/lib/utils";
  *   for the admin's top bar (globals.css hides that bar while a shell is on
  *   the page), so the editor gains a row rather than stacking a new one.
  * - `EditorHeader` is that top row: the address, status, save state and the
- *   page's actions, with back and the title on a phone.
+ *   page's actions.
  * - The tab row under it holds the tabs (shadcn Tabs, line style) and the
  *   active tab's own tools, such as the MDX toolbar. On a laptop the tools sit
  *   beside the tabs; on narrower screens they get a row of their own. When
@@ -52,12 +53,38 @@ import { cn } from "@/lib/utils";
  *   rather than squashing or hiding anything.
  * - `EditorTab` is one tab's body. It scrolls by itself, so both rows above
  *   it are always in view.
+ * - `useTabParam` keeps the open tab in the address (`?tab=writeup`).
  */
 
 export type EditorTabItem<T extends string> = {
   value: T;
   label: React.ReactNode;
 };
+
+/**
+ * The open tab, kept in the address as `?tab=` (`/admin/projects/…?tab=writeup`)
+ * so a link, a bookmark or a reload opens the same tab. The first tab, the
+ * `fallback`, leaves the address bare. Switching tabs replaces the history
+ * entry rather than adding one, so Back leaves the editor instead of
+ * stepping through its tabs.
+ */
+export function useTabParam<T extends string>(values: readonly T[], fallback: T) {
+  const params = useSearchParams();
+  const asked = params.get("tab");
+  const tab = values.find((value) => value === asked) ?? fallback;
+
+  const setTab = React.useCallback(
+    (next: T) => {
+      const url = new URL(window.location.href);
+      if (next === fallback) url.searchParams.delete("tab");
+      else url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url);
+    },
+    [fallback],
+  );
+
+  return [tab, setTab] as const;
+}
 
 export function EditorShell<T extends string>({
   label,
@@ -137,6 +164,9 @@ export function EditorShell<T extends string>({
  * item (`aria-selected="true"`, such as the current tab, or the current page's
  * link) is brought into view.
  *
+ * It only ever moves sideways: a vertical drag on it does nothing (iOS
+ * would otherwise let the items be dragged up and down inside the row).
+ *
  * `className` sizes the row in its parent; `rowClassName` lays out the
  * items, and other props (role, aria-label, handlers) go on the items' row.
  */
@@ -199,7 +229,7 @@ export function ScrollRow({
       <div
         ref={ref}
         className={cn(
-          "flex w-full min-w-0 items-center overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          "flex w-full min-w-0 touch-pan-x items-center overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           rowClassName,
         )}
         style={more.before || more.after ? { ...style, maskImage: fade, WebkitMaskImage: fade } : style}
@@ -275,15 +305,14 @@ export function Shortcut({ keys, className }: { keys: string; className?: string
 }
 
 /**
- * The editor's top row, in the place and style of the admin's own top bar.
- * A laptop gets the address (each segment a link back up), status and save
- * state on the left and the actions on the right; a phone gets back, the
- * section and title, and Save, with everything else in a menu.
+ * The editor's top row, in the place and style of the admin's own top bar:
+ * the address (`glyn.dev/admin/projects/jonz`, each segment a link back up),
+ * status and save state on the left, the actions on the right. A phone keeps
+ * the address, the save dot and Save, with everything else in a menu.
  */
 export function EditorHeader({
   backHref,
   backLabel,
-  title,
   address,
   status,
   dirty,
@@ -293,12 +322,11 @@ export function EditorHeader({
   onSave,
   saving = false,
   saveLabel = "Save",
+  saveShortLabel,
 }: {
   backHref: string;
   /** The section, as the address bar names it: "projects". */
   backLabel: string;
-  /** The document's title, shown on a phone. */
-  title: string;
   /** Stands in for the id at the end of the address: the slug. */
   address?: string;
   status?: string;
@@ -309,26 +337,16 @@ export function EditorHeader({
   onSave: () => void;
   saving?: boolean;
   saveLabel?: string;
+  /** Said instead on a phone, where the address needs the room: "Update". */
+  saveShortLabel?: string;
 }) {
   const refresh = useRefreshSite();
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 bg-background/80 pr-3 pl-1.5 backdrop-blur-md sm:gap-3 sm:pr-4 sm:pl-6">
-      <Button asChild variant="ghost" size="icon-lg" className="text-muted-foreground sm:hidden">
-        <Link href={backHref} aria-label={`Back to ${backLabel}`}>
-          <ChevronLeft className="size-5" />
-        </Link>
-      </Button>
-      <div className="min-w-0 flex-1 sm:hidden">
-        <p className="truncate font-mono text-[11px] leading-4 text-muted-foreground">
-          {backLabel}/{" "}
-          {status ? (
-            <span className={status === "published" ? "text-brand" : undefined}>{status}</span>
-          ) : null}
-        </p>
-        <p className="truncate font-serif text-base leading-5 font-semibold">{title}</p>
-      </div>
-
-      <Wordmark lastLabel={address} className="hidden flex-initial sm:flex" />
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 bg-background/80 pr-3 pl-4 backdrop-blur-md max-[379px]:gap-1.5 max-[379px]:pl-3 sm:gap-3 sm:pr-4 sm:pl-6">
+      {/* The address, as on every other page of the site: each segment
+          but the last links back up. A phone drops `admin/` to keep room
+          for the slug, which gives way last. */}
+      <Wordmark lastLabel={address} compact className="sm:flex-initial" />
       {status ? <StatusBadge status={status} className="hidden shrink-0 sm:inline-flex" /> : null}
       <SaveState dirty={dirty} note={savedNote} />
       <span className="hidden flex-1 sm:block" />
@@ -341,9 +359,16 @@ export function EditorHeader({
           </Link>
         </Button>
       ) : null}
-      <Button onClick={onSave} disabled={saving} className="h-9 px-3.5 sm:h-8 sm:px-3">
+      <Button onClick={onSave} disabled={saving} className="h-9 px-3.5 max-[379px]:px-3 sm:h-8 sm:px-3">
         {saving ? <Spinner /> : null}
-        {saveLabel}
+        {saveShortLabel ? (
+          <>
+            <span className="sm:hidden">{saveShortLabel}</span>
+            <span className="max-sm:hidden">{saveLabel}</span>
+          </>
+        ) : (
+          saveLabel
+        )}
         <Shortcut keys="S" className="hidden sm:inline-flex" />
       </Button>
       <DropdownMenu modal={false}>

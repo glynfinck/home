@@ -15,6 +15,7 @@ import {
   Segmented,
   useLocalDraft,
   useShortcuts,
+  useTabParam,
   useUnsavedGuard,
 } from "@/components/admin/editor-shell";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,7 @@ export function ChartEditor({
   const router = useRouter();
   const [values, setValues] = React.useState<ChartInput>(initial);
   const [saved, setSaved] = React.useState<ChartInput>(initial);
-  const [pane, setPane] = React.useState<Pane>("chart");
+  const [pane, setPane] = useTabParam<Pane>(["data", "chart", "spec"], "chart");
   const [specMode, setSpecMode] = React.useState<"form" | "json">("form");
   const [slugTouched, setSlugTouched] = React.useState(Boolean(initial.slug));
   const [pending, startTransition] = React.useTransition();
@@ -122,7 +123,7 @@ export function ChartEditor({
       }
       setSaved(next);
       toast.success("Chart saved");
-      if (!next.id && result.id) router.replace(`/admin/charts/${result.id}`);
+      if (!next.id && result.id) router.replace(`/admin/charts/${result.id}${window.location.search}`);
       else router.refresh();
     });
   }
@@ -521,7 +522,6 @@ export function ChartEditor({
         <EditorHeader
           backHref="/admin/charts"
           backLabel="charts"
-          title={values.title || "Untitled chart"}
           address={values.slug || "new"}
           status={saved.id ? saved.status : "draft"}
           dirty={dirty}
