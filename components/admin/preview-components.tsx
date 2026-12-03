@@ -1,3 +1,8 @@
+import {
+  CountdownText,
+  daysUntil,
+  type CountdownProps,
+} from "@/components/site/mdx/countdown-text";
 import { cn } from "@/lib/utils";
 
 /**
@@ -166,4 +171,9 @@ export function PaperCardPreview({ slug }: { slug: string }) {
       </p>
     </aside>
   );
+}
+
+/** Countdowns are pure text, counted at preview time. */
+export function CountdownPreview(props: CountdownProps) {
+  return <CountdownText {...props} days={daysUntil(props.to)} />;
 }

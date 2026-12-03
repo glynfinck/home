@@ -935,3 +935,170 @@ body:has([data-editor-shell]) [data-admin-bar] {
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* About: the timeline follows the story (components/site/about-scroll) */
+/* ------------------------------------------------------------------ */
+@layer components {
+  /* Timeline dots beside the text (laptop). */
+  .about-dot {
+    position: absolute;
+    top: 0.7rem;
+    left: calc(-1.25rem + 0.5px);
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background: var(--border);
+    transition: background-color 250ms, box-shadow 250ms;
+  }
+  .about-item[data-state="read"] .about-dot,
+  .about-item[data-state="now"] .about-dot {
+    background: var(--brand);
+  }
+  .about-item[data-state="now"] .about-dot {
+    box-shadow: 0 0 0 4px color-mix(in oklch, var(--brand) 22%, transparent);
+  }
+  .about-item[data-state="read"] .about-item-what {
+    color: var(--foreground);
+    opacity: 0.8;
+  }
+  .about-item .about-item-when {
+    transition: color 250ms;
+  }
+  .about-item[data-state="now"] .about-item-what {
+    color: var(--foreground);
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+  .about-item[data-next] .about-dot {
+    left: calc(-1.25rem - 0.5px);
+    top: calc(0.7rem - 1px);
+    width: 9px;
+    height: 9px;
+    background: var(--background);
+    border: 1px dashed var(--muted-foreground);
+  }
+  :root[data-about-done] .about-item[data-next] .about-dot {
+    background: var(--brand);
+    border: 1px solid var(--brand);
+    transition-delay: 600ms;
+    animation: about-pulse 1.6s ease-out 700ms infinite;
+  }
+  :root[data-about-done] .about-item[data-next] .about-item-what {
+    color: var(--foreground);
+  }
+
+  /* The dashed run into "next". */
+  .about-dash {
+    background: repeating-linear-gradient(
+      to bottom,
+      var(--brand) 0 4px,
+      transparent 4px 8px
+    );
+  }
+  :root[data-about-done] [data-about-tl-dash] {
+    height: var(--dash-h, 0px);
+  }
+
+  /* Markers in the text: a dot on the rail on a phone. */
+  @media (width < 64rem) {
+    .about-when::before {
+      content: "";
+      position: absolute;
+      top: 0.3rem;
+      left: calc(-1.5rem + 0.5px);
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: var(--border);
+      transition: background-color 250ms, box-shadow 250ms;
+    }
+    .about-when[data-state="read"]::before,
+    .about-when[data-state="now"]::before {
+      background: var(--brand);
+    }
+    .about-when[data-state="now"]::before {
+      box-shadow: 0 0 0 4px color-mix(in oklch, var(--brand) 22%, transparent);
+    }
+  }
+
+  /* The bar under the navbar on a phone. */
+  .about-erabar {
+    transform: translateY(-100%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 200ms, opacity 200ms;
+  }
+  .about-erabar[data-show="true"] {
+    transform: none;
+    opacity: 1;
+  }
+
+  /* The ending. */
+  .about-caret {
+    display: inline-block;
+    width: 0.6em;
+    height: 1.1em;
+    margin-left: 2px;
+    vertical-align: -2px;
+    background: var(--brand);
+    opacity: 0;
+  }
+  :root[data-about-done] .about-caret {
+    opacity: 1;
+    animation: about-blink 1.05s steps(1) infinite;
+  }
+  .about-end-next {
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 500ms 900ms, transform 500ms 900ms;
+  }
+  :root[data-about-done] .about-end-next {
+    opacity: 1;
+    transform: none;
+  }
+  .about-end-dot {
+    background: var(--background);
+    border: 1px dashed var(--muted-foreground);
+  }
+  :root[data-about-done] .about-end-dot {
+    background: var(--brand);
+    border: 1px solid var(--brand);
+    animation: about-pulse 1.6s ease-out 500ms infinite;
+  }
+  .about-rail-tail {
+    background: repeating-linear-gradient(
+      to bottom,
+      var(--brand) 0 4px,
+      transparent 4px 8px
+    );
+    transition: height 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root[data-about-done] .about-caret,
+    :root[data-about-done] .about-end-dot,
+    :root[data-about-done] .about-item[data-next] .about-dot {
+      animation: none;
+    }
+    .about-end-next,
+    .about-erabar,
+    .about-rail-tail {
+      transition: none;
+    }
+  }
+}
+@keyframes about-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes about-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--brand) 35%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}

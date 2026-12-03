@@ -8,6 +8,7 @@ import remarkMath from "remark-math";
 
 import { Callout } from "@/components/site/mdx/callout";
 import { Chart } from "@/components/site/mdx/chart";
+import { Countdown } from "@/components/site/mdx/countdown";
 import { Figure, MdxImage } from "@/components/site/mdx/figure";
 import { PaperCard } from "@/components/site/mdx/paper-card";
 import { Pre } from "@/components/site/mdx/pre";
@@ -27,6 +28,7 @@ import { When } from "@/components/site/mdx/when";
 export const mdxComponents = {
   Callout,
   Chart,
+  Countdown,
   Figure,
   PaperCard,
   Sidenote,

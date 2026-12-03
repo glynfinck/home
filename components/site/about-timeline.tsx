@@ -1,125 +1,63 @@
-"use client";
-
-import * as React from "react";
-
-import { cn } from "@/lib/utils";
-
-export type AboutTimelineEntry = {
-  when: string;
-  /** Id of the `<When>` marker in the About text, if there is one. */
-  anchor: string | null;
-  content: React.ReactNode;
-};
+import { InlineMdx } from "@/lib/mdx";
+import type { PlacedEntry } from "@/lib/about-timeline";
 
 /**
- * The About timeline when the text carries `<When>` markers: oldest first,
- * like the story, sticky beside it on a laptop. The rail fills down to the
- * entry whose marker the reader last scrolled past, and each dated entry
- * jumps to its part of the text.
+ * The About timeline beside the story, oldest first. Server-rendered; the
+ * scroll behaviour (rail fill, current entry, the dashed run into "next")
+ * is added by `AboutScroll`, which finds these elements by data attribute.
  */
-export function AboutTimeline({ entries }: { entries: AboutTimelineEntry[] }) {
-  const [active, setActive] = React.useState(-1);
-
-  React.useEffect(() => {
-    const markers = entries
-      .map((entry, i) => ({
-        i,
-        el: entry.anchor ? document.getElementById(entry.anchor) : null,
-      }))
-      .filter((m): m is { i: number; el: HTMLElement } => m.el !== null);
-    if (markers.length === 0) return;
-
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      // A marker counts once it passes 40% down the screen; at the very end
-      // of the page everything has been read.
-      const line = window.innerHeight * 0.4;
-      const atEnd =
-        window.innerHeight + window.scrollY >=
-        document.documentElement.scrollHeight - 2;
-      let next = -1;
-      for (const m of markers) {
-        if (m.el.getBoundingClientRect().top <= line) next = m.i;
-      }
-      setActive(atEnd ? entries.length - 1 : next);
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [entries]);
-
+export function AboutTimeline({ entries }: { entries: PlacedEntry[] }) {
   return (
-    <ol className="relative space-y-3 pl-5">
-      {/* The rail, then the part of it already read. */}
-      <span
-        aria-hidden
-        className="absolute top-1 bottom-1 left-0 w-px bg-border"
-      />
-      <span
-        aria-hidden
-        className="absolute top-1 left-0 w-px bg-brand transition-[height] duration-300 ease-out motion-reduce:transition-none"
-        style={{
-          height:
-            active < 0
-              ? 0
-              : `calc(${((active + 0.5) / entries.length) * 100}% - 0.25rem)`,
-        }}
-      />
-      {entries.map((entry, i) => {
-        const read = i <= active;
-        const current = i === active;
-        return (
+    <div className="font-mono">
+      <div className="mb-3 flex items-baseline justify-between text-xs text-muted-foreground">
+        <span>timeline</span>
+        <span data-about-count className="tabular-nums" />
+      </div>
+      <ol data-about-tl className="relative pl-5">
+        <span
+          aria-hidden
+          className="absolute top-2 bottom-2 left-[3px] w-px bg-border"
+        />
+        <span
+          aria-hidden
+          data-about-tl-fill
+          className="absolute top-2 left-[2.5px] h-0 w-0.5 bg-brand transition-[height] duration-100 ease-linear motion-reduce:transition-none"
+        />
+        <span
+          aria-hidden
+          data-about-tl-dash
+          className="about-dash absolute left-[2.5px] h-0 w-0.5 transition-[height] duration-700 motion-reduce:transition-none"
+        />
+        {entries.map((entry, i) => (
           <li
             key={`${entry.when}-${i}`}
-            className="relative text-sm"
-            aria-current={current ? "step" : undefined}
+            data-about-item
+            data-anchor={entry.anchor}
+            data-next={entry.next ? "" : undefined}
+            className="about-item group relative"
           >
-            <span
-              aria-hidden
-              className={cn(
-                "absolute top-[0.45rem] -left-[calc(1.25rem+3.5px)] size-[7px] rounded-full transition-colors duration-300",
-                current
-                  ? "bg-brand ring-3 ring-brand/25"
-                  : read
-                    ? "bg-brand"
-                    : "bg-muted-foreground/60",
-              )}
-            />
-            {entry.anchor ? (
+            <span aria-hidden className="about-dot" />
+            {/* The whole row jumps to its part of the story (see
+                AboutScroll); the date is the real link, since the text can
+                hold links of its own and links can't nest. */}
+            <div className="-ml-1.5 grid cursor-pointer grid-cols-[4.6rem_minmax(0,1fr)] gap-2.5 rounded-md px-1.5 py-1 text-[0.8rem] leading-snug transition-colors hover:bg-muted/60">
               <a
                 href={`#${entry.anchor}`}
-                className={cn(
-                  "font-mono text-xs transition-colors hover:text-foreground",
-                  current ? "text-brand" : "text-muted-foreground",
-                )}
+                data-about-jump
+                className="about-item-when pt-px text-xs text-muted-foreground tabular-nums group-data-[state=now]:text-brand focus-visible:underline focus-visible:outline-none"
               >
                 {entry.when}
+                {entry.next ? (
+                  <span className="block text-brand">next</span>
+                ) : null}
               </a>
-            ) : (
-              <p className="font-mono text-xs text-muted-foreground">
-                {entry.when}
-              </p>
-            )}
-            <p
-              className={cn(
-                "mt-0.5 leading-relaxed transition-colors duration-300",
-                current ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {entry.content}
-            </p>
+              <span className="about-item-what line-clamp-1 font-sans text-muted-foreground transition-colors">
+                <InlineMdx source={entry.text} />
+              </span>
+            </div>
           </li>
-        );
-      })}
-    </ol>
+        ))}
+      </ol>
+    </div>
   );
 }

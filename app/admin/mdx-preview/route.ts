@@ -4,6 +4,7 @@ import { compileMDX } from "next-mdx-remote/rsc";
 import {
   CalloutPreview,
   ChartPreview,
+  CountdownPreview,
   PaperCardPreview,
   SidenotePreview,
   TablePreview,
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
         PaperCard: PaperCardPreview,
         Sidenote: SidenotePreview,
         Table: TablePreview,
+        Countdown: CountdownPreview,
         When,
         img: MdxImage,
       },
