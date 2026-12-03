@@ -45,7 +45,7 @@ export const getSettings = defineOp({
 export const saveSettings = defineOp({
   name: "save_settings",
   about:
-    "Change site settings. profile and seo take only the fields that change (profile.about is the About page in MDX; facts and timeline are replaced whole); social_links replaces the whole list",
+    "Change site settings. profile and seo take only the fields that change (profile.about is the About page in MDX, whose <Milestone when=\"Sep 2017\">…</Milestone> tags are its timeline; facts are replaced whole; timeline is an older list, shown only when the text has no milestones); social_links replaces the whole list",
   effect: "write",
   input: z
     .object({

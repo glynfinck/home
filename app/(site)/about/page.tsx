@@ -15,7 +15,7 @@ import { SITE_COMMANDS } from "@/lib/commands";
 import { profileFacts } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 import { InlineMdx, Mdx } from "@/lib/mdx";
-import { placeEntries, readMarkers } from "@/lib/about-timeline";
+import { numberMilestones, readMilestones } from "@/lib/about-timeline";
 import { AboutScroll } from "@/components/site/about-scroll";
 import { AboutTimeline } from "@/components/site/about-timeline";
 
@@ -42,13 +42,16 @@ export default async function AboutPage() {
   ]);
 
   const facts = profileFacts(profile);
-  const hasSummary = facts.length > 0 || profile.timeline.length > 0;
-  // `<When>` markers in the text turn the timeline into one that follows the
-  // story: oldest first, beside the text, with a rail in the text on phones.
-  const markers = profile.about ? readMarkers(profile.about) : [];
-  const placed = placeEntries(profile.timeline, markers);
-  const follows = markers.length > 0;
-  const next = placed.find((entry) => entry.next);
+  // `<Milestone>` tags in the text are the timeline: it sits beside the
+  // text and follows the story, with a rail in the text on phones. Without
+  // them, the older timeline list from settings shows as a plain list.
+  const milestones = profile.about ? readMilestones(profile.about) : [];
+  const follows = milestones.length > 0;
+  const about =
+    profile.about && follows ? numberMilestones(profile.about) : profile.about;
+  const next = milestones.find((entry) => entry.next);
+  const hasSummary =
+    facts.length > 0 || follows || profile.timeline.length > 0;
 
   return (
     <section className="mx-auto w-full max-w-5xl px-6 py-16">
@@ -88,7 +91,8 @@ export default async function AboutPage() {
             aria-label="Summary"
             className={cn(
               "grid gap-8 sm:grid-cols-2 sm:gap-10 lg:col-start-2 lg:row-start-1 lg:grid-cols-1 lg:content-start",
-              follows && "lg:sticky lg:top-20 lg:self-start",
+              // The facts scroll away; the timeline stays beside the text.
+              follows && "lg:self-stretch",
             )}
           >
             {facts.length > 0 ? (
@@ -107,9 +111,9 @@ export default async function AboutPage() {
                 </dl>
               </div>
             ) : null}
-            {follows && placed.length > 0 ? (
-              <div className="hidden lg:block">
-                <AboutTimeline entries={placed} />
+            {follows ? (
+              <div className="hidden lg:sticky lg:top-20 lg:block">
+                <AboutTimeline entries={milestones} />
               </div>
             ) : profile.timeline.length > 0 ? (
               <ol className="space-y-4 border-l border-border pl-5">
@@ -146,7 +150,7 @@ export default async function AboutPage() {
               "mt-8 border-t border-border/60 pt-8 lg:mt-0 lg:border-t-0 lg:pt-0",
           )}
         >
-          {profile.about && follows ? (
+          {about && follows ? (
             <div data-about-story className="relative pl-6 lg:pl-0">
               {/* The rail on a phone: grey, the part read, and the dashed
                   run to the ending once the reader gets there. */}
@@ -165,7 +169,7 @@ export default async function AboutPage() {
                 data-about-rail-tail
                 className="about-rail-tail absolute left-[2.5px] h-0 w-0.5 lg:hidden"
               />
-              <Mdx source={profile.about} />
+              <Mdx source={about} />
               <div
                 data-about-end
                 className="relative mt-14 pt-4 font-mono text-[0.8rem] text-muted-foreground"

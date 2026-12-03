@@ -264,7 +264,19 @@ function inAMonth() {
   return d.toISOString().slice(0, 10);
 }
 
-type InsertKind = "chart" | "paper" | "figure" | "callout" | "math" | "countdown";
+/** This month, "Mon YYYY": a starting date for a new milestone. */
+function thisMonth() {
+  return new Date().toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+}
+
+type InsertKind =
+  | "chart"
+  | "paper"
+  | "figure"
+  | "callout"
+  | "math"
+  | "countdown"
+  | "milestone";
 
 export type MdxWriterApi = ReturnType<typeof useMdxWriter>;
 
@@ -274,12 +286,15 @@ export function useMdxWriter({
   imagePrefix = "mdx",
   charts = [],
   papers = [],
+  milestones = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   imagePrefix?: string;
   charts?: Option[];
   papers?: Option[];
+  /** Offer timeline milestones in Insert (the About page). */
+  milestones?: boolean;
 }) {
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const scrollerRef = React.useRef<HTMLDivElement | null>(null);
@@ -422,10 +437,20 @@ export function useMdxWriter({
                 ? `<Callout type="info">\n  Note\n</Callout>`
                 : kind === "countdown"
                   ? `<Countdown to="${inAMonth()}" label="the thing" />`
-                  : `$$\nx\n$$`;
+                  : kind === "milestone"
+                    ? `<Milestone when="${thisMonth()}">What happened</Milestone>`
+                    : `$$\nx\n$$`;
         // Select the placeholder, so typing replaces it.
         const word =
-          kind === "callout" ? "Note" : kind === "math" ? "x" : kind === "countdown" ? "the thing" : null;
+          kind === "callout"
+            ? "Note"
+            : kind === "math"
+              ? "x"
+              : kind === "countdown"
+                ? "the thing"
+                : kind === "milestone"
+                  ? "What happened"
+                  : null;
         const at = word ? text.indexOf(word) : -1;
         const select: [number, number] | undefined =
           word && at >= 0 ? [at, at + word.length] : undefined;
@@ -487,6 +512,7 @@ export function useMdxWriter({
     value,
     charts,
     papers,
+    milestones,
     uploading,
     insertOpen,
     openInsert,
@@ -591,7 +617,7 @@ export function MdxToolbar({
   /** A short note before the view switch: "412 words". */
   meta?: React.ReactNode;
 }) {
-  const { actions, charts, papers, uploading, bindFile, onFileChange } = writer;
+  const { actions, charts, papers, milestones, uploading, bindFile, onFileChange } = writer;
   const interactedOutside = React.useRef(false);
   const writing = mode !== "preview";
   const wide = useWideScreen();
@@ -605,6 +631,9 @@ export function MdxToolbar({
   const countdown = (
     <InsertAction mark="⏱" title="Countdown" note="days to a date, counted live" onSelect={() => actions.insert("countdown")} />
   );
+  const milestone = milestones ? (
+    <InsertAction mark="◆" title="Milestone" note="a timeline entry, here in the story" onSelect={() => actions.insert("milestone")} />
+  ) : null;
   const math = (
     <InsertAction mark="∑" title="Math block" note="$$ … $$ rendered with KaTeX" onSelect={() => actions.insert("math")} />
   );
@@ -689,6 +718,7 @@ export function MdxToolbar({
                     onPick={(slug) => actions.insert("paper", slug)}
                   />
                   {callout}
+                  {milestone}
                   {countdown}
                   {math}
                 </>
@@ -697,6 +727,7 @@ export function MdxToolbar({
                 // are listed in the menu itself.
                 <>
                   {figure}
+                  {milestone}
                   {callout}
                   {countdown}
                   {math}

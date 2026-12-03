@@ -1,12 +1,12 @@
 import { InlineMdx } from "@/lib/mdx";
-import type { PlacedEntry } from "@/lib/about-timeline";
+import type { Milestone } from "@/lib/about-timeline";
 
 /**
  * The About timeline beside the story, oldest first. Server-rendered; the
  * scroll behaviour (rail fill, current entry, the dashed run into "next")
  * is added by `AboutScroll`, which finds these elements by data attribute.
  */
-export function AboutTimeline({ entries }: { entries: PlacedEntry[] }) {
+export function AboutTimeline({ entries }: { entries: Milestone[] }) {
   return (
     <div className="font-mono">
       <div className="mb-3 flex items-baseline justify-between text-xs text-muted-foreground">
@@ -28,11 +28,11 @@ export function AboutTimeline({ entries }: { entries: PlacedEntry[] }) {
           data-about-tl-dash
           className="about-dash absolute left-[2.5px] h-0 w-0.5 transition-[height] duration-700 motion-reduce:transition-none"
         />
-        {entries.map((entry, i) => (
+        {entries.map((entry) => (
           <li
-            key={`${entry.when}-${i}`}
+            key={entry.id}
             data-about-item
-            data-anchor={entry.anchor}
+            data-anchor={entry.id}
             data-next={entry.next ? "" : undefined}
             className="about-item group relative"
           >
@@ -42,7 +42,7 @@ export function AboutTimeline({ entries }: { entries: PlacedEntry[] }) {
                 hold links of its own and links can't nest. */}
             <div className="-ml-1.5 grid cursor-pointer grid-cols-[4.6rem_minmax(0,1fr)] gap-2.5 rounded-md px-1.5 py-1 text-[0.8rem] leading-snug transition-colors hover:bg-muted/60">
               <a
-                href={`#${entry.anchor}`}
+                href={`#${entry.id}`}
                 data-about-jump
                 className="about-item-when pt-px text-xs text-muted-foreground tabular-nums group-data-[state=now]:text-brand focus-visible:underline focus-visible:outline-none"
               >

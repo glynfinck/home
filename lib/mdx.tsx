@@ -14,6 +14,7 @@ import { PaperCard } from "@/components/site/mdx/paper-card";
 import { Pre } from "@/components/site/mdx/pre";
 import { Sidenote } from "@/components/site/mdx/sidenote";
 import { Table } from "@/components/site/mdx/table";
+import { Milestone } from "@/components/site/mdx/milestone";
 import { When } from "@/components/site/mdx/when";
 
 /**
@@ -33,6 +34,7 @@ export const mdxComponents = {
   PaperCard,
   Sidenote,
   Table,
+  Milestone,
   When,
   // Markdown `![alt](src)` images open fullscreen like <Figure>.
   img: MdxImage,

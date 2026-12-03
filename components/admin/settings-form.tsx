@@ -57,23 +57,22 @@ type SettingsValues = {
   seo: SeoSettings;
 };
 
-type Tab = "about" | "timeline" | "profile" | "links" | "seo";
+type Tab = "about" | "facts" | "profile" | "links" | "seo";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "about", label: "About page" },
-  { value: "timeline", label: "Facts & timeline" },
+  { value: "facts", label: "Facts" },
   { value: "profile", label: "Profile" },
   { value: "links", label: "Links" },
   { value: "seo", label: "SEO" },
 ];
 
 const FACTS_MAX = 10;
-const TIMELINE_MAX = 20;
 
 /**
  * Site settings, in the same editor as posts and projects: the About page's
  * text in the MDX writer with its preview beside it, then tabs for the
- * whoami facts and timeline, the profile, social links and SEO. One Save
+ * whoami facts, the profile, social links and SEO. One Save
  * writes all of it.
  */
 export function SettingsEditor({
@@ -107,6 +106,7 @@ export function SettingsEditor({
     onChange: (about) => setProfile("about", about),
     charts,
     papers,
+    milestones: true,
   });
 
   function save() {
@@ -177,7 +177,7 @@ export function SettingsEditor({
           writer={writer}
           mode={mode}
           placeholder={
-            'Your story in MDX. Start each part with <When at="2017" title="…" /> so the timeline follows it. Empty falls back to the bio.'
+            'Your story in MDX. Put <Milestone when="2017">…</Milestone> where each timeline entry belongs. Empty falls back to the bio.'
           }
           sourceHeader={
             <div className="px-4 pt-6 pb-2 sm:px-6">
@@ -185,9 +185,11 @@ export function SettingsEditor({
                 glyn.dev/about
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Type / at the start of a line to insert a figure, countdown or chart.
-                A <code className="font-mono text-xs">{'<When at="2023" title="…" />'}</code>{" "}
-                line starts a part of the story; timeline entries attach to it by year.
+                Type / at the start of a line to insert a milestone, figure, countdown or chart.
+                Each{" "}
+                <code className="font-mono text-xs">{'<Milestone when="2023">…</Milestone>'}</code>{" "}
+                line is a timeline entry, drawn beside the story and lit when the reader gets to it.
+                A date after today shows as next.
               </p>
             </div>
           }
@@ -204,7 +206,7 @@ export function SettingsEditor({
         />
       </EditorTab>
 
-      <EditorTab value="timeline">
+      <EditorTab value="facts">
         <EditorColumns
           split="rail"
           sideFirst
@@ -240,46 +242,6 @@ export function SettingsEditor({
                     placeholder="Senior Systems Developer, CC&L"
                     onChange={(e) => update({ value: e.target.value })}
                     className="min-w-0 flex-1"
-                  />
-                </>
-              )}
-            />
-          </DetailSection>
-          <DetailSection
-            title="Timeline"
-            note={`${values.profile.timeline.length} / ${TIMELINE_MAX}`}
-          >
-            <p className="text-sm text-muted-foreground">
-              Newest first. The text is MDX, so links and{" "}
-              <code className="font-mono text-xs">{"<Countdown />"}</code>{" "}
-              work. A date
-              after today shows as next, and the page&apos;s ending runs into it.
-            </p>
-            <Rows
-              items={values.profile.timeline}
-              max={TIMELINE_MAX}
-              blank={{ when: "", text: "" }}
-              addAtTop
-              onChange={(timeline) => setProfile("timeline", timeline)}
-              addLabel="Add entry"
-              render={(entry, update) => (
-                <>
-                  <Input
-                    aria-label="When"
-                    value={entry.when}
-                    maxLength={32}
-                    placeholder="Mar 2027"
-                    onChange={(e) => update({ when: e.target.value })}
-                    className="w-28 shrink-0 font-mono"
-                  />
-                  <Textarea
-                    aria-label="What"
-                    rows={1}
-                    value={entry.text}
-                    maxLength={280}
-                    placeholder="Launched [Jonz](/projects/jonz)"
-                    onChange={(e) => update({ text: e.target.value })}
-                    className="field-sizing-content min-h-9 min-w-0 flex-1 resize-none py-1.5"
                   />
                 </>
               )}
@@ -424,7 +386,7 @@ const ICON_OPTIONS = ["github", "linkedin", "x", "mail", "none"] as const;
 
 /**
  * An editable list: one row per item with move up/down and remove, and an
- * add button. Used for facts, the timeline and social links.
+ * add button. Used for facts and social links.
  */
 function Rows<T>({
   items,
