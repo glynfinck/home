@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { AdminExit, AdminMobileNav, AdminTree } from "@/components/admin/admin-nav";
-import { AdminStatusLine } from "@/components/admin/admin-chrome";
-import { RefreshSiteButton } from "@/components/admin/refresh-site-button";
-import { Wordmark } from "@/components/site/wordmark";
+import { AdminNavbar } from "@/components/admin/admin-nav";
+import { AdminFooter } from "@/components/admin/admin-chrome";
 import { adminNavCounts } from "@/lib/data/admin";
 import { SelfExclusion } from "@/components/admin/self-exclusion";
 import { getProfileSettings } from "@/lib/data/settings";
@@ -20,9 +17,16 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 /**
- * The admin as the site's root shell. It shares the site's typed address bar,
- * fonts, brand and status line; only the admin has the ROOT chip, the
- * `~/admin` file tree, the plotting grid and the `#` prompt on each page.
+ * The admin is laid out as the public site is: the site's navbar, the page in
+ * the site's column, the site's footer. Switching between the two changes the
+ * content, not the furniture.
+ *
+ * What says "admin" is kept small: a hairline of the brand colour along the
+ * top edge, the address itself (`glyn.dev/admin/…`), the `#` root prompt on
+ * each page's command where the site uses `$`, and `root` in the footer.
+ *
+ * The page scrolls inside the frame rather than the document, so an editor
+ * (EditorShell) can fill the space under the bar exactly.
  */
 export default async function AdminLayout({
   children,
@@ -36,41 +40,21 @@ export default async function AdminLayout({
   ]);
 
   return (
-    <div className="flex h-dvh overflow-hidden">
-      <aside className="hidden w-56 shrink-0 flex-col border-r border-border/60 bg-card/40 sm:flex">
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-4">
-          <Link href="/admin" className="font-mono text-sm font-medium">
-            glyn<span className="text-brand">.dev</span>
-          </Link>
-          <span className="rounded-[4px] border border-brand/50 px-1.5 py-px font-mono text-[10px] font-medium tracking-wider text-brand">
-            ROOT
-          </span>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
-          <AdminTree counts={counts} />
-        </div>
-        <div className="shrink-0 border-t border-border/60 px-2 py-3">
-          <AdminExit />
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Hidden while an editor is open: its own top row takes this place
-            (`data-editor-shell`, see globals.css). */}
-        <header
-          data-admin-bar=""
-          className="flex h-14 shrink-0 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-md sm:px-6"
-        >
-          <Wordmark />
-          <RefreshSiteButton />
-          <AdminMobileNav counts={counts} />
-        </header>
-        <div className="admin-grid relative min-h-0 flex-1 overflow-y-auto">
-          <main className="px-4 py-5 sm:px-6 sm:py-7 lg:px-8">{children}</main>
-        </div>
-        <SelfExclusion />
-        <AdminStatusLine location={settings.location} timezone={settings.timezone} onSite={onSite} />
+    <div className="flex h-dvh flex-col overflow-hidden">
+      <div aria-hidden data-admin-cue="" className="h-0.5 shrink-0 bg-brand" />
+      {/* Hidden while an editor is open: its own top row takes this place
+          (`data-editor-shell`, see globals.css). */}
+      <AdminNavbar counts={counts} />
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-12">{children}</main>
+        <AdminFooter
+          name={settings.name}
+          location={settings.location}
+          timezone={settings.timezone}
+          onSite={onSite}
+        />
       </div>
+      <SelfExclusion />
     </div>
   );
 }

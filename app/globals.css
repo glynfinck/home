@@ -870,21 +870,17 @@
 }
 
 /* ------------------------------------------------------------------ admin
-   The admin is the site's root shell: same type, brand and status line, plus
-   a plotting grid behind the work area and a short rise-in on page content.
-   `--i` staggers siblings; motion is dropped for reduced-motion users. */
+   The admin is laid out as the site is (see app/admin/layout.tsx), plus a
+   short rise-in on page content. `--i` staggers siblings; motion is dropped
+   for reduced-motion users. */
 /* An admin editor (EditorShell in components/admin/editor-shell.tsx) fills
    the work area and brings its own top row, in the admin bar's place. */
 body:has([data-editor-shell]) [data-admin-bar] {
   display: none;
 }
-/* On a phone the status line goes too, so the writing gets that room. */
-@media (width < 40rem) {
-  body:has([data-editor-shell]) [data-admin-status] {
-    display: none;
-  }
-}
 
+/* A plotting grid behind a preview canvas (the project banner), so the
+   preview reads as a surface of its own. */
 .admin-grid {
   background-image:
     linear-gradient(var(--admin-grid-line) 1px, transparent 1px),

@@ -134,7 +134,8 @@ export function EditorShell<T extends string>({
  * While there is more one way, that edge fades out and shows an arrow that
  * scrolls the row (for a mouse, which can't swipe); a swipe, a trackpad or
  * tabbing through the items works too. When `active` changes, the selected
- * item (`aria-selected="true"`, such as the current tab) is brought into view.
+ * item (`aria-selected="true"`, such as the current tab, or the current page's
+ * link) is brought into view.
  *
  * `className` sizes the row in its parent; `rowClassName` lays out the
  * items, and other props (role, aria-label, handlers) go on the items' row.
@@ -172,7 +173,7 @@ export function ScrollRow({
 
   React.useEffect(() => {
     const row = ref.current;
-    const item = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+    const item = row?.querySelector<HTMLElement>('[aria-selected="true"], [aria-current="page"]');
     if (!row || !item) return;
     const edge = 32;
     const box = row.getBoundingClientRect();

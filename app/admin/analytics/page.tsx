@@ -25,7 +25,7 @@ export default async function AnalyticsPage({
   const days = analyticsDays((await searchParams).days);
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <AdminPageHeader
           {...analyticsPage(days)}

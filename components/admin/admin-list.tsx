@@ -4,10 +4,14 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { cn } from "@/lib/utils";
 
 /**
- * The one list style every admin section shares: a card with a mono summary
- * line, then rows of status, serif title, mono meta and a right-hand column
- * for numbers. Rows are whole-row links. On a phone the right column drops
- * under the title and the status moves to the top-right corner.
+ * The one list style every admin section shares, drawn the way the site's own
+ * lists are (the blog's post log): a mono line in the brand colour over a
+ * rule, then rows divided by hairlines on the page itself, no card. Each row
+ * has the status in a fixed gutter (where the blog keeps its dates), the
+ * title in the site's sans, mono meta under it and a right-hand column for
+ * numbers. Rows are whole-row links and, as on the site, hovering one turns
+ * its title the brand colour. On a phone the right column drops under the
+ * title and the status moves to the top-right corner.
  */
 export function AdminList({
   summary,
@@ -25,20 +29,17 @@ export function AdminList({
   const hasRows = Array.isArray(children) ? children.length > 0 : Boolean(children);
   return (
     <section
-      className={cn(
-        "admin-rise overflow-hidden rounded-xl border border-border/70 bg-card",
-        className,
-      )}
+      className={cn("admin-rise", className)}
       style={{ "--i": 3 } as React.CSSProperties}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-2.5 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-        <span>{summary}</span>
-        {hint ? <span className="hidden normal-case tracking-normal sm:inline">{hint}</span> : null}
+      <div className="flex items-baseline justify-between gap-3 border-b border-border/60 pb-2 font-mono text-xs">
+        <span className="tracking-widest text-brand">{summary}</span>
+        {hint ? <span className="hidden text-muted-foreground sm:inline">{hint}</span> : null}
       </div>
       {hasRows ? (
-        <div className="divide-y divide-border/70">{children}</div>
+        <div className="divide-y divide-border/60">{children}</div>
       ) : (
-        <p className="px-4 py-8 text-center text-sm text-muted-foreground">{empty}</p>
+        <p className="py-10 text-muted-foreground">{empty}</p>
       )}
     </section>
   );
@@ -66,10 +67,10 @@ export function AdminListRow({
   return (
     <Link
       href={href}
-      className="group relative flex gap-3 px-4 py-3 transition-colors duration-150 hover:bg-accent/50 sm:items-center sm:gap-4"
+      className="group relative flex gap-3 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:items-center sm:gap-4"
     >
       {status ? (
-        <span className="absolute top-3 right-4 sm:static sm:w-24 sm:shrink-0">
+        <span className="absolute top-4 right-0 sm:static sm:w-24 sm:shrink-0">
           <StatusBadge status={status} />
         </span>
       ) : null}
@@ -77,14 +78,14 @@ export function AdminListRow({
       <span className="min-w-0 flex-1">
         <span
           className={cn(
-            "block font-serif text-[17px] leading-snug font-semibold transition-colors duration-150 group-hover:text-brand sm:truncate",
+            "block leading-snug font-medium tracking-tight transition-colors duration-150 group-hover:text-brand sm:truncate",
             status && "pr-24 sm:pr-0",
           )}
         >
           {title}
         </span>
         {shown.length > 0 ? (
-          <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11.5px] text-muted-foreground">
+          <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-xs text-muted-foreground">
             {shown.map((item, i) => (
               <span key={i} className="max-w-full truncate">
                 {item}
@@ -93,7 +94,7 @@ export function AdminListRow({
           </span>
         ) : null}
         {aside ? (
-          <span className="mt-1.5 flex flex-wrap items-center gap-x-3 font-mono text-[11.5px] text-muted-foreground sm:hidden">
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-3 font-mono text-xs text-muted-foreground sm:hidden">
             {aside}
           </span>
         ) : null}

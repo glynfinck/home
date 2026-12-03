@@ -36,19 +36,33 @@ export function useRefreshSite() {
   return { pending, refresh };
 }
 
-/** Icon-only on a phone, beside the menu button; labelled from `sm` up. */
-export function RefreshSiteButton({ className }: { className?: string }) {
+/**
+ * Icon-only on a phone; labelled from `sm` up. `ghost` sits among the
+ * navbar's icon buttons (theme, account), as the site's search pill does.
+ */
+export function RefreshSiteButton({
+  className,
+  variant = "outline",
+}: {
+  className?: string;
+  variant?: "outline" | "ghost";
+}) {
   const { pending, refresh } = useRefreshSite();
 
   return (
     <Button
       type="button"
-      variant="outline"
+      variant={variant}
       onClick={refresh}
       disabled={pending}
       aria-label="Refresh site"
       title="Clear the site's cache so every page shows the latest content"
-      className={cn("size-9 shrink-0 bg-card px-0 sm:h-8 sm:w-auto sm:px-2.5", className)}
+      className={cn(
+        "size-9 shrink-0 px-0 sm:h-8 sm:w-auto sm:px-2.5",
+        variant === "outline" && "bg-card",
+        variant === "ghost" && "text-muted-foreground hover:text-foreground",
+        className,
+      )}
     >
       {pending ? <Spinner /> : <RefreshCw />}
       <span className="hidden sm:inline">{pending ? "Refreshing…" : "Refresh site"}</span>

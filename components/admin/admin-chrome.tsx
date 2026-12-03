@@ -1,70 +1,60 @@
-import { DeployAge, LocalClock } from "@/components/site/status-clock";
 import { CommandLine } from "@/components/site/command-line";
-import { formatDate } from "@/lib/format";
+import { Footer } from "@/components/site/footer";
 import { cn } from "@/lib/utils";
 
 /**
- * The admin's status line: the same build facts as the site footer (commit,
- * deploy age, the owner's clock), on one line pinned under the work area.
+ * The admin's footer is the site's footer: the same build line, copyright and
+ * clock in the same places. Only the links differ: where the site lists rss
+ * and its socials, the admin says it is running as root, how many people are
+ * on the site right now, and links back to it.
  */
-export function AdminStatusLine({
+export function AdminFooter({
+  name,
   location,
   timezone,
   onSite = 0,
 }: {
+  name: string;
   location: string;
   timezone: string;
   /** Distinct visitors on the public site in the last five minutes. */
   onSite?: number;
 }) {
-  const sha = process.env.BUILD_SHA;
-  const ref = process.env.BUILD_REF;
-  const builtAt = process.env.BUILD_TIME;
-  const city = location.split(",")[0].trim();
-
   return (
-    <footer
-      data-admin-status=""
-      className="flex h-8 shrink-0 items-center gap-3 border-t border-border/60 bg-card/60 px-4 font-mono text-[11px] whitespace-nowrap text-muted-foreground"
-    >
-      <span className="shrink-0 rounded-sm bg-brand px-1.5 py-px font-medium text-background">
-        glyn.dev
-      </span>
-      {sha ? (
-        <span className="hidden shrink-0 gap-[1ch] sm:flex">
-          {ref ? <span className="max-w-[16ch] truncate text-foreground">{ref}</span> : null}
-          {sha}
-        </span>
-      ) : null}
-      {builtAt ? (
-        <span className="hidden min-w-0 truncate sm:inline">
-          deployed <DeployAge iso={builtAt} fallback={formatDate(builtAt)} />
-        </span>
-      ) : null}
-      <span className="flex items-center gap-1.5">
-        <span aria-hidden className="admin-pulse size-1.5 rounded-full bg-brand" />
-        root
-      </span>
-      {onSite > 0 ? (
-        <a href="/admin/analytics" className="shrink-0 text-foreground hover:text-brand">
-          {onSite} on site
-        </a>
-      ) : null}
-      <span className="flex-1" />
-      {timezone ? (
-        <span className="shrink-0">
-          {city ? `${city} ` : null}
-          <LocalClock timeZone={timezone} />
-        </span>
-      ) : null}
-    </footer>
+    <Footer
+      name={name}
+      location={location}
+      timezone={timezone}
+      className="mt-auto"
+      links={
+        <>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="admin-pulse size-1.5 rounded-full bg-brand" />
+            root
+          </span>
+          {onSite > 0 ? (
+            <a
+              href="/admin/analytics"
+              className="text-foreground transition-colors duration-150 hover:text-brand"
+            >
+              {onSite} on site
+            </a>
+          ) : null}
+          <a href="/" className="transition-colors duration-150 hover:text-foreground">
+            view site
+          </a>
+        </>
+      }
+    />
   );
 }
 
 /**
- * Every admin page opens the same way: the shell command it stands for after a
- * `#` root prompt, then the title in the article serif and the page's actions
- * on the right (below the title on a phone).
+ * Every admin page opens the way a public index page does (`PageHeader`): the
+ * shell command it stands for, then the title and the one-line description,
+ * in the same type and spacing. The admin's command runs at the `#` root
+ * prompt where the site's runs at `$`, and the page's actions sit on the
+ * right (below the title on a phone).
  *
  * Its `loading.tsx` draws this same header with `loading` set: the command
  * types out with the caret left blinking while the data comes in, and the
@@ -95,22 +85,20 @@ export function AdminPageHeader({
         className,
       )}
     >
-      <div className="min-w-0">
+      <header className="min-w-0">
         <CommandLine
           prompt="#"
           command={command}
           mode={loading ? "loading" : "static"}
           className="text-xs"
         />
-        <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight text-balance sm:text-[34px]">
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-balance">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            {description}
-          </p>
+          <p className="mt-3 max-w-2xl text-muted-foreground">{description}</p>
         ) : null}
-      </div>
+      </header>
       {actions ? (
         <div
           className={cn(

@@ -10,7 +10,7 @@ export default async function AdminCommentsPage() {
   const now = Date.now();
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <AdminPageHeader
         {...ADMIN_PAGES.comments}
       />
