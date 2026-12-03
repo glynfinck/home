@@ -2,7 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronLeft, ExternalLink, History, MoreHorizontal, RefreshCw } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  History,
+  MoreHorizontal,
+  RefreshCw,
+} from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -39,7 +47,9 @@ import { cn } from "@/lib/utils";
  *   page's actions, with back and the title on a phone.
  * - The tab row under it holds the tabs (shadcn Tabs, line style) and the
  *   active tab's own tools, such as the MDX toolbar. On a laptop the tools sit
- *   beside the tabs; on narrower screens they get a row of their own.
+ *   beside the tabs; on narrower screens they get a row of their own. When
+ *   the tabs or the tools don't fit, their row scrolls sideways (`ScrollRow`)
+ *   rather than squashing or hiding anything.
  * - `EditorTab` is one tab's body. It scrolls by itself, so both rows above
  *   it are always in view.
  */
@@ -88,21 +98,23 @@ export function EditorShell<T extends string>({
           tabRowClassName,
         )}
       >
-        <TabsList
-          variant="line"
-          aria-label={label}
-          className="h-11 w-full shrink-0 justify-start gap-0 overflow-x-auto rounded-none p-0 px-1 sm:h-10 sm:w-auto sm:px-2"
-        >
-          {tabs.map((item) => (
-            <TabsTrigger
-              key={item.value}
-              value={item.value}
-              className="h-full flex-1 rounded-none px-3 text-[13px] after:bg-brand group-data-horizontal/tabs:after:-bottom-px group-data-horizontal/tabs:after:inset-x-2 sm:flex-none sm:px-3.5"
-            >
-              {item.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <ScrollRow active={tab} className="w-full shrink-0 sm:w-auto">
+          <TabsList
+            variant="line"
+            aria-label={label}
+            className="h-11 w-max min-w-full justify-start gap-0 rounded-none p-0 px-1 sm:h-10 sm:px-2"
+          >
+            {tabs.map((item) => (
+              <TabsTrigger
+                key={item.value}
+                value={item.value}
+                className="h-full flex-1 rounded-none px-3 text-[13px] after:bg-brand group-data-horizontal/tabs:after:-bottom-px group-data-horizontal/tabs:after:inset-x-2 sm:flex-none sm:px-3.5"
+              >
+                {item.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </ScrollRow>
         {toolbar ? (
           <div className="flex h-11 w-full min-w-0 items-center border-t border-border/70 sm:h-10 xl:w-auto xl:flex-1 xl:border-t-0">
             <span aria-hidden className="mr-1 hidden h-5 w-px shrink-0 bg-border xl:block" />
@@ -113,6 +125,111 @@ export function EditorShell<T extends string>({
       {notice}
       {children}
     </Tabs>
+  );
+}
+
+/**
+ * A row that scrolls sideways when its items don't fit, instead of squashing
+ * or hiding them: the tab list, the writing tools. There is no scrollbar.
+ * While there is more one way, that edge fades out and shows an arrow that
+ * scrolls the row (for a mouse, which can't swipe); a swipe, a trackpad or
+ * tabbing through the items works too. When `active` changes, the selected
+ * item (`aria-selected="true"`, such as the current tab) is brought into view.
+ *
+ * `className` sizes the row in its parent; `rowClassName` lays out the
+ * items, and other props (role, aria-label, handlers) go on the items' row.
+ */
+export function ScrollRow({
+  active,
+  className,
+  rowClassName,
+  style,
+  children,
+  ...props
+}: React.ComponentProps<"div"> & { active?: string; rowClassName?: string }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [more, setMore] = React.useState({ before: false, after: false });
+
+  React.useEffect(() => {
+    const row = ref.current;
+    if (!row) return;
+    const measure = () => {
+      const end = row.scrollWidth - row.clientWidth;
+      const before = row.scrollLeft > 1;
+      const after = row.scrollLeft < end - 1;
+      setMore((m) => (m.before === before && m.after === after ? m : { before, after }));
+    };
+    measure();
+    row.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    for (const child of row.children) observer.observe(child);
+    return () => {
+      row.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, []);
+
+  React.useEffect(() => {
+    const row = ref.current;
+    const item = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!row || !item) return;
+    const edge = 32;
+    const box = row.getBoundingClientRect();
+    const rect = item.getBoundingClientRect();
+    const by =
+      rect.left < box.left + edge
+        ? rect.left - box.left - edge
+        : rect.right > box.right - edge
+          ? rect.right - box.right + edge
+          : 0;
+    if (by) row.scrollBy({ left: by, behavior: "smooth" });
+  }, [active]);
+
+  function page(direction: -1 | 1) {
+    const row = ref.current;
+    if (row) row.scrollBy({ left: direction * row.clientWidth * 0.7, behavior: "smooth" });
+  }
+
+  const fade = `linear-gradient(to right, ${more.before ? "transparent" : "#000"}, #000 32px, #000 calc(100% - 32px), ${more.after ? "transparent" : "#000"})`;
+
+  return (
+    <div className={cn("relative flex min-w-0", className)}>
+      <div
+        ref={ref}
+        className={cn(
+          "flex w-full min-w-0 items-center overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          rowClassName,
+        )}
+        style={more.before || more.after ? { ...style, maskImage: fade, WebkitMaskImage: fade } : style}
+        {...props}
+      >
+        {children}
+      </div>
+      {more.before ? <ScrollArrow side="before" onClick={() => page(-1)} /> : null}
+      {more.after ? <ScrollArrow side="after" onClick={() => page(1)} /> : null}
+    </div>
+  );
+}
+
+function ScrollArrow({ side, onClick }: { side: "before" | "after"; onClick: () => void }) {
+  const Icon = side === "before" ? ChevronLeft : ChevronRight;
+  return (
+    <button
+      type="button"
+      // The items themselves are reachable with Tab; this is for a mouse.
+      tabIndex={-1}
+      aria-hidden
+      onClick={onClick}
+      // Keep the focus (and a phone's keyboard) where it is.
+      onMouseDown={(e) => e.preventDefault()}
+      className={cn(
+        "absolute inset-y-0 z-10 grid w-7 place-items-center text-muted-foreground transition-colors hover:text-foreground",
+        side === "before" ? "left-0" : "right-0",
+      )}
+    >
+      <Icon className="size-4" />
+    </button>
   );
 }
 
