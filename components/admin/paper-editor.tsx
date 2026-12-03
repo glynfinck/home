@@ -180,8 +180,9 @@ export function PaperEditor({
         />
       </EditorTab>
 
-      <EditorTab value="numbers">
-        <div className="grid lg:grid-cols-2">
+      <EditorTab value="numbers" className="flex flex-col">
+        {/* On a laptop it grows to the bottom, so the divider between the halves reaches the edge. */}
+        <div className="grid lg:flex-1 lg:grid-cols-2">
           <div className="px-4 sm:px-6 lg:border-r lg:border-border/70">
             <DetailSection
               title="Headline numbers"

@@ -484,63 +484,128 @@ export function SettingsSkeleton() {
 
 export type EditorShape = "post" | "project" | "paper" | "dataset" | "chart";
 
-/** How many tabs each editor has, and whether its first tab writes MDX. */
-const EDITOR_TABS: Record<EditorShape, { tabs: number; toolbar: boolean }> = {
-  post: { tabs: 3, toolbar: true },
-  project: { tabs: 4, toolbar: false },
-  paper: { tabs: 4, toolbar: false },
-  dataset: { tabs: 3, toolbar: false },
-  chart: { tabs: 3, toolbar: false },
+/**
+ * What each editor's bar and tab row hold, so the skeleton's pieces sit where
+ * the real ones will: the width of each tab's label, the header's buttons
+ * ("Preview page" and "Update post" for a post, no page link for a dataset or
+ * a chart), the width of the save note, and whether the first tab writes MDX
+ * and so has the writing tools beside the tabs.
+ */
+const EDITOR_SHAPES: Record<
+  EditorShape,
+  { tabs: string[]; view?: string; save: string; phoneSave: string; note: string; toolbar?: true }
+> = {
+  post: { tabs: ["w-9", "w-23", "w-13"], view: "w-33", save: "w-38", phoneSave: "w-19", note: "w-11", toolbar: true },
+  project: { tabs: ["w-8", "w-11", "w-14", "w-13"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
+  paper: { tabs: ["w-9", "w-14", "w-24", "w-13"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
+  dataset: { tabs: ["w-8", "w-10", "w-11"], save: "w-26", phoneSave: "w-16", note: "w-21" },
+  chart: { tabs: ["w-8", "w-9", "w-8"], save: "w-26", phoneSave: "w-16", note: "w-11" },
 };
 
 /**
- * `EditorShell` while an editor loads: the top row in the admin bar's place
- * (address, status and save state, then the actions; back and title on a
- * phone), the tab row with the writing tools when the first tab has them,
- * then the first tab's panes. It carries `data-editor-shell` too, so the
- * admin bar is already hidden and nothing jumps when the editor arrives.
+ * Lines of text: each bar centred in a box as tall as the text's line, so a
+ * block of them is as tall as the text it stands in for. An empty width is a
+ * blank line.
+ */
+function TextLines({ widths, row, bar }: { widths: string[]; row: string; bar: string }) {
+  return widths.map((width, i) => (
+    <div key={i} className={cn("flex items-center", row)}>
+      {width ? <Skeleton className={cn(bar, width)} /> : null}
+    </div>
+  ));
+}
+
+/** A writing tool: a 28px button (32px on a phone) with its glyph. */
+function ToolSkeleton() {
+  return (
+    <span className="grid size-8 shrink-0 place-items-center sm:size-7">
+      <Skeleton className="size-3.5" />
+    </span>
+  );
+}
+
+function ToolDivider({ className }: { className?: string }) {
+  return <span aria-hidden className={cn("mx-1 h-4 w-px shrink-0 bg-border", className)} />;
+}
+
+/**
+ * The MDX writer's tools in the tab row: headings, marks, then Insert (first
+ * on a phone), the word count and the Write / Split / Preview switch, in
+ * `MdxToolbar`'s order and sizes.
+ */
+function ToolbarSkeleton() {
+  return (
+    <div className="flex h-11 w-full min-w-0 items-center border-t border-border/70 sm:h-10 xl:w-auto xl:flex-1 xl:border-t-0">
+      <span aria-hidden className="mr-1 hidden h-5 w-px shrink-0 bg-border xl:block" />
+      <div className="flex h-full min-w-0 flex-1 items-center gap-1 pr-1 pl-1 sm:gap-2 sm:pr-3 sm:pl-2">
+        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
+          <ToolSkeleton />
+          <ToolSkeleton />
+          <ToolDivider />
+          {Array.from({ length: 5 }, (_, i) => (
+            <ToolSkeleton key={i} />
+          ))}
+          <ToolDivider className="max-sm:hidden" />
+          <span className="flex h-8 w-22 shrink-0 items-center px-2 max-sm:order-first sm:h-7">
+            <Skeleton className="h-3 w-full" />
+          </span>
+          <ToolDivider className="order-first sm:hidden" />
+        </div>
+        <Skeleton className="hidden h-3 w-40 md:block" />
+        <Skeleton className="hidden h-8 w-43 lg:block" />
+        <Skeleton className="h-8 w-31 lg:hidden" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * `EditorShell` while an editor loads, piece for piece: `EditorHeader`'s bar
+ * (the address, then on a laptop the status chip, save note and buttons; on a
+ * phone the save dot, the save button and the ⋯ menu), the tab row with the
+ * writing tools when the first tab has them, then the first tab's panes. It
+ * carries `data-editor-shell` too, so the admin bar is already hidden and
+ * nothing jumps when the editor arrives.
  */
 export function EditorSkeleton({ shape }: { shape: EditorShape }) {
-  const { tabs, toolbar } = EDITOR_TABS[shape];
+  const { tabs, view, save, phoneSave, note, toolbar } = EDITOR_SHAPES[shape];
   return (
     <div data-editor-shell="" className="absolute inset-0 z-10 flex flex-col bg-background">
-      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 pr-3 pl-1.5 sm:gap-3 sm:pr-4 sm:pl-6">
-        <span role="status" className="sr-only">Loading</span>
-        <Skeleton className="size-9 sm:hidden" />
-        <div className="min-w-0 flex-1 space-y-1.5 sm:hidden">
-          <Skeleton className="h-2.5 w-24" />
-          <Skeleton className="h-4 w-40" />
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 bg-background/80 pr-3 pl-4 max-[379px]:gap-1.5 max-[379px]:pl-3 sm:gap-3 sm:pr-4 sm:pl-6">
+        <span role="status" className="sr-only">
+          Loading
+        </span>
+        <div className="min-w-0 flex-1 sm:flex-initial">
+          <Skeleton className="h-3.5 w-52 max-w-full sm:w-80" />
         </div>
-        <Skeleton className="hidden h-3.5 w-60 sm:block" />
-        <Skeleton className="hidden h-5 w-[4.5rem] rounded-full sm:block" />
-        <Skeleton className="hidden h-3 w-14 sm:block" />
+        <Skeleton className="hidden h-5 w-19 shrink-0 rounded-full sm:block" />
+        <Skeleton className="size-2 shrink-0 rounded-full sm:hidden" />
+        <Skeleton className={cn("hidden h-3 shrink-0 sm:block", note)} />
         <span className="hidden flex-1 sm:block" />
-        <Skeleton className="hidden h-8 w-28 lg:block" />
-        <Skeleton className="hidden h-8 w-24 sm:block" />
-        <Skeleton className="h-9 w-16 sm:h-8 sm:w-20" />
-        <Skeleton className="size-9 lg:hidden" />
+        <Skeleton className="hidden h-8 w-30 shrink-0 lg:block" />
+        {view ? <Skeleton className={cn("hidden h-8 shrink-0 sm:block", view)} /> : null}
+        <Skeleton className={cn("h-9 shrink-0 sm:hidden", phoneSave)} />
+        <Skeleton className={cn("hidden h-8 shrink-0 sm:block", save)} />
+        <Skeleton className="size-9 shrink-0 lg:hidden" />
       </div>
       <div
         className={cn(
-          "flex shrink-0 flex-wrap border-b border-border/70 bg-card/60",
+          "flex shrink-0 flex-wrap items-stretch border-b border-border/70 bg-card/60",
           shape === "chart" && "lg:hidden",
         )}
       >
-        <div className="flex h-11 w-full items-center justify-around gap-6 px-4 sm:h-10 sm:w-auto sm:justify-start">
-          {Array.from({ length: tabs }, (_, i) => (
-            <Skeleton key={i} className="h-3.5 w-14" />
+        {/* As tall as the real tab list: 32px on a phone, 40px from `sm`. */}
+        <div className="flex h-8 w-full shrink-0 px-1 sm:h-10 sm:w-auto sm:px-2">
+          {tabs.map((width, i) => (
+            <span
+              key={i}
+              className="flex flex-1 items-center justify-center px-3 sm:flex-none sm:px-3.5"
+            >
+              <Skeleton className={cn("h-3", width)} />
+            </span>
           ))}
         </div>
-        {toolbar ? (
-          <div className="flex h-11 w-full items-center gap-3 border-t border-border/70 px-3 sm:h-10 xl:w-auto xl:flex-1 xl:border-t-0">
-            {Array.from({ length: 7 }, (_, i) => (
-              <Skeleton key={i} className="h-3.5 w-5" />
-            ))}
-            <Skeleton className="h-3.5 w-12" />
-            <span className="flex-1" />
-            <Skeleton className="h-7 w-28 lg:w-44" />
-          </div>
-        ) : null}
+        {toolbar ? <ToolbarSkeleton /> : null}
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card/40">
         <EditorPanes shape={shape} />
@@ -554,41 +619,60 @@ function TitleSkeleton({ className }: { className?: string }) {
   return <Skeleton className={cn("h-8 w-3/5", className)} />;
 }
 
-/** Lines of mono source, the MDX writer's text area. */
-function SourceSkeleton({ lines = 10 }: { lines?: number }) {
-  const widths = ["w-4/5", "w-2/5", "w-full", "w-3/4", "w-1/3", "w-11/12"];
-  return (
-    <div className="space-y-3 px-4 py-5 sm:px-6">
-      {Array.from({ length: lines }, (_, i) => (
-        <Skeleton key={i} className={cn("h-3", widths[i % widths.length])} />
-      ))}
-    </div>
-  );
-}
+/**
+ * The MDX source: 13px mono at a 1.75 line height, in paragraphs with blank
+ * lines between them, as a post's text area reads.
+ */
+const SOURCE_LINES = [
+  "w-11/12", "w-1/3", "",
+  "w-2/5", "",
+  "w-11/12", "w-full", "w-10/12", "w-11/12", "w-1/4", "",
+  "w-11/12", "w-full", "w-3/4", "w-full", "w-11/12", "w-1/3", "",
+  "w-4", "w-2/3", "w-4", "",
+  "w-full", "w-11/12", "w-full", "w-4/5", "w-full", "w-1/2",
+];
+
+/** The preview's prose: 28px lines, a section heading, more paragraphs. */
+const PROSE_LINES = ["w-full", "w-1/3", "", "", "w-full", "w-full", "w-11/12", "w-1/2", "", "w-full", "w-11/12", "w-full", "w-full", "w-2/5"];
 
 function EditorPanes({ shape }: { shape: EditorShape }) {
   switch (shape) {
     case "post":
-      // Title and excerpt across the top, then source beside the preview.
+      // `MdxWriter` split in two, as a laptop opens it: the source pane with
+      // the title and excerpt at its head, then the preview, each the full
+      // height so the line between them runs from the tab row to the bottom.
+      // A phone shows the source pane alone.
       return (
-        <>
-          <div className="px-4 pt-6 pb-4 sm:px-6">
-            <TitleSkeleton />
-            <Skeleton className="mt-4 h-4 w-4/5" />
-            <Skeleton className="mt-2 h-4 w-1/2" />
-          </div>
-          <div className="grid flex-1 lg:grid-cols-2">
-            <SourceSkeleton lines={14} />
-            <div className="hidden space-y-5 border-l border-border/70 px-6 py-5 lg:block">
-              <Skeleton className="h-3 w-40" />
-              <TitleSkeleton className="w-4/5" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-3/4" />
-              <Skeleton className="h-6 w-1/3" />
-              <Skeleton className="h-4 w-full" />
+        <div className="grid min-h-0 flex-1 lg:grid-cols-2">
+          <div className="min-h-0 overflow-hidden lg:border-r lg:border-border/70">
+            <div className="px-4 pt-6 pb-2 sm:px-6">
+              <TextLines widths={["w-4/5"]} row="h-[2.1875rem] sm:h-10" bar="h-7 sm:h-8" />
+              <div className="mt-2 flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <TextLines widths={["w-full", "w-11/12", "w-2/5"]} row="h-6" bar="h-3" />
+                </div>
+                <Skeleton className="mt-1.5 h-2.5 w-12 shrink-0" />
+              </div>
+            </div>
+            <div className="px-4 pt-4 sm:px-6">
+              <TextLines widths={SOURCE_LINES} row="h-[1.4375rem]" bar="h-2.5" />
             </div>
           </div>
-        </>
+          <div className="hidden min-h-0 overflow-hidden bg-background px-4 py-5 sm:px-8 lg:block">
+            <div className="mb-4 flex h-4 items-center">
+              <Skeleton className="h-2.5 w-60" />
+            </div>
+            <TextLines widths={["w-3/4"]} row="h-9" bar="h-7" />
+            <div className="mt-2 mb-6">
+              <TextLines widths={["w-full", "w-full", "w-1/5"]} row="h-6" bar="h-3" />
+            </div>
+            <TextLines widths={PROSE_LINES.slice(0, 2)} row="h-7" bar="h-3.5" />
+            <div className="mt-12 mb-6 flex h-9 items-center">
+              <Skeleton className="h-6 w-1/2" />
+            </div>
+            <TextLines widths={PROSE_LINES.slice(4)} row="h-7" bar="h-3.5" />
+          </div>
+        </div>
       );
     case "project":
       // The form, with the live card preview in a rail on a laptop.
@@ -619,23 +703,39 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
         </div>
       );
     case "paper":
-      // The Paper tab: a centred title and the abstract.
+      // The Paper tab: the title, the headline numbers in the site's strip
+      // (four across, two by two on a phone), then the abstract.
       return (
-        <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-4 sm:px-6">
-          <TitleSkeleton className="w-4/5" />
-          <Skeleton className="mt-5 h-3 w-16" />
-          <Skeleton className="mt-2 h-32 w-full" />
+        <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-10 sm:px-6">
+          <TextLines
+            widths={["w-full", "w-3/5"]}
+            row="h-[2.0625rem] sm:h-[2.375rem]"
+            bar="h-6 sm:h-7"
+          />
+          <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border/60 bg-border/60 sm:grid-cols-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="flex flex-col gap-1 bg-background px-3 py-2.5">
+                <TextLines widths={["w-20"]} row="h-3" bar="h-2" />
+                <TextLines widths={["w-14"]} row="h-6" bar="h-4" />
+              </div>
+            ))}
+          </div>
+          <div className="mt-5 mb-1.5 flex h-4 items-center">
+            <Skeleton className="h-2.5 w-16" />
+          </div>
+          <Skeleton className="h-48 w-full" />
         </div>
       );
     case "dataset":
-      // Name and source, then the table with versions in a rail.
+      // Name and source, then the table with versions in a rail that, as in
+      // the editor, reaches the bottom on a laptop.
       return (
         <>
           <div className="border-b border-border/70 px-4 pt-6 pb-4 sm:px-6">
             <TitleSkeleton className="h-7 w-1/3" />
             <Skeleton className="mt-2 h-3 w-2/3" />
           </div>
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid lg:flex-1 lg:grid-cols-[minmax(0,1fr)_320px]">
             <div className="min-w-0 px-4 py-5 sm:px-6">
               <Skeleton className="mb-3 h-3 w-48" />
               <div className="divide-y divide-border/60 rounded-lg border border-border/60">

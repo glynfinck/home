@@ -225,9 +225,10 @@ export function DatasetEditor({
       }
     >
       {values.id ? (
-        <EditorTab value="data">
+        <EditorTab value="data" className="flex flex-col">
           {nameBlock}
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_320px]">
+          {/* On a laptop it grows to the bottom, so the rail's divider reaches the edge. */}
+          <div className="grid lg:flex-1 lg:grid-cols-[minmax(0,1fr)_320px]">
             <div className="min-w-0 px-4 py-5 sm:px-6">
               {current && currentColumns.length > 0 ? (
                 <>
@@ -303,7 +304,7 @@ export function DatasetEditor({
                 ) : (
                   <ul className="grid gap-1 text-sm">
                     {usedBy.map((chart) => (
-                      <li key={chart.id} className="flex items-baseline justify-between gap-2">
+                      <li key={chart.id} className="flex min-w-0 items-baseline justify-between gap-2">
                         <Link href={`/admin/charts/${chart.id}`} className="truncate hover:text-brand">
                           {chart.title}
                         </Link>
