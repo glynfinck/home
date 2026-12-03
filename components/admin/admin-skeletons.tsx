@@ -371,7 +371,7 @@ function SegmentedSkeleton() {
 /** Comments: the filter, then one card per post with its threads. */
 export function CommentsSkeleton() {
   return (
-    <div className="max-w-4xl">
+    <div>
       <AdminHeaderSkeleton page={ADMIN_PAGES.comments} />
       <div className="mt-6">
         <SegmentedSkeleton />
@@ -415,7 +415,7 @@ function FieldSkeleton({ className }: { className?: string }) {
  */
 export function LinksSkeleton() {
   return (
-    <div className="max-w-4xl">
+    <div>
       <AdminHeaderSkeleton page={ADMIN_PAGES.links} />
       <div className="mt-6 grid gap-5">
         <section className="grid gap-4 rounded-xl border border-border/70 bg-card p-4 sm:p-5">
@@ -508,7 +508,7 @@ export function MediaSkeleton() {
  */
 export function KindsSkeleton() {
   return (
-    <div className="max-w-4xl">
+    <div>
       <AdminHeaderSkeleton page={ADMIN_PAGES.kinds} />
       <Card className="mt-6 gap-4 p-4 sm:p-5">
         <TextLines widths={["w-20"]} row="h-4" bar="h-2.5" />
@@ -570,7 +570,7 @@ export function KindsSkeleton() {
 /** Settings: the About / Links / SEO switch, then the profile form. */
 export function SettingsSkeleton() {
   return (
-    <div className="max-w-3xl">
+    <div>
       <AdminHeaderSkeleton page={ADMIN_PAGES.settings} />
       <div className="mt-6">
         <SegmentedSkeleton />
@@ -820,13 +820,15 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
             row="h-[2.0625rem] sm:h-[2.375rem]"
             bar="h-6 sm:h-7"
           />
-          <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border/60 bg-border/60 sm:grid-cols-4">
-            {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="flex flex-col gap-1 bg-background px-3 py-2.5">
-                <TextLines widths={["w-20"]} row="h-3" bar="h-2" />
-                <TextLines widths={["w-14"]} row="h-6" bar="h-4" />
-              </div>
-            ))}
+          <div className="@container mt-4">
+            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border/60 bg-border/60 @sm:grid-cols-4">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="flex flex-col gap-1 bg-background px-3 py-2.5">
+                  <TextLines widths={["w-20"]} row="h-3" bar="h-2" />
+                  <TextLines widths={["w-14"]} row="h-6" bar="h-4" />
+                </div>
+              ))}
+            </div>
           </div>
           <div className="mt-5 mb-1.5 flex h-4 items-center">
             <Skeleton className="h-2.5 w-16" />
@@ -897,45 +899,88 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
 }
 
 /**
- * The draft preview: the dashed banner, the post's header (date, title,
- * excerpt in its 29px lines, tags), then prose in 28px lines, each at the
- * size the preview page sets.
+ * The draft preview, laid out like the public post: the contents rail (from
+ * lg), then the dashed banner, the header (date, serif title, excerpt in its
+ * 29px lines, topic and stack rows), the inline contents box (below lg) and
+ * prose in 28px lines.
  */
 export function PreviewSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-2 py-8">
-      <div className="mb-6 flex items-center justify-between rounded-lg border border-dashed border-brand/40 bg-brand/5 px-4 py-2">
-        <span role="status" className="sr-only">
-          Loading
-        </span>
-        <TextLines widths={["w-34"]} row="h-4" bar="h-2.5" />
-        <TextLines widths={["w-23"]} row="h-4" bar="h-2.5" />
-      </div>
-      <TextLines widths={["w-40"]} row="h-4" bar="h-2.5" />
-      <div className="mt-3">
-        <TextLines widths={["w-4/5"]} row="h-9 sm:h-10" bar="h-7 sm:h-8" />
-        <div className="sm:hidden">
-          <TextLines widths={["w-1/2"]} row="h-9" bar="h-7" />
+    <div className="lg:grid lg:grid-cols-[10rem_minmax(0,1fr)] lg:gap-x-8 xl:grid-cols-[10rem_minmax(0,1fr)_11rem]">
+      <div className="hidden lg:block">
+        <TextLines widths={["w-16"]} row="h-4" bar="h-2.5" />
+        <div className="mt-4 space-y-1">
+          {["w-24", "w-28", "w-20", "w-26", "w-22", "w-24"].map((width, i) => (
+            <div
+              key={i}
+              className="flex h-7 items-center border-l border-border/60 pl-3"
+            >
+              <Skeleton className={cn("h-3", width)} />
+            </div>
+          ))}
         </div>
       </div>
-      <div className="mt-4">
-        <TextLines widths={["w-full", "w-full", "w-1/3"]} row="h-[1.828rem]" bar="h-3.5" />
-      </div>
-      <div className="mt-5 flex flex-wrap gap-1.5">
-        {["w-12", "w-14", "w-12", "w-20", "w-16"].map((width, i) => (
-          <Skeleton key={i} className={cn("h-5 rounded-full", width)} />
-        ))}
-      </div>
-      <div className="mt-10 space-y-6 border-t border-border/60 pt-10">
-        {[2, 5, 4].map((lines, i) => (
-          <div key={i}>
-            <TextLines
-              widths={Array.from({ length: lines }, (_, j) => (j === lines - 1 ? "w-5/12" : "w-full"))}
-              row="h-7"
-              bar="h-3.5"
-            />
+
+      <div className="min-w-0">
+        <div className="mb-8 flex items-center justify-between gap-3 rounded-lg border border-dashed border-brand/40 bg-brand/5 px-4 py-2">
+          <span role="status" className="sr-only">
+            Loading
+          </span>
+          <TextLines widths={["w-34"]} row="h-4" bar="h-2.5" />
+          <TextLines widths={["w-23"]} row="h-4" bar="h-2.5" />
+        </div>
+        <TextLines widths={["w-40"]} row="h-4" bar="h-2.5" />
+        <div className="mt-3">
+          <TextLines
+            widths={["w-4/5"]}
+            row="h-[2.43rem] sm:h-[2.835rem]"
+            bar="h-7 sm:h-8"
+          />
+          <div className="sm:hidden">
+            <TextLines widths={["w-1/2"]} row="h-[2.43rem]" bar="h-7" />
           </div>
-        ))}
+        </div>
+        <div className="mt-4">
+          <TextLines
+            widths={["w-full", "w-full", "w-1/3"]}
+            row="h-[1.828rem]"
+            bar="h-3.5"
+          />
+        </div>
+        <div className="mt-5 space-y-2">
+          {[
+            ["w-12", "w-14", "w-12", "w-20"],
+            ["w-16", "w-14", "w-18"],
+          ].map((chips, i) => (
+            <div key={i} className="flex items-start gap-2">
+              <div className="flex h-5 w-12 shrink-0 items-center">
+                <Skeleton className="h-2.5 w-9" />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {chips.map((width, j) => (
+                  <Skeleton key={j} className={cn("h-5 rounded-full", width)} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-10 border-t border-border/60 pt-10">
+          <div className="mb-10 flex h-[2.625rem] items-center rounded-lg border border-border/60 bg-card/40 px-4 lg:hidden">
+            <Skeleton className="h-2.5 w-16" />
+          </div>
+          <div className="space-y-6">
+            {[2, 5, 4].map((lines, i) => (
+              <TextLines
+                key={i}
+                widths={Array.from({ length: lines }, (_, j) =>
+                  j === lines - 1 ? "w-5/12" : "w-full",
+                )}
+                row="h-7"
+                bar="h-3.5"
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

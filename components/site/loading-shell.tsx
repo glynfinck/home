@@ -191,19 +191,21 @@ export function ResearchGridSkeleton({ cards = 2 }: { cards?: number }) {
             </span>
           </div>
           {/* The headline numbers, in the `Highlights` strip's own chrome. */}
-          <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border/60 bg-border/60 sm:grid-cols-4">
+          <div className="@container mt-4">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border/60 bg-border/60 @sm:grid-cols-4">
             {Array.from({ length: 4 }, (_, j) => (
               <div key={j} className="flex flex-col justify-between gap-1 bg-background px-3 py-2.5">
                 {/* The label wraps to two lines in the four-across strip. */}
-                <div className="grid h-[0.78125rem] content-center gap-1 sm:h-[1.5625rem]">
+                <div className="grid h-[0.78125rem] content-center gap-1 @sm:h-[1.5625rem]">
                   <Skeleton className="h-2 w-4/5" />
-                  <Skeleton className="hidden h-2 w-1/2 sm:block" />
+                  <Skeleton className="hidden h-2 w-1/2 @sm:block" />
                 </div>
                 <span className="flex h-6 items-center">
                   <Skeleton className="h-4 w-12" />
                 </span>
               </div>
             ))}
+          </div>
           </div>
           <div className="mt-4">
             <span className="flex h-[1.4375rem] items-center">

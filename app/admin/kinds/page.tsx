@@ -5,7 +5,7 @@ export default async function AdminKindsPage() {
   const [kinds, usage] = await Promise.all([adminListTagKinds(), adminStackTagCounts()]);
 
   return (
-    <div className="max-w-4xl">
+    <div>
       <KindManager kinds={kinds} usage={usage} />
     </div>
   );
