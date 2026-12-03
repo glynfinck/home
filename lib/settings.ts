@@ -33,7 +33,7 @@ export const profileSettingsSchema = z.object({
   // email, so the block is never blank.
   facts: z.array(profileFactSchema).max(10).default([]),
   // The About page's timeline, newest first. Hidden when empty.
-  timeline: z.array(timelineEntrySchema).max(12).default([]),
+  timeline: z.array(timelineEntrySchema).max(20).default([]),
 });
 export type ProfileSettings = z.infer<typeof profileSettingsSchema>;
 

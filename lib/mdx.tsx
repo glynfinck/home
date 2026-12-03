@@ -8,11 +8,13 @@ import remarkMath from "remark-math";
 
 import { Callout } from "@/components/site/mdx/callout";
 import { Chart } from "@/components/site/mdx/chart";
+import { Countdown } from "@/components/site/mdx/countdown";
 import { Figure, MdxImage } from "@/components/site/mdx/figure";
 import { PaperCard } from "@/components/site/mdx/paper-card";
 import { Pre } from "@/components/site/mdx/pre";
 import { Sidenote } from "@/components/site/mdx/sidenote";
 import { Table } from "@/components/site/mdx/table";
+import { When } from "@/components/site/mdx/when";
 
 /**
  * Admin-authored MDX only. MDX compiles to executable code, so this renderer
@@ -26,10 +28,12 @@ import { Table } from "@/components/site/mdx/table";
 export const mdxComponents = {
   Callout,
   Chart,
+  Countdown,
   Figure,
   PaperCard,
   Sidenote,
   Table,
+  When,
   // Markdown `![alt](src)` images open fullscreen like <Figure>.
   img: MdxImage,
   // Overriding `pre` adds the filename tab and copy button to every fenced
@@ -71,5 +75,36 @@ export function Mdx({ source }: { source: string }) {
         options={mdxOptions}
       />
     </div>
+  );
+}
+
+/** A link inside one-line MDX: brand colour, underline on hover, like prose. */
+function InlineLink(props: React.ComponentProps<"a">) {
+  const external = /^https?:\/\//.test(props.href ?? "");
+  return (
+    <a
+      {...props}
+      className="text-brand underline-offset-4 hover:underline"
+      {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
+    />
+  );
+}
+
+/**
+ * One line of admin-authored MDX (an About timeline entry): links, emphasis
+ * and inline code, with no paragraph wrapper or article typography, so it
+ * sits inside the surrounding text style.
+ */
+export function InlineMdx({ source }: { source: string }) {
+  return (
+    <MDXRemote
+      source={source}
+      components={{
+        ...mdxComponents,
+        p: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+        a: InlineLink,
+      }}
+      options={mdxOptions}
+    />
   );
 }

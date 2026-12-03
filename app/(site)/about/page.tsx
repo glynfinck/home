@@ -14,7 +14,10 @@ import { getProfileSettings, getSocialLinks } from "@/lib/data/settings";
 import { SITE_COMMANDS } from "@/lib/commands";
 import { profileFacts } from "@/lib/settings";
 import { cn } from "@/lib/utils";
-import { Mdx } from "@/lib/mdx";
+import { InlineMdx, Mdx } from "@/lib/mdx";
+import { placeEntries, readMarkers } from "@/lib/about-timeline";
+import { AboutScroll } from "@/components/site/about-scroll";
+import { AboutTimeline } from "@/components/site/about-timeline";
 
 export const metadata: Metadata = {
   title: "About",
@@ -40,6 +43,12 @@ export default async function AboutPage() {
 
   const facts = profileFacts(profile);
   const hasSummary = facts.length > 0 || profile.timeline.length > 0;
+  // `<When>` markers in the text turn the timeline into one that follows the
+  // story: oldest first, beside the text, with a rail in the text on phones.
+  const markers = profile.about ? readMarkers(profile.about) : [];
+  const placed = placeEntries(profile.timeline, markers);
+  const follows = markers.length > 0;
+  const next = placed.find((entry) => entry.next);
 
   return (
     <section className="mx-auto w-full max-w-5xl px-6 py-16">
@@ -77,7 +86,10 @@ export default async function AboutPage() {
         {hasSummary ? (
           <aside
             aria-label="Summary"
-            className="grid gap-8 sm:grid-cols-2 sm:gap-10 lg:col-start-2 lg:row-start-1 lg:grid-cols-1 lg:content-start"
+            className={cn(
+              "grid gap-8 sm:grid-cols-2 sm:gap-10 lg:col-start-2 lg:row-start-1 lg:grid-cols-1 lg:content-start",
+              follows && "lg:sticky lg:top-20 lg:self-start",
+            )}
           >
             {facts.length > 0 ? (
               <div className="font-mono text-sm">
@@ -95,7 +107,11 @@ export default async function AboutPage() {
                 </dl>
               </div>
             ) : null}
-            {profile.timeline.length > 0 ? (
+            {follows && placed.length > 0 ? (
+              <div className="hidden lg:block">
+                <AboutTimeline entries={placed} />
+              </div>
+            ) : profile.timeline.length > 0 ? (
               <ol className="space-y-4 border-l border-border pl-5">
                 {profile.timeline.map((entry, i) => (
                   <li key={`${entry.when}-${i}`} className="relative text-sm">
@@ -111,7 +127,11 @@ export default async function AboutPage() {
                     <p className="font-mono text-xs text-muted-foreground">
                       {entry.when}
                     </p>
-                    <p className="mt-0.5 leading-relaxed">{entry.text}</p>
+                    <p className="mt-0.5 leading-relaxed">
+                      {/* MDX, so an entry can link to the project or post
+                          it is about. */}
+                      <InlineMdx source={entry.text} />
+                    </p>
                   </li>
                 ))}
               </ol>
@@ -126,7 +146,49 @@ export default async function AboutPage() {
               "mt-8 border-t border-border/60 pt-8 lg:mt-0 lg:border-t-0 lg:pt-0",
           )}
         >
-          {profile.about ? (
+          {profile.about && follows ? (
+            <div data-about-story className="relative pl-6 lg:pl-0">
+              {/* The rail on a phone: grey, the part read, and the dashed
+                  run to the ending once the reader gets there. */}
+              <span
+                aria-hidden
+                data-about-rail
+                className="absolute top-1.5 left-[3px] w-px bg-border lg:hidden"
+              />
+              <span
+                aria-hidden
+                data-about-rail-fill
+                className="absolute top-1.5 left-[2.5px] h-0 w-0.5 bg-brand lg:hidden"
+              />
+              <span
+                aria-hidden
+                data-about-rail-tail
+                className="about-rail-tail absolute left-[2.5px] h-0 w-0.5 lg:hidden"
+              />
+              <Mdx source={profile.about} />
+              <div
+                data-about-end
+                className="relative mt-14 pt-4 font-mono text-[0.8rem] text-muted-foreground"
+              >
+                <span
+                  aria-hidden
+                  data-about-end-dot
+                  className="about-end-dot absolute top-[1.3rem] -left-6 size-[9px] rounded-full lg:hidden"
+                />
+                <p className="text-foreground">
+                  <span className="text-brand">$ </span>
+                  <span data-about-end-type />
+                  <span aria-hidden className="about-caret" />
+                </p>
+                {next ? (
+                  <p className="about-end-next mt-1.5">
+                    next: <InlineMdx source={next.text} />
+                  </p>
+                ) : null}
+              </div>
+              <AboutScroll />
+            </div>
+          ) : profile.about ? (
             <Mdx source={profile.about} />
           ) : profile.bio ? (
             <div className="space-y-4 leading-relaxed text-muted-foreground">

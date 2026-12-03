@@ -197,7 +197,7 @@ export function ProfileSettingsForm({ initial }: { initial: ProfileSettings }) {
             <Label htmlFor="timeline">
               About timeline{" "}
               <span className="font-normal text-muted-foreground">
-                (newest first, <span className="font-mono">when | what</span>)
+                (newest first, <span className="font-mono">when | what</span>; what is MDX, so links work)
               </span>
             </Label>
             <Textarea
@@ -206,7 +206,7 @@ export function ProfileSettingsForm({ initial }: { initial: ProfileSettings }) {
               onChange={(e) => setTimelineText(e.target.value)}
               rows={6}
               className="font-mono"
-              placeholder={"2022 to now | Connor Clark & Lunn, London"}
+              placeholder={"2022 to now | Connor Clark & Lunn, London\nJul 2026 | Rebuilt [Graph Editor](/projects/graph-editor)"}
             />
           </div>
         </div>

@@ -134,7 +134,13 @@ export function wordCount(source: string) {
  * re-rendered text area leaves its caret: the very end of the text.)
  */
 
-type InsertKind = "chart" | "paper" | "figure" | "callout" | "math";
+/** Today plus 30 days, YYYY-MM-DD: a starting date for a new countdown. */
+function inAMonth() {
+  const d = new Date(Date.now() + 30 * 86_400_000);
+  return d.toISOString().slice(0, 10);
+}
+
+type InsertKind = "chart" | "paper" | "figure" | "callout" | "math" | "countdown";
 
 export type MdxWriterApi = ReturnType<typeof useMdxWriter>;
 
@@ -290,13 +296,17 @@ export function useMdxWriter({
               ? `<PaperCard slug="${slug}" />`
               : kind === "callout"
                 ? `<Callout type="info">\n  Note\n</Callout>`
-                : `$$\nx\n$$`;
+                : kind === "countdown"
+                  ? `<Countdown to="${inAMonth()}" label="the thing" />`
+                  : `$$\nx\n$$`;
         // Select the placeholder, so typing replaces it.
-        const word = kind === "callout" ? "Note" : kind === "math" ? "x" : null;
+        const word =
+          kind === "callout" ? "Note" : kind === "math" ? "x" : kind === "countdown" ? "the thing" : null;
         const at = word ? text.indexOf(word) : -1;
         const select: [number, number] | undefined =
           word && at >= 0 ? [at, at + word.length] : undefined;
-        edit(() => ({ text, select }), { block: true });
+        // A countdown sits inside a sentence; the rest are blocks.
+        edit(() => ({ text, select }), { block: kind !== "countdown" });
       },
     }),
     [edit],
@@ -468,6 +478,9 @@ export function MdxToolbar({
   const callout = (
     <InsertAction mark="!" title="Callout" note="note, warning or result" onSelect={() => actions.insert("callout")} />
   );
+  const countdown = (
+    <InsertAction mark="⏱" title="Countdown" note="days to a date, counted live" onSelect={() => actions.insert("countdown")} />
+  );
   const math = (
     <InsertAction mark="∑" title="Math block" note="$$ … $$ rendered with KaTeX" onSelect={() => actions.insert("math")} />
   );
@@ -552,6 +565,7 @@ export function MdxToolbar({
                     onPick={(slug) => actions.insert("paper", slug)}
                   />
                   {callout}
+                  {countdown}
                   {math}
                 </>
               ) : (
@@ -560,6 +574,7 @@ export function MdxToolbar({
                 <>
                   {figure}
                   {callout}
+                  {countdown}
                   {math}
                   <PickerGroup label="Chart" options={charts} onPick={(slug) => actions.insert("chart", slug)} />
                   <PickerGroup label="Paper card" options={papers} onPick={(slug) => actions.insert("paper", slug)} />
