@@ -21,9 +21,10 @@ export function AnalyticsSkeleton() {
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <AdminHeaderSkeleton page={analyticsPage(days)} />
+        {/* The range tabs: a 32px list, about 42px a range. */}
         <Skeleton
-          className="h-9"
-          style={{ width: `${ANALYTICS_RANGES.length * 2.75 + 0.5}rem` }}
+          className="h-8"
+          style={{ width: `${ANALYTICS_RANGES.length * 2.625 + 0.25}rem` }}
         />
       </div>
       <AnalyticsBodySkeleton announce={false} />
