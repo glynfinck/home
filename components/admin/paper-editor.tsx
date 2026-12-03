@@ -167,7 +167,7 @@ export function PaperEditor({
             value={values.abstract}
             placeholder="Shown on the research card and at the top of the paper page."
             onChange={(e) => set("abstract", e.target.value)}
-            className="min-h-32 resize-none font-serif text-[15px] leading-relaxed md:text-[15px]"
+            className="min-h-32 resize-none font-serif text-base leading-relaxed md:text-[15px]"
           />
         </div>
       </EditorTab>
@@ -243,7 +243,7 @@ export function PaperEditor({
               ]}
             />
             <Field label="URL">
-              <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-sm">
+              <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-base md:text-sm">
                 <span className="shrink-0 pl-3 text-muted-foreground">/research/</span>
                 <input
                   value={values.slug}

@@ -480,7 +480,7 @@ export function DatasetEditor({
                   setSlugTouched(true);
                   set("slug", event.target.value);
                 }}
-                className="font-mono text-sm"
+                className="font-mono"
               />
             </Field>
             <Field label="Description">
@@ -488,7 +488,7 @@ export function DatasetEditor({
                 rows={2}
                 value={values.description}
                 onChange={(event) => set("description", event.target.value)}
-                className="min-h-16 resize-none text-sm md:text-sm"
+                className="min-h-16 resize-none"
               />
             </Field>
             <Field label="Source" aside="printed under every figure">

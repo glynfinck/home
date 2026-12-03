@@ -257,7 +257,7 @@ export function ChartEditor({
                     return { ...previous, bindings: next };
                   })
                 }
-                className="h-8 w-28 font-mono text-xs"
+                className="h-8 w-28 font-mono"
               />
               <Button
                 size="sm"
@@ -386,7 +386,7 @@ export function ChartEditor({
           rows={2}
           value={values.caption}
           onChange={(event) => set("caption", event.target.value)}
-          className="min-h-14 resize-none font-serif text-sm italic md:text-sm"
+          className="min-h-14 resize-none font-serif italic"
         />
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -397,7 +397,7 @@ export function ChartEditor({
               setSlugTouched(true);
               set("slug", event.target.value);
             }}
-            className="font-mono text-sm"
+            className="font-mono"
           />
         </Field>
         <Field label="Status">
@@ -505,7 +505,7 @@ export function ChartEditor({
           value={values.spec}
           onChange={(event) => set("spec", event.target.value)}
           spellCheck={false}
-          className="min-h-[60vh] w-full flex-1 resize-none bg-transparent px-4 py-3 font-mono text-xs leading-relaxed outline-none sm:px-5"
+          className="min-h-[60vh] w-full flex-1 resize-none bg-transparent px-4 py-3 font-mono text-base leading-relaxed outline-none sm:px-5 md:text-xs"
         />
       )}
     </div>

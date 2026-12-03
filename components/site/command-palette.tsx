@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/command";
 import type { SearchGroup, SearchItem } from "@/lib/data/search";
 import { NAV_ITEMS } from "@/lib/nav";
+import { useVisualViewportVars } from "@/lib/visual-viewport";
 
 const GROUP_ORDER: SearchGroup[] = ["Posts", "Research", "Projects", "Tags"];
 
@@ -58,6 +59,11 @@ export function CommandPalette({ email }: { email?: string }) {
   const [copied, setCopied] = useState(false);
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
+
+  // On phones the keyboard covers the bottom of a dialog sized in viewport
+  // units; see the hook. (Touch scrolling of the results under the dialog's
+  // scroll lock is handled by DialogContent itself.)
+  useVisualViewportVars(open);
 
   // Guards the one-shot fetch. A ref, not state, so repeated calls in the
   // same tick can't race a pending re-render into a second request.
@@ -128,15 +134,19 @@ export function CommandPalette({ email }: { email?: string }) {
       onOpenChange={handleOpenChange}
       title="Search glyn.dev"
       description="Search posts, research, projects and tags, or jump to a page."
-      className="top-[15%] max-w-xl border-border/80 p-0"
+      // 15% down the part of the screen that's visible and no taller than the
+      // rest of it, so the open keyboard never covers the list or the footer.
+      // The list is the part that gives way when space runs short.
+      className="top-[calc(var(--vv-top,0px)+var(--vv-height,100dvh)*0.15)] flex max-h-[calc(var(--vv-height,100dvh)*0.85-1rem)] max-w-xl flex-col border-border/80 p-0"
     >
       <Command
         // The site's own scorer would fight cmdk's; let cmdk rank and only
         // filter out the path-mode case, where the query is a URL not a term.
         shouldFilter={!pathMode}
-        className="rounded-xl bg-popover"
+        className="min-h-0 rounded-xl bg-popover"
       >
-        <div className="flex items-center gap-2 border-b border-border/60 px-4 py-3 font-mono text-sm">
+        {/* 16px on phones: iOS zooms the page into any field set smaller. */}
+        <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-4 py-3 font-mono text-base md:text-sm">
           <span aria-hidden className="text-brand">
             $
           </span>
@@ -144,11 +154,11 @@ export function CommandPalette({ email }: { email?: string }) {
             value={query}
             onValueChange={setQuery}
             placeholder="search posts, papers, projects…"
-            className="w-full bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70"
+            className="w-full bg-transparent text-ellipsis text-foreground outline-none placeholder:text-muted-foreground/70"
           />
         </div>
 
-        <CommandList className="max-h-[60vh] px-1 py-1">
+        <CommandList className="max-h-[60vh] min-h-0 flex-1 px-1 py-1">
           {pathMode ? (
             <CommandGroup heading="Go to path">
               <CommandItem
@@ -259,7 +269,7 @@ export function CommandPalette({ email }: { email?: string }) {
           ) : null}
         </CommandList>
 
-        <div className="flex items-center justify-between gap-4 border-t border-border/60 px-4 py-2 font-mono text-[11px] text-muted-foreground">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-t border-border/60 px-4 py-2 font-mono text-[11px] text-muted-foreground">
           <span>↑↓ move · ↵ open · esc close</span>
           <span className="hidden sm:inline">/ for a path</span>
         </div>

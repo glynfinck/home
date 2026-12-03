@@ -191,7 +191,7 @@ export function ResumeUploadField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="https://… or upload a PDF"
-        className="font-mono text-sm"
+        className="font-mono"
       />
       <input
         ref={inputRef}
