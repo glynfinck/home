@@ -13,6 +13,7 @@ import { PaperCard } from "@/components/site/mdx/paper-card";
 import { Pre } from "@/components/site/mdx/pre";
 import { Sidenote } from "@/components/site/mdx/sidenote";
 import { Table } from "@/components/site/mdx/table";
+import { When } from "@/components/site/mdx/when";
 
 /**
  * Admin-authored MDX only. MDX compiles to executable code, so this renderer
@@ -30,6 +31,7 @@ export const mdxComponents = {
   PaperCard,
   Sidenote,
   Table,
+  When,
   // Markdown `![alt](src)` images open fullscreen like <Figure>.
   img: MdxImage,
   // Overriding `pre` adds the filename tab and copy button to every fenced
