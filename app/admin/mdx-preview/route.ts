@@ -1,3 +1,4 @@
+import * as React from "react";
 import { NextResponse } from "next/server";
 import { compileMDX } from "next-mdx-remote/rsc";
 
@@ -14,6 +15,33 @@ import { Figure, MdxImage } from "@/components/site/mdx/figure";
 import { When } from "@/components/site/mdx/when";
 import { requireAdmin } from "@/lib/actions/guard";
 import { mdxOptions } from "@/lib/mdx";
+import { rehypeMarkBlockLines, rehypeRecordBlockLines } from "@/lib/mdx-block-lines";
+
+/*
+ * Each top-level block carries the source line it starts on (`data-line`),
+ * so the editor can show which block an edit is about to change. Embeds get
+ * the line as a prop; `withBlockLine` puts it on the element they draw.
+ */
+const previewOptions = {
+  ...mdxOptions,
+  mdxOptions: {
+    ...mdxOptions.mdxOptions,
+    rehypePlugins: [
+      rehypeRecordBlockLines,
+      ...mdxOptions.mdxOptions.rehypePlugins,
+      rehypeMarkBlockLines,
+    ],
+  },
+};
+
+function withBlockLine<P extends object>(Component: (props: P) => React.ReactNode) {
+  return function WithBlockLine({ "data-line": line, ...props }: P & { "data-line"?: string }) {
+    const element = Component(props as P);
+    return line && React.isValidElement(element)
+      ? React.cloneElement(element as React.ReactElement<{ "data-line"?: string }>, { "data-line": line })
+      : element;
+  };
+}
 
 /**
  * Draft MDX preview for the admin editors. Compiles with the same
@@ -39,18 +67,18 @@ export async function POST(request: Request) {
     const { content } = await compileMDX({
       source: body.source,
       components: {
-        Callout: CalloutPreview,
-        Chart: ChartPreview,
-        Figure,
-        PaperCard: PaperCardPreview,
+        Callout: withBlockLine(CalloutPreview),
+        Chart: withBlockLine(ChartPreview),
+        Figure: withBlockLine(Figure),
+        PaperCard: withBlockLine(PaperCardPreview),
         Sidenote: SidenotePreview,
-        Table: TablePreview,
+        Table: withBlockLine(TablePreview),
         Countdown: CountdownPreview,
-        Milestone: MilestonePreview,
-        When,
+        Milestone: withBlockLine(MilestonePreview),
+        When: withBlockLine(When),
         img: MdxImage,
       },
-      options: mdxOptions,
+      options: previewOptions,
     });
     // Dynamic import: react-dom/server is aliased away in the RSC graph
     const { renderToStaticMarkup } = await import("react-dom/server");

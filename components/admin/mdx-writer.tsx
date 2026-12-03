@@ -1,5 +1,7 @@
 "use client";
 
+import "katex/dist/katex.min.css";
+
 import * as React from "react";
 import { ChevronDown, Code, Link2, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -20,11 +22,13 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ScrollRow, Segmented, Shortcut } from "@/components/admin/editor-shell";
+import { ProseSkeleton } from "@/components/admin/prose-skeleton";
 import {
   MEDIA_IMAGE_ACCEPT,
   altFromFileName,
   uploadToMediaBucket,
 } from "@/lib/media";
+import { blocksTouched, changedLines } from "@/lib/mdx-block-lines";
 import { isSlashCommand, linkText, replaceRange, wrapText } from "@/lib/text-edit";
 import { cn } from "@/lib/utils";
 
@@ -33,10 +37,12 @@ type Option = { slug: string; title: string };
 
 /**
  * Compiles a draft through /admin/mdx-preview (the public pages' pipeline),
- * debounced, while `enabled`. Shared by the writer and the plain MdxField.
+ * debounced, while `enabled`. `source` is the text `html` was rendered from,
+ * so a caller can tell what has changed since. A failed compile (half-typed
+ * MDX) keeps the last good render and reports the error beside it.
  */
 export function useMdxPreview(value: string, enabled: boolean) {
-  const [html, setHtml] = React.useState("");
+  const [rendered, setRendered] = React.useState({ html: "", source: "" });
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
 
@@ -45,7 +51,7 @@ export function useMdxPreview(value: string, enabled: boolean) {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       if (!value.trim()) {
-        setHtml("");
+        setRendered({ html: "", source: "" });
         setError(null);
         setLoading(false);
         return;
@@ -60,7 +66,7 @@ export function useMdxPreview(value: string, enabled: boolean) {
         });
         const data = (await res.json()) as { html?: string; error?: string };
         if (res.ok && typeof data.html === "string") {
-          setHtml(data.html);
+          setRendered({ html: data.html, source: value });
           setError(null);
         } else {
           setError(data.error ?? "Preview failed");
@@ -77,9 +83,16 @@ export function useMdxPreview(value: string, enabled: boolean) {
     };
   }, [enabled, value]);
 
-  return { html, error, loading };
+  return { html: rendered.html, source: rendered.source, error, loading };
 }
 
+/**
+ * The rendered article beside the source. Until the first render arrives it
+ * shows the article's shape in skeleton lines. After that, typing makes the
+ * paragraph (or heading, list, embed) you're changing pulse like a skeleton,
+ * or puts a skeleton line where a new paragraph will go, and when the new
+ * render lands only the blocks that changed fade in; the rest stay put.
+ */
 export function MdxPreviewPane({
   value,
   enabled = true,
@@ -91,7 +104,8 @@ export function MdxPreviewPane({
   className?: string;
   header?: React.ReactNode;
 }) {
-  const { html, error, loading } = useMdxPreview(value, enabled);
+  const { html, source, error, loading } = useMdxPreview(value, enabled);
+  const empty = !value.trim();
   return (
     <div className={cn("min-w-0", className)}>
       <div className="mb-4 flex items-center justify-between font-mono text-[11px] text-brand">
@@ -100,14 +114,124 @@ export function MdxPreviewPane({
       </div>
       {header}
       {error ? (
-        <p className="font-mono text-xs leading-relaxed text-destructive">{error}</p>
-      ) : html ? (
-        <div className="prose-article" dangerouslySetInnerHTML={{ __html: html }} />
-      ) : (
+        <p className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 font-mono text-xs leading-relaxed text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {empty ? (
         <p className="text-sm text-muted-foreground">Nothing to preview yet.</p>
+      ) : html ? (
+        <PreviewBlocks html={html} source={source} value={value} />
+      ) : error ? null : (
+        <ProseSkeleton />
       )}
     </div>
   );
+}
+
+/**
+ * The rendered HTML, kept block by block: a new render replaces only the
+ * top-level blocks that differ (so images and maths that didn't change
+ * aren't redrawn) and fades those in. While `value` is ahead of the `source`
+ * the HTML came from, the blocks the edit touches pulse (`data-pending`), or
+ * a skeleton line marks where a new block will appear. Blocks know their
+ * source line from the `data-line` the preview route adds.
+ */
+function PreviewBlocks({ html, source, value }: { html: string; source: string; value: string }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const keys = React.useRef(new WeakMap<Node, string>());
+  const placeholder = React.useRef<HTMLElement | null>(null);
+
+  React.useLayoutEffect(() => {
+    const root = ref.current;
+    if (root) patchBlocks(root, html, keys.current);
+  }, [html]);
+
+  React.useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const blocks = Array.from(root.children).filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && !el.hasAttribute("data-preview-placeholder"),
+    );
+    const change = changedLines(source, value);
+    const starts = blocks.map((el) => {
+      const line = Number(el.dataset.line);
+      return line > 0 ? line : undefined;
+    });
+    const touched = change && starts.some(Boolean) ? blocksTouched(starts, source, change) : null;
+
+    const pending = new Set(touched && "blocks" in touched ? touched.blocks.map((i) => blocks[i]) : []);
+    for (const el of blocks) el.toggleAttribute("data-pending", pending.has(el));
+
+    if (touched && "before" in touched) {
+      const line = (placeholder.current ??= newPlaceholder());
+      const next = blocks[touched.before] ?? null;
+      // Moving it would restart its pulse; only move it when it must.
+      if (line.parentNode !== root || line.nextElementSibling !== next) root.insertBefore(line, next);
+    } else {
+      placeholder.current?.remove();
+    }
+  }, [html, source, value]);
+
+  return <div ref={ref} data-mdx-preview="" className="prose-article" />;
+}
+
+function newPlaceholder() {
+  const line = document.createElement("div");
+  line.setAttribute("data-preview-placeholder", "");
+  line.setAttribute("aria-hidden", "true");
+  return line;
+}
+
+/** Top-level nodes of `html`, keyed by their markup without `data-line`. */
+function keyOf(node: Node) {
+  if (node instanceof Element) return node.outerHTML.replace(/^(<[^>]*?) data-line="\d+"/, "$1");
+  return `#${node.nodeType}:${node.textContent ?? ""}`;
+}
+
+/**
+ * Puts `html` into `root`, reusing every block that is the same as one
+ * already there (moved, not redrawn) and marking the new ones `data-fresh`
+ * so they fade in.
+ */
+function patchBlocks(root: HTMLElement, html: string, keys: WeakMap<Node, string>) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const incoming = Array.from(template.content.childNodes);
+
+  const pool = new Map<string, Node[]>();
+  for (const node of Array.from(root.childNodes)) {
+    const key = keys.get(node);
+    if (!key) continue;
+    const list = pool.get(key);
+    if (list) list.push(node);
+    else pool.set(key, [node]);
+  }
+
+  const next = incoming.map((node) => {
+    const key = keyOf(node);
+    const reused = pool.get(key)?.shift();
+    if (reused) {
+      if (reused instanceof Element && node instanceof Element) {
+        const line = node.getAttribute("data-line");
+        if (line) reused.setAttribute("data-line", line);
+        else reused.removeAttribute("data-line");
+      }
+      return reused;
+    }
+    keys.set(node, key);
+    if (node instanceof HTMLElement) {
+      node.setAttribute("data-fresh", "");
+      node.addEventListener("animationend", () => node.removeAttribute("data-fresh"), { once: true });
+    }
+    return node;
+  });
+
+  next.forEach((node, i) => {
+    const at = root.childNodes[i] ?? null;
+    if (at !== node) root.insertBefore(node, at);
+  });
+  while (root.childNodes.length > next.length) root.lastChild!.remove();
 }
 
 export function wordCount(source: string) {

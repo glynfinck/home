@@ -18,6 +18,7 @@ import {
 import { DeleteButton } from "@/components/admin/delete-button";
 import {
   DetailSection,
+  EditorColumns,
   DraftBanner,
   EditorHeader,
   EditorShell,
@@ -180,35 +181,9 @@ export function PaperEditor({
         />
       </EditorTab>
 
-      <EditorTab value="numbers" className="flex flex-col">
-        {/* On a laptop it grows to the bottom, so the divider between the halves reaches the edge. */}
-        <div className="grid lg:flex-1 lg:grid-cols-2">
-          <div className="px-4 sm:px-6 lg:border-r lg:border-border/70">
-            <DetailSection
-              title="Headline numbers"
-              note={`up to ${MAX_HIGHLIGHTS} · on the card and above the abstract`}
-            >
-              <HighlightsField
-                value={values.highlights}
-                onChange={(highlights) => set("highlights", highlights)}
-              />
-              {filled.length > 0 ? (
-                <div>
-                  <p className="mb-2 font-mono text-[11px] text-muted-foreground uppercase">Preview</p>
-                  <Highlights items={filled} size="page" />
-                </div>
-              ) : null}
-            </DetailSection>
-            <DetailSection title="Topics">
-              <TagPicker
-                value={values.topics}
-                onChange={(topics) => set("topics", topics)}
-                options={tagOptions}
-                placeholder="Search topics or type a new one"
-              />
-            </DetailSection>
-          </div>
-          <div className="px-4 sm:px-6">
+      <EditorTab value="numbers">
+        <EditorColumns
+          side={
             <DetailSection
               title="PDF"
               note={downloads !== undefined ? `${downloads.toLocaleString("en-US")} downloads` : undefined}
@@ -222,12 +197,51 @@ export function PaperEditor({
                 }}
               />
             </DetailSection>
-          </div>
-        </div>
+          }
+        >
+          <DetailSection
+            title="Headline numbers"
+            note={`up to ${MAX_HIGHLIGHTS} · on the card and above the abstract`}
+          >
+            <HighlightsField
+              value={values.highlights}
+              onChange={(highlights) => set("highlights", highlights)}
+            />
+            {filled.length > 0 ? (
+              <div>
+                <p className="mb-2 font-mono text-[11px] text-muted-foreground uppercase">Preview</p>
+                <Highlights items={filled} size="page" />
+              </div>
+            ) : null}
+          </DetailSection>
+          <DetailSection title="Topics">
+            <TagPicker
+              value={values.topics}
+              onChange={(topics) => set("topics", topics)}
+              options={tagOptions}
+              placeholder="Search topics or type a new one"
+            />
+          </DetailSection>
+        </EditorColumns>
       </EditorTab>
 
       <EditorTab value="settings">
-        <div className="max-w-2xl px-4 sm:px-6">
+        <EditorColumns
+          side={
+            values.id ? (
+              <DetailSection title="Danger zone">
+                <div className="self-start">
+                  <DeleteButton
+                    label="Paper"
+                    description="The paper metadata will be permanently deleted (the PDF stays in storage)."
+                    action={() => deletePaper(values.id!)}
+                    redirectTo="/admin/research"
+                  />
+                </div>
+              </DetailSection>
+            ) : null
+          }
+        >
           <DetailSection
             title="Publish"
             note={values.published_at ? `live since ${values.published_at.slice(0, 10)}` : "not published yet"}
@@ -256,19 +270,7 @@ export function PaperEditor({
               </div>
             </Field>
           </DetailSection>
-          {values.id ? (
-            <DetailSection title="Danger zone">
-              <div className="self-start">
-                <DeleteButton
-                  label="Paper"
-                  description="The paper metadata will be permanently deleted (the PDF stays in storage)."
-                  action={() => deletePaper(values.id!)}
-                  redirectTo="/admin/research"
-                />
-              </div>
-            </DetailSection>
-          ) : null}
-        </div>
+        </EditorColumns>
       </EditorTab>
     </EditorShell>
   );

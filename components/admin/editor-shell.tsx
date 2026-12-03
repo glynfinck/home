@@ -267,7 +267,8 @@ function ScrollArrow({ side, onClick }: { side: "before" | "after"; onClick: () 
 /**
  * One tab's body. It scrolls on its own under the pinned rows; a tab that
  * manages its own scrolling (the MDX writer's two panes) passes
- * `scroll={false}` and fills the space instead.
+ * `scroll={false}` and fills the space instead. Its children stack in a
+ * column, so one of them (`EditorColumns`) can grow to the bottom.
  */
 export function EditorTab({
   value,
@@ -284,13 +285,100 @@ export function EditorTab({
     <TabsContent
       value={value}
       className={cn(
-        "min-h-0 flex-1 bg-card/40 text-base",
-        scroll ? "overflow-y-auto overscroll-contain" : "flex flex-col overflow-hidden",
+        "flex min-h-0 flex-1 flex-col bg-card/40 text-base",
+        scroll ? "overflow-y-auto overscroll-contain" : "overflow-hidden",
         className,
       )}
     >
       {children}
     </TabsContent>
+  );
+}
+
+/**
+ * The body of a tab you fill in (a card, settings, details): two panes that
+ * use the editor's whole width from `lg`, the way the writer puts the source
+ * beside its preview. The main pane (`children`) usually holds the fields;
+ * `side` holds what they look like on the site (a card, a share preview) or
+ * the sections you need less often (papers, the danger zone). A line runs
+ * between the panes to the bottom of the tab.
+ *
+ * `split="half"` gives each pane half the width. `split="rail"` keeps `side`
+ * to 400px, for a preview the site draws at a fixed size (a project card) or
+ * a list beside a wide table.
+ *
+ * On a phone the panes stack, `side` after the fields, or before them with
+ * `sideFirst` (a preview you want to see as you fill the fields in). A side
+ * pane with nothing in it is left out there.
+ */
+export function EditorColumns({
+  side,
+  split = "half",
+  sideFirst = false,
+  className,
+  mainClassName,
+  sideClassName,
+  children,
+}: {
+  side?: React.ReactNode;
+  split?: "half" | "rail";
+  sideFirst?: boolean;
+  className?: string;
+  mainClassName?: string;
+  sideClassName?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      data-editor-columns=""
+      className={cn(
+        "grid lg:flex-1",
+        split === "half" ? "lg:grid-cols-2" : "lg:grid-cols-[minmax(0,1fr)_400px]",
+        className,
+      )}
+    >
+      <div className={cn("min-w-0 px-4 sm:px-6", sideFirst && "order-2 lg:order-1", mainClassName)}>
+        {children}
+      </div>
+      <div
+        className={cn(
+          "min-w-0 border-border/70 px-4 sm:px-6 lg:border-l",
+          sideFirst ? "order-1 border-b lg:order-2 lg:border-b-0" : "border-t lg:border-t-0",
+          !side && "max-lg:hidden",
+          sideClassName,
+        )}
+      >
+        {side}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What the fields look like on the site, in one of `EditorColumns`' panes:
+ * a label on the pane's edge, and the preview centred under it at the size
+ * the site draws it, held in view while the fields beside it scroll.
+ */
+export function LivePreview({
+  label,
+  note,
+  className,
+  children,
+}: {
+  label: string;
+  note?: React.ReactNode;
+  /** The preview's own width, e.g. `max-w-[340px]` for a project card. */
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="py-5 lg:sticky lg:top-0">
+      <p className="mb-3 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+        {label}
+        {note ? <span className="tracking-normal normal-case"> · {note}</span> : null}
+      </p>
+      <div className={cn("mx-auto", className)}>{children}</div>
+    </div>
   );
 }
 
@@ -483,11 +571,14 @@ export function useShortcuts(map: Record<string, () => void>) {
  */
 export function useLocalDraft<T>(key: string, values: T, saved: T) {
   // The copy found when the page opened. Read through useSyncExternalStore so
-  // the server render (no storage) and hydration agree.
-  const [initial] = React.useState(() => ({ key }));
+  // the server render (no storage) and hydration agree, and read only once:
+  // autosave writes to the same key, and reading it again on a later render
+  // would offer back the edits being made right now.
+  const [openedKey] = React.useState(key);
+  const opened = React.useRef<string | null | undefined>(undefined);
   const raw = React.useSyncExternalStore(
     noopSubscribe,
-    () => readStorage(initial.key),
+    () => (opened.current === undefined ? (opened.current = readStorage(openedKey)) : opened.current),
     () => null,
   );
   const [dismissed, setDismissed] = React.useState(false);
