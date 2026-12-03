@@ -1,6 +1,26 @@
 import { describe, expect, it } from "vitest";
 
-import { breadcrumb, nearestSection, sharedSegments } from "@/lib/nav";
+import {
+  breadcrumb,
+  nearestSection,
+  sharedSegments,
+  sitePathname,
+} from "@/lib/nav";
+
+describe("sitePathname", () => {
+  // Vercel renders the regenerated home page as /index (vercel/next.js#95648).
+  it("reads /index as the root", () => {
+    expect(sitePathname("/index")).toBe("/");
+    expect(breadcrumb(sitePathname("/index"))).toEqual([]);
+  });
+
+  it("leaves every other path alone, including an index slug", () => {
+    expect(sitePathname("/")).toBe("/");
+    expect(sitePathname("/blog")).toBe("/blog");
+    expect(sitePathname("/blog/index")).toBe("/blog/index");
+    expect(sitePathname("/indexes")).toBe("/indexes");
+  });
+});
 
 describe("breadcrumb", () => {
   it("is empty at the root", () => {

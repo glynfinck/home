@@ -2,11 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 
 import { Caret } from "@/components/site/caret";
 import { breadcrumb, sharedSegments } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { useSitePathname } from "@/lib/use-site-pathname";
 
 /** Per-character typing speed, and how long the caret lingers afterwards. */
 const TYPE_MS = 28;
@@ -54,7 +54,7 @@ export function Wordmark({
    */
   compact?: boolean;
 }) {
-  const pathname = usePathname();
+  const pathname = useSitePathname();
   const crumbs = breadcrumb(pathname);
   if (lastLabel && crumbs.length > 0) {
     crumbs[crumbs.length - 1] = { ...crumbs[crumbs.length - 1], label: lastLabel };
