@@ -9,8 +9,9 @@ import { toast } from "sonner";
 import { DeleteButton } from "@/components/admin/delete-button";
 import {
   DetailSection,
-  EditorBar,
-  EditorFrame,
+  EditorHeader,
+  EditorShell,
+  EditorTab,
   Field,
   Segmented,
   useShortcuts,
@@ -181,51 +182,51 @@ export function DatasetEditor({
     </Button>
   );
 
+  const nameBlock = (
+    <div className="border-b border-border/70 px-4 pt-6 pb-4 sm:px-6">
+      <textarea
+        aria-label="Name"
+        rows={1}
+        value={values.name}
+        placeholder="Dataset name"
+        onChange={(event) => {
+          set("name", event.target.value);
+          if (!slugTouched) set("slug", slugify(event.target.value));
+        }}
+        className="field-sizing-content w-full resize-none bg-transparent font-serif text-[24px] leading-tight font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50"
+      />
+      <p className="mt-1 font-mono text-xs wrap-anywhere text-muted-foreground">
+        {values.slug || "slug"}
+        {values.source ? ` · source: ${values.source}` : ""}
+      </p>
+    </div>
+  );
+
   return (
-    <EditorFrame>
-      <EditorBar
-        backHref="/admin/datasets"
-        backLabel="datasets"
-        status={saved.id ? saved.status : "draft"}
-        dirty={dirty}
-        savedNote={
-          current ? `v${current.version} · ${currentRows.toLocaleString("en-US")} rows` : saved.id ? "no data yet" : "not saved yet"
-        }
-      >
-        {values.id ? (
-          <Segmented className="hidden sm:inline-flex" value={tab} onChange={setTab} options={tabs} />
-        ) : null}
-        <Button size="sm" onClick={save} disabled={pending}>
-          {pending ? <Spinner /> : null} Save
-        </Button>
-      </EditorBar>
-
+    <EditorShell
+      label="Dataset editor"
+      tabs={values.id ? tabs : [{ value: "details" as const, label: "Details" }]}
+      tab={values.id ? tab : "details"}
+      onTabChange={setTab}
+      header={
+        <EditorHeader
+          backHref="/admin/datasets"
+          backLabel="datasets"
+          title={values.name || "Untitled dataset"}
+          address={values.slug || "new"}
+          status={saved.id ? saved.status : "draft"}
+          dirty={dirty}
+          savedNote={
+            current ? `v${current.version} · ${currentRows.toLocaleString("en-US")} rows` : saved.id ? "no data yet" : "not saved yet"
+          }
+          onSave={save}
+          saving={pending}
+        />
+      }
+    >
       {values.id ? (
-        <div className="border-b border-border/70 px-4 py-2 sm:hidden">
-          <Segmented className="flex w-full [&>button]:flex-1" value={tab} onChange={setTab} options={tabs} />
-        </div>
-      ) : null}
-
-      <div className="flex-1 bg-card/40">
-        <div className="border-b border-border/70 px-4 pt-6 pb-4 sm:px-6">
-          <textarea
-            aria-label="Name"
-            rows={1}
-            value={values.name}
-            placeholder="Dataset name"
-            onChange={(event) => {
-              set("name", event.target.value);
-              if (!slugTouched) set("slug", slugify(event.target.value));
-            }}
-            className="field-sizing-content w-full resize-none bg-transparent font-serif text-[24px] leading-tight font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50"
-          />
-          <p className="mt-1 font-mono text-xs wrap-anywhere text-muted-foreground">
-            {values.slug || "slug"}
-            {values.source ? ` · source: ${values.source}` : ""}
-          </p>
-        </div>
-
-        {tab === "data" && values.id ? (
+        <EditorTab value="data">
+          {nameBlock}
           <div className="grid lg:grid-cols-[minmax(0,1fr)_320px]">
             <div className="min-w-0 px-4 py-5 sm:px-6">
               {current && currentColumns.length > 0 ? (
@@ -314,9 +315,12 @@ export function DatasetEditor({
               </DetailSection>
             </div>
           </div>
-        ) : null}
+        </EditorTab>
+      ) : null}
 
-        {tab === "import" && values.id ? (
+      {values.id ? (
+        <EditorTab value="import">
+          {nameBlock}
           <div className="px-4 py-5 sm:px-6">
             {!draft ? (
               <div className="grid place-items-center gap-3 rounded-lg border border-dashed border-border px-4 py-12 text-center">
@@ -461,67 +465,68 @@ export function DatasetEditor({
               </div>
             )}
           </div>
-        ) : null}
+        </EditorTab>
+      ) : null}
 
-        {tab === "details" || !values.id ? (
-          <div className="mx-auto max-w-2xl px-4 sm:px-6">
-            <DetailSection title="Details">
-              <Field label="Slug">
-                <Input
-                  value={values.slug}
-                  onChange={(event) => {
-                    setSlugTouched(true);
-                    set("slug", event.target.value);
-                  }}
-                  className="font-mono text-sm"
-                />
-              </Field>
-              <Field label="Description">
-                <Textarea
-                  rows={2}
-                  value={values.description}
-                  onChange={(event) => set("description", event.target.value)}
-                  className="min-h-16 resize-none text-sm md:text-sm"
-                />
-              </Field>
-              <Field label="Source" aside="printed under every figure">
-                <Input
-                  value={values.source}
-                  onChange={(event) => set("source", event.target.value)}
-                  placeholder="Kraken spot, 1-min bars"
-                />
-              </Field>
-            </DetailSection>
-            <DetailSection title="Publish" note="only published data is public">
-              <Segmented
-                className="flex w-full [&>button]:flex-1 sm:max-w-sm"
-                value={values.status}
-                onChange={(status) => set("status", status)}
-                options={[
-                  { value: "draft", label: "Draft" },
-                  { value: "published", label: "Published" },
-                  { value: "archived", label: "Archived" },
-                ]}
+      <EditorTab value="details">
+        {nameBlock}
+        <div className="max-w-2xl px-4 sm:px-6">
+          <DetailSection title="Details">
+            <Field label="Slug">
+              <Input
+                value={values.slug}
+                onChange={(event) => {
+                  setSlugTouched(true);
+                  set("slug", event.target.value);
+                }}
+                className="font-mono text-sm"
               />
+            </Field>
+            <Field label="Description">
+              <Textarea
+                rows={2}
+                value={values.description}
+                onChange={(event) => set("description", event.target.value)}
+                className="min-h-16 resize-none text-sm md:text-sm"
+              />
+            </Field>
+            <Field label="Source" aside="printed under every figure">
+              <Input
+                value={values.source}
+                onChange={(event) => set("source", event.target.value)}
+                placeholder="Kraken spot, 1-min bars"
+              />
+            </Field>
+          </DetailSection>
+          <DetailSection title="Publish" note="only published data is public">
+            <Segmented
+              className="flex w-full [&>button]:flex-1 sm:max-w-sm"
+              value={values.status}
+              onChange={(status) => set("status", status)}
+              options={[
+                { value: "draft", label: "Draft" },
+                { value: "published", label: "Published" },
+                { value: "archived", label: "Archived" },
+              ]}
+            />
+          </DetailSection>
+          {values.id ? (
+            <DetailSection title="Danger zone">
+              <div className="self-start">
+                <DeleteButton
+                  label="Dataset"
+                  description="Charts bound to this dataset will refuse the delete."
+                  action={() => deleteDataset(values.id!)}
+                  redirectTo="/admin/datasets"
+                />
+              </div>
             </DetailSection>
-            {values.id ? (
-              <DetailSection title="Danger zone">
-                <div className="self-start">
-                  <DeleteButton
-                    label="Dataset"
-                    description="Charts bound to this dataset will refuse the delete."
-                    action={() => deleteDataset(values.id!)}
-                    redirectTo="/admin/datasets"
-                  />
-                </div>
-              </DetailSection>
-            ) : (
-              <p className="py-4 text-sm text-muted-foreground">Save the dataset first, then import its data.</p>
-            )}
-          </div>
-        ) : null}
-      </div>
-    </EditorFrame>
+          ) : (
+            <p className="py-4 text-sm text-muted-foreground">Save the dataset first, then import its data.</p>
+          )}
+        </div>
+      </EditorTab>
+    </EditorShell>
   );
 }
 

@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import { GitHubIcon } from "@/components/site/social-icons";
 import { toast } from "sonner";
 
@@ -17,15 +16,22 @@ import {
   CharCount,
   DetailSection,
   DraftBanner,
-  EditorBar,
+  EditorHeader,
+  EditorShell,
+  EditorTab,
   Field,
-  EditorFrame,
   Segmented,
   useLocalDraft,
   useShortcuts,
   useUnsavedGuard,
 } from "@/components/admin/editor-shell";
-import { MdxWriter, type WriterMode } from "@/components/admin/mdx-writer";
+import {
+  MdxToolbar,
+  MdxWriter,
+  useMdxWriter,
+  wordCount,
+  type WriterMode,
+} from "@/components/admin/mdx-writer";
 import { TagPicker, type TagOption } from "@/components/admin/tag-picker";
 import { ImageUploadField } from "@/components/admin/upload-fields";
 import { ProjectCard } from "@/components/site/project-card";
@@ -41,14 +47,22 @@ import { slugify } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type ProjectFormValues = Omit<ProjectInput, "id"> & { id?: string };
-type Tab = "card" | "page";
+type Tab = "card" | "banner" | "writeup" | "settings";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "card", label: "Card" },
+  { value: "banner", label: "Banner" },
+  { value: "writeup", label: "Write-up" },
+  { value: "settings", label: "Settings" },
+];
 
 const SUMMARY_MAX = 200;
 
 /**
- * A project shows up twice on the site: as a card on lists and the home page,
- * and as its own page. The editor has one tab for each, and each tab shows
- * what you're editing as the site draws it.
+ * A project shows up on the site as a card (lists and the home page) and as
+ * its own page, which opens with a banner and goes on to the write-up. The
+ * editor has a tab for each of those, plus one for publishing, and each tab
+ * shows what you're editing as the site draws it.
  */
 export function ProjectEditor({
   initial,
@@ -81,6 +95,12 @@ export function ProjectEditor({
   ) {
     setValues((v) => ({ ...v, [key]: value }));
   }
+
+  const writer = useMdxWriter({
+    value: values.content,
+    onChange: (content) => set("content", content),
+    imagePrefix: "projects",
+  });
 
   function save() {
     const next = values;
@@ -116,61 +136,45 @@ export function ProjectEditor({
 
   const published = saved.status === "published";
   const slugChanged = published && values.slug !== saved.slug;
+  const words = wordCount(values.content);
 
   return (
-    <EditorFrame>
-      <EditorBar
-        backHref="/admin/projects"
-        backLabel="projects"
-        status={saved.id ? saved.status : "draft"}
-        dirty={dirty}
-        savedNote={saved.id ? "saved" : "not saved yet"}
-      >
-        <Segmented
-          className="hidden sm:inline-flex"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "card", label: "Card" },
-            { value: "page", label: "Page" },
-          ]}
+    <EditorShell
+      label="Project editor"
+      tabs={TABS}
+      tab={tab}
+      onTabChange={setTab}
+      header={
+        <EditorHeader
+          backHref="/admin/projects"
+          backLabel="projects"
+          title={values.title || "Untitled project"}
+          address={values.slug || "new"}
+          status={saved.id ? saved.status : "draft"}
+          dirty={dirty}
+          savedNote={saved.id ? "saved" : "not saved yet"}
+          viewHref={saved.id && published ? `/projects/${saved.slug}` : undefined}
+          onSave={save}
+          saving={pending}
         />
-        {saved.id && published ? (
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="hidden sm:inline-flex"
-          >
-            <Link href={`/projects/${saved.slug}`} target="_blank">
-              <ExternalLink className="size-4" /> Page
-            </Link>
-          </Button>
-        ) : null}
-        <Button size="sm" onClick={save} disabled={pending}>
-          {pending ? <Spinner /> : null} Save
-        </Button>
-      </EditorBar>
-
-      <div className="border-b border-border/70 px-4 py-2 sm:hidden">
-        <Segmented
-          className="flex w-full [&>button]:flex-1"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "card", label: "Card" },
-            { value: "page", label: "Page" },
-          ]}
-        />
-      </div>
-
-      <DraftBanner draft={draft} onRestore={setValues} />
-
-      {tab === "card" ? (
-        <div className="grid flex-1 bg-card/40 lg:grid-cols-[minmax(0,1fr)_400px]">
+      }
+      toolbar={
+        tab === "writeup" ? (
+          <MdxToolbar
+            writer={writer}
+            mode={mode}
+            onModeChange={setMode}
+            meta={`${words.toLocaleString("en-US")} words`}
+          />
+        ) : null
+      }
+      notice={<DraftBanner draft={draft} onRestore={setValues} />}
+    >
+      <EditorTab value="card">
+        <div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_400px]">
           {/* The live card sits first on a phone, beside the form on a laptop. */}
-          <aside className="border-b border-border/70 px-4 py-5 sm:px-6 lg:order-2 lg:border-b-0 lg:border-l">
-            <div className="lg:sticky lg:top-20">
+          <aside className="border-b border-border/70 bg-background px-4 py-5 sm:px-6 lg:order-2 lg:border-b-0 lg:border-l">
+            <div className="lg:sticky lg:top-5">
               <p className="mb-3 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
                 Live card{" "}
                 <span className="tracking-normal normal-case">
@@ -280,104 +284,43 @@ export function ProjectEditor({
                 </Field>
               </div>
             </DetailSection>
-
-            <DetailSection title="Publish">
-              <Segmented
-                className="flex w-full [&>button]:flex-1 sm:max-w-sm"
-                value={values.status}
-                onChange={(status) => set("status", status)}
-                options={[
-                  { value: "draft", label: "Draft" },
-                  { value: "published", label: "Published" },
-                  { value: "archived", label: "Archived" },
-                ]}
-              />
-              <Field label="URL">
-                <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-sm">
-                  <span className="shrink-0 pl-3 text-muted-foreground">/projects/</span>
-                  <input
-                    value={values.slug}
-                    onChange={(e) => {
-                      setSlugTouched(true);
-                      set("slug", slugify(e.target.value) || e.target.value);
-                    }}
-                    className="min-w-0 flex-1 bg-transparent py-2 pr-3 outline-none"
-                  />
-                </div>
-                {slugChanged ? (
-                  <span className="text-xs text-amber-700 dark:text-amber-300">
-                    This project is live. Links to the old URL will stop working after you save.
-                  </span>
-                ) : null}
-              </Field>
-              <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-                <label className="flex items-center gap-2 text-sm">
-                  <Switch
-                    checked={values.featured}
-                    onCheckedChange={(checked) => set("featured", checked)}
-                  />
-                  Featured on home page
-                </label>
-                <Field label="Year">
-                  <Input
-                    type="number"
-                    value={values.year ?? ""}
-                    placeholder="none"
-                    onChange={(e) =>
-                      set("year", e.target.value ? Number(e.target.value) : null)
-                    }
-                    className="w-24 font-mono"
-                  />
-                </Field>
-                <Field label="Sort order">
-                  <Input
-                    type="number"
-                    value={values.sort_order}
-                    onChange={(e) => set("sort_order", Number(e.target.value) || 0)}
-                    className="w-20 font-mono"
-                  />
-                </Field>
-              </div>
-            </DetailSection>
-
-            {values.id ? (
-              <DetailSection title="Danger zone">
-                <div className="self-start">
-                  <DeleteButton
-                    label="Project"
-                    description="The project will be permanently deleted."
-                    action={() => deleteProject(values.id!)}
-                    redirectTo="/admin/projects"
-                  />
-                </div>
-              </DetailSection>
-            ) : null}
           </div>
         </div>
-      ) : (
-        <div className="flex flex-1 flex-col bg-card/40">
-          <div className="grid gap-5 border-b border-border/70 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="min-w-0">
-              <p className="mb-3 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-                Page banner{" "}
-                <span className="tracking-normal normal-case">
-                  · {values.page_image_url ? "page image" : values.cover_image_url ? "falls back to the card image" : "drawn plate"}
-                </span>
-              </p>
+      </EditorTab>
+
+      <EditorTab value="banner">
+        <div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="admin-grid min-w-0 border-b border-border/70 bg-background px-4 py-5 sm:px-6 lg:border-b-0 lg:border-r">
+            <p className="mb-3 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+              Page banner{" "}
+              <span className="tracking-normal normal-case">
+                · {values.page_image_url ? "page image" : values.cover_image_url ? "falls back to the card image" : "drawn plate"}
+              </span>
+            </p>
+            <div className="mx-auto max-w-3xl overflow-hidden rounded-xl border border-border/70 bg-background">
               <ProjectCover
                 project={{
                   ...asProject,
                   cover_image_url: asProject.page_image_url ?? asProject.cover_image_url,
                 }}
-                sizes="(min-width: 1024px) 700px, 100vw"
+                sizes="(min-width: 1024px) 760px, 100vw"
                 fit="meet"
-                className={cn(
-                  "rounded-lg border border-border/60",
-                  values.page_image_url ? "aspect-video" : "aspect-[8/3]",
-                )}
+                className={cn(values.page_image_url ? "aspect-video" : "aspect-[8/3]")}
               />
+              <div className="px-5 pt-4 pb-5 sm:px-7 sm:pt-5 sm:pb-6">
+                <h2 className="font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-[32px]">
+                  {asProject.title}
+                </h2>
+                {values.description ? (
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+                    {values.description}
+                  </p>
+                ) : null}
+              </div>
             </div>
-            <div className="grid content-start gap-4">
+          </div>
+          <div className="px-4 sm:px-6">
+            <DetailSection title="Banner">
               <Field label="Page image" aside="16:9 · 1920 × 1080">
                 <ImageUploadField
                   value={values.page_image_url}
@@ -386,53 +329,107 @@ export function ProjectEditor({
                   previewClassName="aspect-video h-auto w-32"
                 />
               </Field>
+              <p className="-mt-1 text-xs text-muted-foreground">
+                Empty uses the card image, or a drawn plate if that is empty too.
+              </p>
               <Field label="Description" aside="plain text, under the title">
                 <Textarea
-                  rows={3}
+                  rows={4}
                   value={values.description}
                   placeholder="Optional. A longer paragraph than the card's summary."
                   onChange={(e) => set("description", e.target.value)}
-                  className="min-h-20 resize-none text-sm leading-relaxed md:text-sm"
+                  className="min-h-24 resize-none text-sm leading-relaxed md:text-sm"
+                />
+              </Field>
+            </DetailSection>
+          </div>
+        </div>
+      </EditorTab>
+
+      <EditorTab value="writeup" scroll={false}>
+        <MdxWriter
+          writer={writer}
+          mode={mode}
+          placeholder="Optional write-up for the project page. Type / at the start of a line to insert a figure or callout."
+        />
+      </EditorTab>
+
+      <EditorTab value="settings">
+        <div className="max-w-2xl px-4 sm:px-6">
+          <DetailSection title="Publish">
+            <Segmented
+              className="flex w-full [&>button]:flex-1 sm:max-w-sm"
+              value={values.status}
+              onChange={(status) => set("status", status)}
+              options={[
+                { value: "draft", label: "Draft" },
+                { value: "published", label: "Published" },
+                { value: "archived", label: "Archived" },
+              ]}
+            />
+            <Field label="URL">
+              <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-sm">
+                <span className="shrink-0 pl-3 text-muted-foreground">/projects/</span>
+                <input
+                  value={values.slug}
+                  onChange={(e) => {
+                    setSlugTouched(true);
+                    set("slug", slugify(e.target.value) || e.target.value);
+                  }}
+                  className="min-w-0 flex-1 bg-transparent py-2 pr-3 outline-none"
+                />
+              </div>
+              {slugChanged ? (
+                <span className="text-xs text-amber-700 dark:text-amber-300">
+                  This project is live. Links to the old URL will stop working after you save.
+                </span>
+              ) : null}
+            </Field>
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+              <label className="flex items-center gap-2 text-sm">
+                <Switch
+                  checked={values.featured}
+                  onCheckedChange={(checked) => set("featured", checked)}
+                />
+                Featured on home page
+              </label>
+              <Field label="Year">
+                <Input
+                  type="number"
+                  value={values.year ?? ""}
+                  placeholder="none"
+                  onChange={(e) =>
+                    set("year", e.target.value ? Number(e.target.value) : null)
+                  }
+                  className="w-24 font-mono"
+                />
+              </Field>
+              <Field label="Sort order">
+                <Input
+                  type="number"
+                  value={values.sort_order}
+                  onChange={(e) => set("sort_order", Number(e.target.value) || 0)}
+                  className="w-20 font-mono"
                 />
               </Field>
             </div>
-          </div>
+          </DetailSection>
 
-          <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-2 sm:px-6">
-            <span className="font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-              Write-up <span className="tracking-normal normal-case">· MDX</span>
-            </span>
-            <Segmented
-              className="hidden lg:inline-flex"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: "write", label: "Write" },
-                { value: "split", label: "Split" },
-                { value: "preview", label: "Preview" },
-              ]}
-            />
-            <Segmented
-              className="lg:hidden"
-              value={mode === "split" ? "write" : mode}
-              onChange={setMode}
-              options={[
-                { value: "write", label: "Write" },
-                { value: "preview", label: "Preview" },
-              ]}
-            />
-          </div>
-          <MdxWriter
-            className="flex-1"
-            value={values.content}
-            onChange={(content) => set("content", content)}
-            mode={mode}
-            imagePrefix="projects"
-            placeholder="Optional write-up for the project page. Type / at the start of a line to insert a figure or callout."
-          />
+          {values.id ? (
+            <DetailSection title="Danger zone">
+              <div className="self-start">
+                <DeleteButton
+                  label="Project"
+                  description="The project will be permanently deleted."
+                  action={() => deleteProject(values.id!)}
+                  redirectTo="/admin/projects"
+                />
+              </div>
+            </DetailSection>
+          ) : null}
         </div>
-      )}
-    </EditorFrame>
+      </EditorTab>
+    </EditorShell>
   );
 }
 

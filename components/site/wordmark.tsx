@@ -35,9 +35,22 @@ const SETTLED = Number.POSITIVE_INFINITY;
  * the server-rendered path is complete, so first paint, crawlers and no-JS
  * visitors never see a partial address.
  */
-export function Wordmark({ className }: { className?: string }) {
+export function Wordmark({
+  className,
+  lastLabel,
+}: {
+  className?: string;
+  /**
+   * Shown in place of the last segment, for a page whose URL ends in an id:
+   * an admin editor shows the slug it edits rather than a UUID.
+   */
+  lastLabel?: string;
+}) {
   const pathname = usePathname();
   const crumbs = breadcrumb(pathname);
+  if (lastLabel && crumbs.length > 0) {
+    crumbs[crumbs.length - 1] = { ...crumbs[crumbs.length - 1], label: lastLabel };
+  }
   const lengths = crumbs.map((crumb) => crumb.label.length + 1); // + the slash
   const total = lengths.reduce((sum, n) => sum + n, 0);
 

@@ -55,12 +55,17 @@ export default async function AdminLayout({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-md sm:px-6">
+        {/* Hidden while an editor is open: its own top row takes this place
+            (`data-editor-shell`, see globals.css). */}
+        <header
+          data-admin-bar=""
+          className="flex h-14 shrink-0 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-md sm:px-6"
+        >
           <Wordmark />
           <RefreshSiteButton />
           <AdminMobileNav counts={counts} />
         </header>
-        <div className="admin-grid min-h-0 flex-1 overflow-y-auto">
+        <div className="admin-grid relative min-h-0 flex-1 overflow-y-auto">
           <main className="px-4 py-5 sm:px-6 sm:py-7 lg:px-8">{children}</main>
         </div>
         <SelfExclusion />

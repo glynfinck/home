@@ -483,42 +483,65 @@ export function SettingsSkeleton() {
 
 export type EditorShape = "post" | "project" | "paper" | "dataset" | "chart";
 
-/** How many tabs each editor's segmented control has. */
-const EDITOR_TABS: Record<EditorShape, number> = {
-  post: 3,
-  project: 2,
-  paper: 2,
-  dataset: 3,
-  chart: 3,
+/** How many tabs each editor has, and whether its first tab writes MDX. */
+const EDITOR_TABS: Record<EditorShape, { tabs: number; toolbar: boolean }> = {
+  post: { tabs: 3, toolbar: true },
+  project: { tabs: 4, toolbar: false },
+  paper: { tabs: 4, toolbar: false },
+  dataset: { tabs: 3, toolbar: false },
+  chart: { tabs: 3, toolbar: false },
 };
 
 /**
- * `EditorFrame` and `EditorBar` while an editor loads: edge to edge, the
- * sticky bar with the back link, status and save state on the left and the
- * view switch and primary button on the right, the phone's tab strip, then
- * the editor's own panes.
+ * `EditorShell` while an editor loads: the top row in the admin bar's place
+ * (address, status and save state, then the actions; back and title on a
+ * phone), the tab row with the writing tools when the first tab has them,
+ * then the first tab's panes. It carries `data-editor-shell` too, so the
+ * admin bar is already hidden and nothing jumps when the editor arrives.
  */
 export function EditorSkeleton({ shape }: { shape: EditorShape }) {
-  const tabs = EDITOR_TABS[shape];
+  const { tabs, toolbar } = EDITOR_TABS[shape];
   return (
-    <div className="-mx-4 -my-5 flex min-h-[calc(100dvh-5.5rem)] flex-col sm:-mx-6 sm:-my-7 lg:-mx-8">
-      <div className="flex min-h-12 shrink-0 items-center gap-3 border-b border-border/70 px-4 py-2 sm:px-6">
+    <div data-editor-shell="" className="absolute inset-0 z-10 flex flex-col bg-background">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 pr-3 pl-1.5 sm:gap-3 sm:pr-4 sm:pl-6">
         <span role="status" className="sr-only">Loading</span>
-        <Skeleton className="h-3.5 w-4 sm:w-16" />
-        <Skeleton className="h-5 w-[4.5rem] rounded-full" />
-        <Skeleton className="h-3 w-14" />
-        <span className="flex-1" />
-        <Skeleton
-          className="hidden h-8 sm:block"
-          style={{ width: `${tabs * 4.5}rem` }}
-        />
-        <Skeleton className="hidden h-8 w-16 sm:block" />
-        <Skeleton className="h-8 w-16" />
+        <Skeleton className="size-9 sm:hidden" />
+        <div className="min-w-0 flex-1 space-y-1.5 sm:hidden">
+          <Skeleton className="h-2.5 w-24" />
+          <Skeleton className="h-4 w-40" />
+        </div>
+        <Skeleton className="hidden h-3.5 w-60 sm:block" />
+        <Skeleton className="hidden h-5 w-[4.5rem] rounded-full sm:block" />
+        <Skeleton className="hidden h-3 w-14 sm:block" />
+        <span className="hidden flex-1 sm:block" />
+        <Skeleton className="hidden h-8 w-28 lg:block" />
+        <Skeleton className="hidden h-8 w-24 sm:block" />
+        <Skeleton className="h-9 w-16 sm:h-8 sm:w-20" />
+        <Skeleton className="size-9 lg:hidden" />
       </div>
-      <div className="border-b border-border/70 px-4 py-2 sm:hidden">
-        <Skeleton className="h-8 w-full" />
+      <div
+        className={cn(
+          "flex shrink-0 flex-wrap border-b border-border/70 bg-card/60",
+          shape === "chart" && "lg:hidden",
+        )}
+      >
+        <div className="flex h-11 w-full items-center justify-around gap-6 px-4 sm:h-10 sm:w-auto sm:justify-start">
+          {Array.from({ length: tabs }, (_, i) => (
+            <Skeleton key={i} className="h-3.5 w-14" />
+          ))}
+        </div>
+        {toolbar ? (
+          <div className="flex h-11 w-full items-center gap-3 border-t border-border/70 px-3 sm:h-10 xl:w-auto xl:flex-1 xl:border-t-0">
+            {Array.from({ length: 7 }, (_, i) => (
+              <Skeleton key={i} className="h-3.5 w-5" />
+            ))}
+            <Skeleton className="h-3.5 w-12" />
+            <span className="flex-1" />
+            <Skeleton className="h-7 w-28 lg:w-44" />
+          </div>
+        ) : null}
       </div>
-      <div className="flex flex-1 flex-col bg-card/40">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card/40">
         <EditorPanes shape={shape} />
       </div>
     </div>
@@ -542,18 +565,6 @@ function SourceSkeleton({ lines = 10 }: { lines?: number }) {
   );
 }
 
-/** The writer's formatting toolbar: a strip of small buttons. */
-function ToolbarSkeleton() {
-  return (
-    <div className="flex h-9 items-center gap-3 border-y border-border/70 px-4 sm:px-6">
-      {Array.from({ length: 6 }, (_, i) => (
-        <Skeleton key={i} className="h-3 w-6" />
-      ))}
-      <Skeleton className="h-3 w-12" />
-    </div>
-  );
-}
-
 function EditorPanes({ shape }: { shape: EditorShape }) {
   switch (shape) {
     case "post":
@@ -565,7 +576,6 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
             <Skeleton className="mt-4 h-4 w-4/5" />
             <Skeleton className="mt-2 h-4 w-1/2" />
           </div>
-          <ToolbarSkeleton />
           <div className="grid flex-1 lg:grid-cols-2">
             <SourceSkeleton lines={14} />
             <div className="hidden space-y-5 border-l border-border/70 px-6 py-5 lg:block">
@@ -608,17 +618,13 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
         </div>
       );
     case "paper":
-      // A centred title and abstract, then the optional write-up.
+      // The Paper tab: a centred title and the abstract.
       return (
-        <>
-          <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-4 sm:px-6">
-            <TitleSkeleton className="w-4/5" />
-            <Skeleton className="mt-5 h-3 w-16" />
-            <Skeleton className="mt-2 h-24 w-full" />
-          </div>
-          <ToolbarSkeleton />
-          <SourceSkeleton lines={9} />
-        </>
+        <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-4 sm:px-6">
+          <TitleSkeleton className="w-4/5" />
+          <Skeleton className="mt-5 h-3 w-16" />
+          <Skeleton className="mt-2 h-32 w-full" />
+        </div>
       );
     case "dataset":
       // Name and source, then the table with versions in a rail.
