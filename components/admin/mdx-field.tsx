@@ -124,9 +124,14 @@ export function MdxField({
 
   return (
     <div className="grid gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={id}>{label}</Label>
-        <div className="flex items-center">
+      {/* The label shares a row with Image and Preview until the column is
+          too narrow for both (a 320px phone); then the buttons drop below
+          instead of pushing the field past its card. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <Label htmlFor={id} className="min-w-0 flex-1 basis-24">
+          {label}
+        </Label>
+        <div className="ml-auto flex items-center">
           <input
             ref={fileInputRef}
             type="file"

@@ -27,7 +27,7 @@ export default async function LinksPage() {
   ];
 
   return (
-    <div className="max-w-4xl">
+    <div>
       <AdminPageHeader
         {...ADMIN_PAGES.links}
       />
