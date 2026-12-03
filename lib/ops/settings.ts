@@ -4,7 +4,12 @@ import { z } from "zod";
 
 import { adminGetSettings } from "@/lib/data/admin";
 import { CACHE_TAGS } from "@/lib/data/settings";
-import { profileSettingsSchema, seoSettingsSchema, socialLinksSchema } from "@/lib/settings";
+import {
+  profileSettingsSchema,
+  seoSettingsSchema,
+  socialLinkSchema,
+  socialLinksSchema,
+} from "@/lib/settings";
 import { OpError, dbError, defineOp, firstIssue } from "@/lib/ops/define";
 import type { Json } from "@/types/database";
 
@@ -45,7 +50,9 @@ export const saveSettings = defineOp({
   input: z
     .object({
       profile: patchOf(profileSettingsSchema).optional(),
-      social_links: socialLinksSchema.optional(),
+      // No default here: leaving the links out must keep them, not save an
+      // empty list (socialLinksSchema defaults to []).
+      social_links: z.array(socialLinkSchema).optional(),
       seo: patchOf(seoSettingsSchema).optional(),
     })
     .refine((v) => v.profile || v.social_links || v.seo, "Give profile, social_links or seo"),

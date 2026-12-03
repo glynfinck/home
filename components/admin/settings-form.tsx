@@ -2,12 +2,11 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { GripVertical, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -15,12 +14,28 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { Segmented } from "@/components/admin/editor-shell";
-import { MdxField } from "@/components/admin/mdx-field";
+import {
+  DetailSection,
+  DraftBanner,
+  EditorHeader,
+  EditorShell,
+  EditorTab,
+  Field,
+  useLocalDraft,
+  useShortcuts,
+  useTabParam,
+  useUnsavedGuard,
+} from "@/components/admin/editor-shell";
+import {
+  MdxToolbar,
+  MdxWriter,
+  useMdxWriter,
+  wordCount,
+  type WriterMode,
+} from "@/components/admin/mdx-writer";
 import { ResumeUploadField } from "@/components/admin/upload-fields";
-import { saveSettings } from "@/lib/actions/admin";
+import { saveAllSettings } from "@/lib/actions/admin";
 import type {
   ProfileFact,
   ProfileSettings,
@@ -28,425 +43,516 @@ import type {
   SocialLink,
   TimelineEntry,
 } from "@/lib/settings";
+import { cn } from "@/lib/utils";
+
+type SettingsValues = {
+  profile: ProfileSettings;
+  social_links: SocialLink[];
+  seo: SeoSettings;
+};
+
+type Tab = "about" | "timeline" | "profile" | "links" | "seo";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "about", label: "About page" },
+  { value: "timeline", label: "Facts & timeline" },
+  { value: "profile", label: "Profile" },
+  { value: "links", label: "Links" },
+  { value: "seo", label: "SEO" },
+];
+
+const FACTS_MAX = 10;
+const TIMELINE_MAX = 20;
 
 /**
- * The About page's facts and timeline are edited as plain lines, one entry
- * each, with a separator between the two parts. Lines without one are ignored
- * rather than rejected, so a half-typed line never blocks a save.
+ * Site settings, in the same editor as posts and projects: the About page's
+ * text in the MDX writer with its preview beside it, then tabs for the
+ * whoami facts and timeline, the profile, social links and SEO. One Save
+ * writes all of it.
  */
-function toLines<T>(items: T[], format: (item: T) => string): string {
-  return items.map(format).join("\n");
-}
-function fromLines<T>(
-  text: string,
-  separator: string,
-  build: (left: string, right: string) => T,
-): T[] {
-  return text
-    .split("\n")
-    .map((line) => {
-      const at = line.indexOf(separator);
-      if (at < 1) return null;
-      const left = line.slice(0, at).trim();
-      const right = line.slice(at + separator.length).trim();
-      return left && right ? build(left, right) : null;
-    })
-    .filter((item): item is T => item !== null);
-}
-
-function useSave() {
+export function SettingsEditor({
+  initial,
+  charts,
+  papers,
+}: {
+  initial: SettingsValues;
+  charts: { slug: string; title: string }[];
+  papers: { slug: string; title: string }[];
+}) {
   const router = useRouter();
+  const [values, setValues] = React.useState<SettingsValues>(initial);
+  const [saved, setSaved] = React.useState<SettingsValues>(initial);
+  const [tab, setTab] = useTabParam(TABS.map((t) => t.value), "about");
+  const [mode, setMode] = React.useState<WriterMode>("split");
   const [pending, startTransition] = React.useTransition();
 
-  function save(input: Parameters<typeof saveSettings>[0]) {
+  const dirty = JSON.stringify(values) !== JSON.stringify(saved);
+  useUnsavedGuard(dirty);
+  const draft = useLocalDraft("admin-draft:settings", values, saved);
+
+  const setProfile = React.useCallback(
+    <K extends keyof ProfileSettings>(key: K, value: ProfileSettings[K]) =>
+      setValues((v) => ({ ...v, profile: { ...v.profile, [key]: value } })),
+    [],
+  );
+
+  const writer = useMdxWriter({
+    value: values.profile.about,
+    onChange: (about) => setProfile("about", about),
+    charts,
+    papers,
+  });
+
+  function save() {
+    // Half-filled rows are dropped rather than blocking the save.
+    const next: SettingsValues = {
+      profile: {
+        ...values.profile,
+        facts: values.profile.facts.filter((f) => f.key.trim() && f.value.trim()),
+        timeline: values.profile.timeline.filter((t) => t.when.trim() && t.text.trim()),
+      },
+      social_links: values.social_links.filter((l) => l.label.trim() && l.url.trim()),
+      seo: values.seo,
+    };
     startTransition(async () => {
-      const result = await saveSettings(input);
+      const result = await saveAllSettings(next);
       if (!result.ok) {
         toast.error(result.error);
         return;
       }
-      toast.success("Settings saved — live immediately");
+      setValues(next);
+      setSaved(next);
+      toast.success("Settings saved, live now");
       router.refresh();
     });
   }
 
-  return { pending, save };
-}
+  useShortcuts({
+    s: () => save(),
+    "\\": () => setMode((m) => (m === "split" ? "write" : "split")),
+  });
 
-export function ProfileSettingsForm({ initial }: { initial: ProfileSettings }) {
-  const [values, setValues] = React.useState(initial);
-  const [factsText, setFactsText] = React.useState(() =>
-    toLines(initial.facts, (f) => `${f.key}: ${f.value}`),
-  );
-  const [timelineText, setTimelineText] = React.useState(() =>
-    toLines(initial.timeline, (t) => `${t.when} | ${t.text}`),
-  );
-  const { pending, save } = useSave();
-
-  type TextKey = {
-    [K in keyof ProfileSettings]: ProfileSettings[K] extends string ? K : never;
-  }[keyof ProfileSettings];
-
-  function set(key: TextKey, value: string) {
-    setValues((v) => ({ ...v, [key]: value }));
-  }
-
-  function saveProfile() {
-    save({
-      key: "profile",
-      value: {
-        ...values,
-        facts: fromLines<ProfileFact>(factsText, ":", (key, value) => ({
-          key,
-          value,
-        })),
-        timeline: fromLines<TimelineEntry>(timelineText, "|", (when, text) => ({
-          when,
-          text,
-        })),
-      },
-    });
-  }
+  const words = wordCount(values.profile.about);
 
   return (
-    <section className="admin-rise rounded-lg border border-border/70 bg-card/70 p-5">
-      <h2 className="font-mono text-[11px] font-medium tracking-wider uppercase">Profile</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Drives the hero, about page, and footer.
-      </p>
-      <div className="mt-4 grid gap-4">
-        <div className="grid gap-2 sm:grid-cols-2 sm:gap-4">
-          <div className="grid gap-2">
-            <Label>Name</Label>
-            <Input
-              value={values.name}
-              onChange={(e) => set("name", e.target.value)}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label>Location</Label>
-            <Input
-              value={values.location}
-              onChange={(e) => set("location", e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="grid gap-2">
-          <Label>
-            Time zone{" "}
-            <span className="font-normal text-muted-foreground">
-              (IANA name, for the footer clock; empty hides it)
-            </span>
-          </Label>
-          <Input
-            value={values.timezone}
-            onChange={(e) => set("timezone", e.target.value)}
-            placeholder="Europe/London"
-            className="font-mono"
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label>Headline</Label>
-          <Input
-            value={values.headline}
-            onChange={(e) => set("headline", e.target.value)}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label>Bio</Label>
-          <Textarea
-            value={values.bio}
-            onChange={(e) => set("bio", e.target.value)}
-            rows={3}
-            placeholder="Short hero subtext (plain text)."
-          />
-        </div>
-        <MdxField
-          id="about"
-          label={
-            <>
-              About{" "}
-              <span className="font-normal text-muted-foreground">
-                (MDX — rendered on the About page; falls back to Bio if empty)
-              </span>
-            </>
-          }
-          value={values.about}
-          onChange={(about) => set("about", about)}
-          rows={12}
-          placeholder={"## Optional heading\n\nYour story in MDX…"}
+    <EditorShell
+      label="Settings editor"
+      tabs={TABS}
+      tab={tab}
+      onTabChange={setTab}
+      header={
+        <EditorHeader
+          backHref="/admin"
+          backLabel="admin"
+          dirty={dirty}
+          savedNote="saved"
+          viewHref="/about"
+          viewLabel="View About page"
+          onSave={save}
+          saving={pending}
+          saveLabel="Save settings"
+          saveShortLabel="Save"
         />
-        <div className="grid gap-2 sm:grid-cols-2 sm:gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="facts">
-              About facts{" "}
-              <span className="font-normal text-muted-foreground">
-                (one per line, <span className="font-mono">key: value</span>)
-              </span>
-            </Label>
-            <Textarea
-              id="facts"
-              value={factsText}
-              onChange={(e) => setFactsText(e.target.value)}
-              rows={6}
-              className="font-mono"
-              placeholder={"role: Systems developer\nbased: London, England"}
+      }
+      toolbar={
+        tab === "about" ? (
+          <MdxToolbar
+            writer={writer}
+            mode={mode}
+            onModeChange={setMode}
+            meta={`${words.toLocaleString("en-US")} words`}
+          />
+        ) : null
+      }
+      notice={<DraftBanner draft={draft} onRestore={setValues} />}
+    >
+      <EditorTab value="about" scroll={false}>
+        <MdxWriter
+          writer={writer}
+          mode={mode}
+          placeholder={
+            'Your story in MDX. Start each part with <When at="2017" title="…" /> so the timeline follows it. Empty falls back to the bio.'
+          }
+          sourceHeader={
+            <div className="px-4 pt-6 pb-2 sm:px-6">
+              <p className="font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+                glyn.dev/about
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Type / at the start of a line to insert a figure, countdown or chart.
+                A <code className="font-mono text-xs">{'<When at="2023" title="…" />'}</code>{" "}
+                line starts a part of the story; timeline entries attach to it by year.
+              </p>
+            </div>
+          }
+          previewHeader={
+            <div className="mb-8 not-prose">
+              <h1 className="text-3xl font-semibold tracking-tight">
+                {values.profile.name || "Name"}
+              </h1>
+              {values.profile.headline ? (
+                <p className="mt-1 text-lg text-muted-foreground">{values.profile.headline}</p>
+              ) : null}
+            </div>
+          }
+        />
+      </EditorTab>
+
+      <EditorTab value="timeline">
+        <div className="max-w-2xl px-4 sm:px-6">
+          <DetailSection
+            title="whoami facts"
+            note={`${values.profile.facts.length} / ${FACTS_MAX}`}
+          >
+            <p className="text-sm text-muted-foreground">
+              The block beside the story. Empty falls back to name, location and email.
+            </p>
+            <Rows
+              items={values.profile.facts}
+              max={FACTS_MAX}
+              blank={{ key: "", value: "" }}
+              onChange={(facts) => setProfile("facts", facts)}
+              addLabel="Add fact"
+              render={(fact, update) => (
+                <>
+                  <Input
+                    aria-label="Key"
+                    value={fact.key}
+                    maxLength={16}
+                    placeholder="role"
+                    onChange={(e) => update({ key: e.target.value })}
+                    className="w-28 shrink-0 font-mono"
+                  />
+                  <Input
+                    aria-label="Value"
+                    value={fact.value}
+                    placeholder="Senior Systems Developer, CC&L"
+                    onChange={(e) => update({ value: e.target.value })}
+                    className="min-w-0 flex-1"
+                  />
+                </>
+              )}
             />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="timeline">
-              About timeline{" "}
-              <span className="font-normal text-muted-foreground">
-                (newest first, <span className="font-mono">when | what</span>; what is MDX, so links work)
-              </span>
-            </Label>
-            <Textarea
-              id="timeline"
-              value={timelineText}
-              onChange={(e) => setTimelineText(e.target.value)}
-              rows={6}
-              className="font-mono"
-              placeholder={"2022 to now | Connor Clark & Lunn, London\nJul 2026 | Rebuilt [Graph Editor](/projects/graph-editor)"}
+          </DetailSection>
+          <DetailSection
+            title="Timeline"
+            note={`${values.profile.timeline.length} / ${TIMELINE_MAX}`}
+          >
+            <p className="text-sm text-muted-foreground">
+              Newest first. The text is MDX, so links and{" "}
+              <code className="font-mono text-xs">{"<Countdown />"}</code>{" "}
+              work. A date
+              after today shows as next, and the page&apos;s ending runs into it.
+            </p>
+            <Rows
+              items={values.profile.timeline}
+              max={TIMELINE_MAX}
+              blank={{ when: "", text: "" }}
+              addAtTop
+              onChange={(timeline) => setProfile("timeline", timeline)}
+              addLabel="Add entry"
+              render={(entry, update) => (
+                <>
+                  <Input
+                    aria-label="When"
+                    value={entry.when}
+                    maxLength={32}
+                    placeholder="Mar 2027"
+                    onChange={(e) => update({ when: e.target.value })}
+                    className="w-28 shrink-0 font-mono"
+                  />
+                  <Textarea
+                    aria-label="What"
+                    rows={1}
+                    value={entry.text}
+                    maxLength={280}
+                    placeholder="Launched [Jonz](/projects/jonz)"
+                    onChange={(e) => update({ text: e.target.value })}
+                    className="field-sizing-content min-h-9 min-w-0 flex-1 resize-none py-1.5"
+                  />
+                </>
+              )}
             />
-          </div>
+          </DetailSection>
         </div>
-        <div className="grid gap-2">
-          <Label>Email</Label>
-          <Input
-            type="email"
-            value={values.email}
-            onChange={(e) => set("email", e.target.value)}
+      </EditorTab>
+
+      <EditorTab value="profile">
+        <div className="max-w-2xl px-4 sm:px-6">
+          <DetailSection title="Who">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Name">
+                <Input
+                  value={values.profile.name}
+                  onChange={(e) => setProfile("name", e.target.value)}
+                />
+              </Field>
+              <Field label="Location">
+                <Input
+                  value={values.profile.location}
+                  onChange={(e) => setProfile("location", e.target.value)}
+                />
+              </Field>
+            </div>
+            <Field label="Headline">
+              <Input
+                value={values.profile.headline}
+                onChange={(e) => setProfile("headline", e.target.value)}
+              />
+            </Field>
+            <Field label="Bio" aside="the home page's subtext">
+              <Textarea
+                value={values.profile.bio}
+                onChange={(e) => setProfile("bio", e.target.value)}
+                rows={3}
+              />
+            </Field>
+          </DetailSection>
+          <DetailSection title="Contact">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Email">
+                <Input
+                  type="email"
+                  value={values.profile.email}
+                  onChange={(e) => setProfile("email", e.target.value)}
+                />
+              </Field>
+              <Field label="Time zone" aside="footer clock">
+                <Input
+                  value={values.profile.timezone}
+                  placeholder="Europe/London"
+                  onChange={(e) => setProfile("timezone", e.target.value)}
+                  className="font-mono"
+                />
+              </Field>
+            </div>
+            <Field label="Resume" aside="PDF; shows a download button">
+              <ResumeUploadField
+                value={values.profile.resume_url}
+                onChange={(url) => setProfile("resume_url", url)}
+              />
+            </Field>
+          </DetailSection>
+        </div>
+      </EditorTab>
+
+      <EditorTab value="links">
+        <div className="max-w-2xl px-4 sm:px-6">
+          <DetailSection title="Social links" note="footer, home and About">
+            <Rows
+              items={values.social_links}
+              blank={{ label: "", url: "", icon: undefined }}
+              onChange={(social_links) => setValues((v) => ({ ...v, social_links }))}
+              addLabel="Add link"
+              wrap
+              render={(link, update) => (
+                <>
+                  <Input
+                    aria-label="Label"
+                    value={link.label}
+                    placeholder="Label"
+                    onChange={(e) => update({ label: e.target.value })}
+                    className="w-full sm:w-28"
+                  />
+                  <Input
+                    aria-label="URL"
+                    value={link.url}
+                    placeholder="https://…"
+                    onChange={(e) => update({ url: e.target.value })}
+                    className="min-w-0 flex-1"
+                  />
+                  <Select
+                    value={link.icon ?? "none"}
+                    onValueChange={(icon) =>
+                      update({ icon: icon === "none" ? undefined : icon })
+                    }
+                  >
+                    <SelectTrigger aria-label="Icon" className="w-28">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ICON_OPTIONS.map((icon) => (
+                        <SelectItem key={icon} value={icon}>
+                          {icon}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
+            />
+          </DetailSection>
+        </div>
+      </EditorTab>
+
+      <EditorTab value="seo">
+        <div className="max-w-2xl px-4 sm:px-6">
+          <SeoFields
+            seo={values.seo}
+            onChange={(seo) => setValues((v) => ({ ...v, seo }))}
           />
         </div>
-        <div className="grid gap-2">
-          <Label>
-            Resume{" "}
-            <span className="font-normal text-muted-foreground">
-              (PDF — the About page shows a download button when set)
-            </span>
-          </Label>
-          <ResumeUploadField
-            value={values.resume_url}
-            onChange={(url) => set("resume_url", url)}
-          />
-        </div>
-        <div>
-          <Button size="sm" disabled={pending} onClick={saveProfile}>
-            {pending ? <Spinner /> : null} Save profile
-          </Button>
-        </div>
-      </div>
-    </section>
+      </EditorTab>
+    </EditorShell>
   );
 }
 
 const ICON_OPTIONS = ["github", "linkedin", "x", "mail", "none"] as const;
 
-export function SocialLinksForm({ initial }: { initial: SocialLink[] }) {
-  const [links, setLinks] = React.useState<SocialLink[]>(initial);
-  const { pending, save } = useSave();
-
-  function update(index: number, patch: Partial<SocialLink>) {
-    setLinks((all) =>
-      all.map((link, i) => (i === index ? { ...link, ...patch } : link)),
-    );
-  }
-
+/**
+ * An editable list: one row per item with move up/down and remove, and an
+ * add button. Used for facts, the timeline and social links.
+ */
+function Rows<T>({
+  items,
+  blank,
+  max,
+  onChange,
+  render,
+  addLabel,
+  addAtTop = false,
+  wrap = false,
+}: {
+  items: T[];
+  blank: T;
+  max?: number;
+  onChange: (items: T[]) => void;
+  render: (item: T, update: (patch: Partial<T>) => void) => React.ReactNode;
+  addLabel: string;
+  addAtTop?: boolean;
+  wrap?: boolean;
+}) {
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= items.length) return;
+    const next = [...items];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    onChange(next);
+  };
+  const full = max !== undefined && items.length >= max;
+  const add = (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={full}
+      onClick={() => onChange(addAtTop ? [blank, ...items] : [...items, blank])}
+      className="self-start"
+    >
+      <Plus /> {addLabel}
+    </Button>
+  );
   return (
-    <section className="admin-rise rounded-lg border border-border/70 bg-card/70 p-5">
-      <h2 className="font-mono text-[11px] font-medium tracking-wider uppercase">Social links</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Shown in the footer, hero, and about page.
-      </p>
-      <div className="mt-4 space-y-3">
-        {links.map((link, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2">
-            <GripVertical className="hidden size-4 shrink-0 text-muted-foreground sm:block" />
-            <Input
-              value={link.label}
-              placeholder="Label"
-              className="w-full sm:w-32"
-              onChange={(e) => update(i, { label: e.target.value })}
-            />
-            <Input
-              value={link.url}
-              placeholder="https://…"
-              className="w-full sm:flex-1"
-              onChange={(e) => update(i, { url: e.target.value })}
-            />
-            <Select
-              value={link.icon ?? "none"}
-              onValueChange={(icon) =>
-                update(i, { icon: icon === "none" ? undefined : icon })
-              }
-            >
-              <SelectTrigger className="flex-1 sm:w-32 sm:flex-none">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ICON_OPTIONS.map((icon) => (
-                  <SelectItem key={icon} value={icon}>
-                    {icon}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+    <div className="flex flex-col gap-2">
+      {addAtTop ? add : null}
+      {items.map((item, i) => (
+        <div
+          key={i}
+          className={cn("flex items-start gap-2", wrap && "max-sm:flex-wrap")}
+        >
+          {render(item, (patch) =>
+            onChange(items.map((it, j) => (j === i ? { ...it, ...patch } : it))),
+          )}
+          <div className="flex shrink-0 items-center">
             <Button
               variant="ghost"
-              size="sm"
-              aria-label="Remove link"
-              className="shrink-0"
-              onClick={() => setLinks((all) => all.filter((_, j) => j !== i))}
+              size="icon"
+              aria-label="Move up"
+              disabled={i === 0}
+              onClick={() => move(i, i - 1)}
+              className="size-9 max-sm:hidden"
             >
-              <X className="size-4" />
+              <ArrowUp />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Move down"
+              disabled={i === items.length - 1}
+              onClick={() => move(i, i + 1)}
+              className="size-9 max-sm:hidden"
+            >
+              <ArrowDown />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Remove"
+              onClick={() => onChange(items.filter((_, j) => j !== i))}
+              className="size-9"
+            >
+              <X />
             </Button>
           </div>
-        ))}
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              setLinks((all) => [
-                ...all,
-                { label: "", url: "", icon: undefined },
-              ])
-            }
-          >
-            <Plus className="size-4" /> Add link
-          </Button>
-          <Button
-            size="sm"
-            disabled={pending}
-            onClick={() =>
-              save({
-                key: "social_links",
-                value: links.filter((l) => l.label && l.url),
-              })
-            }
-          >
-            {pending ? <Spinner /> : null} Save links
-          </Button>
         </div>
-      </div>
-    </section>
-  );
-}
-
-export function SeoSettingsForm({ initial }: { initial: SeoSettings }) {
-  const [values, setValues] = React.useState(initial);
-  const { pending, save } = useSave();
-
-  function set<K extends keyof SeoSettings>(key: K, value: string) {
-    setValues((v) => ({ ...v, [key]: value }));
-  }
-
-  return (
-    <section className="admin-rise rounded-lg border border-border/70 bg-card/70 p-5">
-      <h2 className="font-mono text-[11px] font-medium tracking-wider uppercase">SEO</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Default metadata for every page.
-      </p>
-      <div className="mt-4 grid gap-4">
-        <div className="grid gap-2 sm:grid-cols-2 sm:gap-4">
-          <div className="grid gap-2">
-            <Label>Default title</Label>
-            <Input
-              value={values.default_title}
-              onChange={(e) => set("default_title", e.target.value)}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label>Title template</Label>
-            <Input
-              value={values.title_template}
-              onChange={(e) => set("title_template", e.target.value)}
-              placeholder="%s · glyn.dev"
-              className="font-mono"
-            />
-          </div>
-        </div>
-        <div className="grid gap-2">
-          <Label>Description</Label>
-          <Textarea
-            value={values.description}
-            onChange={(e) => set("description", e.target.value)}
-            rows={2}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label>Canonical URL</Label>
-          <Input
-            value={values.url}
-            onChange={(e) => set("url", e.target.value)}
-            className="font-mono"
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <span className="font-mono text-[11px] text-muted-foreground uppercase">
-            Search result preview
-          </span>
-          <div className="rounded-md border border-border/70 bg-background p-3">
-            <p className="truncate font-mono text-xs text-muted-foreground">
-              {values.url.replace(/^https?:\/\//, "") || "glyn.dev"}
-            </p>
-            <p className="mt-0.5 truncate text-[17px] text-[#1a0dab] dark:text-[#8ab4f8]">
-              {values.default_title || "Untitled"}
-            </p>
-            <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
-              {values.description || "No description."}
-            </p>
-            <p className="mt-2 font-mono text-[11px] text-muted-foreground">
-              a post&apos;s tab reads:{" "}
-              <span className="text-foreground">
-                {(values.title_template || "%s").replace("%s", "Post title")}
-              </span>
-            </p>
-          </div>
-        </div>
-        <div>
-          <Button
-            size="sm"
-            disabled={pending}
-            onClick={() => save({ key: "seo", value: values })}
-          >
-            {pending ? <Spinner /> : null} Save SEO
-          </Button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** About · Links · SEO, one form at a time. All three stay mounted so a
- * half-edited tab keeps its changes when you look at another. */
-export function SettingsTabs({
-  about,
-  links,
-  seo,
-}: {
-  about: React.ReactNode;
-  links: React.ReactNode;
-  seo: React.ReactNode;
-}) {
-  const [tab, setTab] = React.useState<"about" | "links" | "seo">("about");
-  return (
-    <div>
-      <Segmented
-        className="flex w-full sm:inline-flex sm:w-auto [&>button]:flex-1"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "about", label: "About" },
-          { value: "links", label: "Links" },
-          { value: "seo", label: "SEO" },
-        ]}
-      />
-      <div className="mt-5">
-        <div hidden={tab !== "about"}>{about}</div>
-        <div hidden={tab !== "links"}>{links}</div>
-        <div hidden={tab !== "seo"}>{seo}</div>
-      </div>
+      ))}
+      {addAtTop ? null : add}
     </div>
   );
 }
+
+function SeoFields({
+  seo,
+  onChange,
+}: {
+  seo: SeoSettings;
+  onChange: (seo: SeoSettings) => void;
+}) {
+  const set = (key: keyof SeoSettings, value: string) => onChange({ ...seo, [key]: value });
+  return (
+    <>
+      <DetailSection title="Defaults" note="every page">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Default title">
+            <Input
+              value={seo.default_title}
+              onChange={(e) => set("default_title", e.target.value)}
+            />
+          </Field>
+          <Field label="Title template">
+            <Input
+              value={seo.title_template}
+              placeholder="%s · glyn.dev"
+              onChange={(e) => set("title_template", e.target.value)}
+              className="font-mono"
+            />
+          </Field>
+        </div>
+        <Field label="Description">
+          <Textarea
+            value={seo.description}
+            onChange={(e) => set("description", e.target.value)}
+            rows={2}
+          />
+        </Field>
+        <Field label="Canonical URL">
+          <Input
+            value={seo.url}
+            onChange={(e) => set("url", e.target.value)}
+            className="font-mono"
+          />
+        </Field>
+      </DetailSection>
+      <DetailSection title="Search result preview">
+        <div className="rounded-md border border-border/70 bg-background p-3">
+          <p className="truncate font-mono text-xs text-muted-foreground">
+            {seo.url.replace(/^https?:\/\//, "") || "glyn.dev"}
+          </p>
+          <p className="mt-0.5 truncate text-[17px] text-[#1a0dab] dark:text-[#8ab4f8]">
+            {seo.default_title || "Untitled"}
+          </p>
+          <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+            {seo.description || "No description."}
+          </p>
+          <p className="mt-2 font-mono text-[11px] text-muted-foreground">
+            a post&apos;s tab reads:{" "}
+            <span className="text-foreground">
+              {(seo.title_template || "%s").replace("%s", "Post title")}
+            </span>
+          </p>
+        </div>
+      </DetailSection>
+    </>
+  );
+}
+
+export type { ProfileFact, TimelineEntry };
