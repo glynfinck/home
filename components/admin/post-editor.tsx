@@ -17,6 +17,7 @@ import {
   Segmented,
   useLocalDraft,
   useShortcuts,
+  useTabParam,
   useUnsavedGuard,
 } from "@/components/admin/editor-shell";
 import {
@@ -80,7 +81,7 @@ export function PostEditor({
   const [values, setValues] = React.useState<PostFormValues>(initial);
   const [saved, setSaved] = React.useState<PostFormValues>(initial);
   const [slugTouched, setSlugTouched] = React.useState(Boolean(initial.id));
-  const [tab, setTab] = React.useState<Tab>("write");
+  const [tab, setTab] = useTabParam(TABS.map((t) => t.value), "write");
   const [mode, setMode] = React.useState<WriterMode>("split");
   const [pending, startTransition] = React.useTransition();
 
@@ -113,7 +114,7 @@ export function PostEditor({
       setValues(next);
       setSaved(next);
       toast.success(next.status === "published" ? "Post updated" : "Draft saved");
-      if (!next.id && result.id) router.replace(`/admin/posts/${result.id}`);
+      if (!next.id && result.id) router.replace(`/admin/posts/${result.id}${window.location.search}`);
       else router.refresh();
     });
   }
@@ -128,6 +129,7 @@ export function PostEditor({
   const published = saved.status === "published";
   const slugChanged = published && values.slug !== saved.slug;
   const primary = published ? "Update post" : values.status === "published" ? "Publish" : "Save draft";
+  const primaryShort = published ? "Update" : values.status === "published" ? "Publish" : "Save";
 
   const startFromPaper =
     !saved.id && papers.length > 0 && !values.title && !values.content ? (
@@ -169,7 +171,6 @@ export function PostEditor({
         <EditorHeader
           backHref="/admin/posts"
           backLabel="posts"
-          title={values.title || "Untitled post"}
           address={values.slug || "new"}
           status={saved.id ? saved.status : "draft"}
           dirty={dirty}
@@ -179,6 +180,7 @@ export function PostEditor({
           onSave={() => save()}
           saving={pending}
           saveLabel={primary}
+          saveShortLabel={primaryShort}
         />
       }
       toolbar={

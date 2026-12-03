@@ -23,6 +23,7 @@ import {
   Segmented,
   useLocalDraft,
   useShortcuts,
+  useTabParam,
   useUnsavedGuard,
 } from "@/components/admin/editor-shell";
 import {
@@ -77,7 +78,7 @@ export function ProjectEditor({
   const [values, setValues] = React.useState(initial);
   const [saved, setSaved] = React.useState(initial);
   const [slugTouched, setSlugTouched] = React.useState(Boolean(initial.id));
-  const [tab, setTab] = React.useState<Tab>("card");
+  const [tab, setTab] = useTabParam(TABS.map((t) => t.value), "card");
   const [mode, setMode] = React.useState<WriterMode>("split");
   const [pending, startTransition] = React.useTransition();
 
@@ -112,7 +113,7 @@ export function ProjectEditor({
       }
       setSaved(next);
       toast.success("Project saved");
-      if (!next.id && result.id) router.replace(`/admin/projects/${result.id}`);
+      if (!next.id && result.id) router.replace(`/admin/projects/${result.id}${window.location.search}`);
       else router.refresh();
     });
   }
@@ -148,7 +149,6 @@ export function ProjectEditor({
         <EditorHeader
           backHref="/admin/projects"
           backLabel="projects"
-          title={values.title || "Untitled project"}
           address={values.slug || "new"}
           status={saved.id ? saved.status : "draft"}
           dirty={dirty}

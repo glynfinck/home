@@ -15,6 +15,7 @@ import {
   Field,
   Segmented,
   useShortcuts,
+  useTabParam,
   useUnsavedGuard,
 } from "@/components/admin/editor-shell";
 import { Button } from "@/components/ui/button";
@@ -79,7 +80,7 @@ export function DatasetEditor({
   const router = useRouter();
   const [values, setValues] = React.useState<DatasetInput>(initial);
   const [saved, setSaved] = React.useState<DatasetInput>(initial);
-  const [tab, setTab] = React.useState<Tab>(initial.id ? "data" : "details");
+  const [tab, setTab] = useTabParam<Tab>(["data", "import", "details"], initial.id ? "data" : "details");
   const [slugTouched, setSlugTouched] = React.useState(Boolean(initial.slug));
   const [pending, startTransition] = React.useTransition();
   const [draft, setDraft] = React.useState<ImportDraft | null>(null);
@@ -103,7 +104,7 @@ export function DatasetEditor({
       }
       setSaved(next);
       toast.success("Dataset saved");
-      if (!next.id && result.id) router.replace(`/admin/datasets/${result.id}`);
+      if (!next.id && result.id) router.replace(`/admin/datasets/${result.id}${window.location.search}`);
       else router.refresh();
     });
   }
@@ -212,7 +213,6 @@ export function DatasetEditor({
         <EditorHeader
           backHref="/admin/datasets"
           backLabel="datasets"
-          title={values.name || "Untitled dataset"}
           address={values.slug || "new"}
           status={saved.id ? saved.status : "draft"}
           dirty={dirty}
