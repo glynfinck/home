@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-export function StatusBadge({ status }: { status: string }) {
+export function StatusBadge({ status, className }: { status: string; className?: string }) {
   return (
     <Badge
       variant="outline"
@@ -10,6 +10,7 @@ export function StatusBadge({ status }: { status: string }) {
         status === "published" && "border-brand/40 text-brand",
         status === "draft" && "text-muted-foreground",
         status === "archived" && "border-border text-muted-foreground line-through",
+        className,
       )}
     >
       {status}

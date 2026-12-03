@@ -1,40 +1,35 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ExternalLink, PanelRight } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { Spinner } from "@/components/ui/spinner";
 import { DeleteButton } from "@/components/admin/delete-button";
 import {
   CharCount,
   DetailSection,
   DraftBanner,
-  EditorBar,
-  EditorFrame,
+  EditorHeader,
+  EditorShell,
+  EditorTab,
   Segmented,
   useLocalDraft,
   useShortcuts,
   useUnsavedGuard,
 } from "@/components/admin/editor-shell";
-import { MdxWriter, wordCount, type WriterMode } from "@/components/admin/mdx-writer";
+import {
+  MdxToolbar,
+  MdxWriter,
+  useMdxWriter,
+  wordCount,
+  type WriterMode,
+} from "@/components/admin/mdx-writer";
 import { TagPicker, type TagOption } from "@/components/admin/tag-picker";
 import { ImageUploadField } from "@/components/admin/upload-fields";
 import { deletePost, upsertPost, type PostInput } from "@/lib/actions/admin";
 import { slugify } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 type Option = { id: string; slug: string; title: string; abstract?: string };
 
@@ -52,15 +47,21 @@ type PostFormValues = {
   paperIds: string[];
 };
 
-type View = WriterMode | "details";
+type Tab = "write" | "card" | "settings";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "write", label: "Write" },
+  { value: "card", label: "Card & sharing" },
+  { value: "settings", label: "Settings" },
+];
 
 const EXCERPT_MAX = 280;
 
 /**
- * The post editor is a writing screen. Title and excerpt sit inline above the
- * MDX, the rendered preview sits beside it on a laptop, and everything that
- * isn't the words (publishing, URL, cover, tags, research) lives in a Details
- * drawer, which is a tab of its own on a phone.
+ * The post editor is a writing screen. Title and excerpt sit at the top of
+ * the source and scroll away with it, with the rendered preview beside it on
+ * a laptop. What isn't the words lives on two more tabs: how the post looks
+ * as a card and a shared link, and publishing.
  */
 export function PostEditor({
   initial,
@@ -79,8 +80,8 @@ export function PostEditor({
   const [values, setValues] = React.useState<PostFormValues>(initial);
   const [saved, setSaved] = React.useState<PostFormValues>(initial);
   const [slugTouched, setSlugTouched] = React.useState(Boolean(initial.id));
-  const [view, setView] = React.useState<View>("split");
-  const [drawer, setDrawer] = React.useState(false);
+  const [tab, setTab] = React.useState<Tab>("write");
+  const [mode, setMode] = React.useState<WriterMode>("split");
   const [pending, startTransition] = React.useTransition();
 
   const dirty = JSON.stringify(values) !== JSON.stringify(saved);
@@ -90,6 +91,17 @@ export function PostEditor({
   function set<K extends keyof PostFormValues>(key: K, value: PostFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }));
   }
+
+  const paperOptions = React.useMemo(
+    () => papers.map((p) => ({ slug: p.slug, title: p.title })),
+    [papers],
+  );
+  const writer = useMdxWriter({
+    value: values.content,
+    onChange: (content) => set("content", content),
+    charts,
+    papers: paperOptions,
+  });
 
   function save(next: PostFormValues = values) {
     startTransition(async () => {
@@ -108,8 +120,7 @@ export function PostEditor({
 
   useShortcuts({
     s: () => save(),
-    "\\": () => setView((v) => (v === "split" ? "write" : "split")),
-    ".": () => setDrawer((open) => !open),
+    "\\": () => setMode((m) => (m === "split" ? "write" : "split")),
   });
 
   const words = wordCount(values.content);
@@ -118,196 +129,158 @@ export function PostEditor({
   const slugChanged = published && values.slug !== saved.slug;
   const primary = published ? "Update post" : values.status === "published" ? "Publish" : "Save draft";
 
-  const details = (
-    <PostDetails
-      values={values}
-      set={set}
-      setSlugTouched={setSlugTouched}
-      slugChanged={slugChanged}
-      minutes={minutes}
-      papers={papers}
-      tagOptions={tagOptions}
-      stackOptions={stackOptions}
-    />
-  );
+  const startFromPaper =
+    !saved.id && papers.length > 0 && !values.title && !values.content ? (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/70 bg-brand/5 px-4 py-2.5 sm:px-6">
+        <span className="font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+          Start from a paper
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {papers.slice(0, 4).map((paper) => (
+            <button
+              key={paper.id}
+              type="button"
+              onClick={() =>
+                setValues((v) => ({
+                  ...v,
+                  title: paper.title,
+                  slug: slugify(paper.title),
+                  excerpt: (paper.abstract ?? "").slice(0, EXCERPT_MAX),
+                  paperIds: [paper.id],
+                  content: `What the paper set out to do, in a paragraph.\n\n## What it found\n\n## What I'd do differently\n\n<PaperCard slug="${paper.slug}" />\n`,
+                }))
+              }
+              className="max-w-64 truncate rounded-full border border-border/70 bg-background px-2.5 py-1 text-xs hover:border-brand hover:text-brand"
+            >
+              {paper.title}
+            </button>
+          ))}
+        </div>
+      </div>
+    ) : null;
 
   return (
-    <EditorFrame>
-      <EditorBar
-        backHref="/admin/posts"
-        backLabel="posts"
-        status={saved.id ? saved.status : "draft"}
-        dirty={dirty}
-        savedNote={saved.id ? "saved" : "not saved yet"}
-      >
-        {/* Laptop: Write | Split | Preview, plus a Details drawer.
-            Phone: Write | Preview | Details as tabs. */}
-        <Segmented
-          className="hidden lg:inline-flex"
-          value={view === "details" ? "split" : view}
-          onChange={setView}
-          options={[
-            { value: "write", label: "Write" },
-            { value: "split", label: "Split" },
-            { value: "preview", label: "Preview" },
-          ]}
+    <EditorShell
+      label="Post editor"
+      tabs={TABS}
+      tab={tab}
+      onTabChange={setTab}
+      header={
+        <EditorHeader
+          backHref="/admin/posts"
+          backLabel="posts"
+          title={values.title || "Untitled post"}
+          address={values.slug || "new"}
+          status={saved.id ? saved.status : "draft"}
+          dirty={dirty}
+          savedNote={saved.id ? "saved" : "not saved yet"}
+          viewHref={saved.id ? `/admin/posts/${saved.id}/preview` : undefined}
+          viewLabel="Preview page"
+          onSave={() => save()}
+          saving={pending}
+          saveLabel={primary}
         />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="hidden lg:inline-flex"
-          onClick={() => setDrawer(true)}
-        >
-          <PanelRight className="size-4" /> Details
-        </Button>
-        {saved.id ? (
-          <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex">
-            <Link href={`/admin/posts/${saved.id}/preview`} target="_blank">
-              <ExternalLink className="size-4" /> Page
-            </Link>
-          </Button>
-        ) : null}
-        <Button size="sm" onClick={() => save()} disabled={pending}>
-          {pending ? <Spinner /> : null} {primary}
-        </Button>
-      </EditorBar>
-
-      <div className="border-b border-border/70 px-4 py-2 lg:hidden">
-        <Segmented
-          className="flex w-full [&>button]:flex-1"
-          value={view === "split" ? "write" : view}
-          onChange={setView}
-          options={[
-            { value: "write", label: "Write" },
-            { value: "preview", label: "Preview" },
-            { value: "details", label: "Details" },
-          ]}
-        />
-      </div>
-
-      <DraftBanner draft={draft} onRestore={setValues} />
-
-      {!saved.id && papers.length > 0 && !values.title && !values.content ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/70 bg-brand/5 px-4 py-2.5 sm:px-6">
-          <span className="font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-            Start from a paper
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {papers.slice(0, 4).map((paper) => (
-              <button
-                key={paper.id}
-                type="button"
-                onClick={() =>
-                  setValues((v) => ({
-                    ...v,
-                    title: paper.title,
-                    slug: slugify(paper.title),
-                    excerpt: (paper.abstract ?? "").slice(0, EXCERPT_MAX),
-                    paperIds: [paper.id],
-                    content: `What the paper set out to do, in a paragraph.\n\n## What it found\n\n## What I'd do differently\n\n<PaperCard slug="${paper.slug}" />\n`,
-                  }))
-                }
-                className="max-w-64 truncate rounded-full border border-border/70 bg-background px-2.5 py-1 text-xs hover:border-brand hover:text-brand"
-              >
-                {paper.title}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {view === "details" ? (
-        <div className="bg-card px-4 sm:px-6 lg:hidden">{details}</div>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col bg-card/40">
-          {view !== "preview" ? (
-            <div className="px-4 pt-6 pb-4 sm:px-6">
-              <textarea
-                aria-label="Title"
-                rows={1}
-                value={values.title}
-                placeholder="Title"
-                onChange={(e) => {
-                  set("title", e.target.value);
-                  if (!slugTouched) set("slug", slugify(e.target.value));
-                }}
-                className="field-sizing-content w-full resize-none bg-transparent font-serif text-[28px] leading-tight font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50 sm:text-[32px]"
-              />
-              <div className="mt-2 flex items-start gap-3">
-                <textarea
-                  aria-label="Excerpt"
-                  rows={2}
-                  value={values.excerpt}
-                  placeholder="One or two sentences for the card, search results and link previews."
-                  onChange={(e) => set("excerpt", e.target.value)}
-                  className="field-sizing-content min-h-12 flex-1 resize-none bg-transparent font-serif text-[15px] leading-relaxed text-muted-foreground italic outline-none placeholder:text-muted-foreground/50"
-                />
-                <CharCount value={values.excerpt} max={EXCERPT_MAX} />
-              </div>
-            </div>
-          ) : null}
-          <MdxWriter
-            className="flex-1"
-            value={values.content}
-            onChange={(content) => set("content", content)}
-            mode={view}
-            charts={charts}
-            papers={papers.map((p) => ({ slug: p.slug, title: p.title }))}
-            placeholder={"Start writing. Type / at the start of a line to insert a chart, figure or paper."}
-            previewHeader={
-              <>
-                <h1 className="font-serif text-3xl font-semibold tracking-tight">
-                  {values.title || "Untitled"}
-                </h1>
-                {values.excerpt ? (
-                  <p className="mt-2 mb-6 font-serif text-muted-foreground italic">{values.excerpt}</p>
-                ) : null}
-              </>
-            }
+      }
+      toolbar={
+        tab === "write" ? (
+          <MdxToolbar
+            writer={writer}
+            mode={mode}
+            onModeChange={setMode}
+            meta={`${words.toLocaleString("en-US")} words · ${minutes} min read`}
           />
-          <div className="sticky bottom-0 flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-t border-border/70 bg-card px-4 py-2 font-mono text-[11px] text-muted-foreground sm:px-6">
-            <span>{words.toLocaleString("en-US")} words</span>
-            <span>{minutes} min read</span>
-            <span className="ml-auto hidden lg:inline">⌘S save · ⌘\ preview · ⌘. details</span>
-          </div>
-        </div>
-      )}
+        ) : null
+      }
+      notice={<DraftBanner draft={draft} onRestore={setValues} />}
+    >
+      <EditorTab value="write" scroll={false}>
+        <MdxWriter
+          writer={writer}
+          mode={mode}
+          placeholder={"Start writing. Type / at the start of a line to insert a chart, figure or paper."}
+          sourceHeader={
+            <>
+              {startFromPaper}
+              <div className="px-4 pt-6 pb-2 sm:px-6">
+                <textarea
+                  aria-label="Title"
+                  rows={1}
+                  value={values.title}
+                  placeholder="Title"
+                  onChange={(e) => {
+                    set("title", e.target.value);
+                    if (!slugTouched) set("slug", slugify(e.target.value));
+                  }}
+                  className="field-sizing-content w-full resize-none bg-transparent font-serif text-[28px] leading-tight font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50 sm:text-[32px]"
+                />
+                <div className="mt-2 flex items-start gap-3">
+                  <textarea
+                    aria-label="Excerpt"
+                    rows={2}
+                    value={values.excerpt}
+                    placeholder="One or two sentences for the card, search results and link previews."
+                    onChange={(e) => set("excerpt", e.target.value)}
+                    className="field-sizing-content min-h-12 flex-1 resize-none bg-transparent font-serif text-[15px] leading-relaxed text-muted-foreground italic outline-none placeholder:text-muted-foreground/50"
+                  />
+                  <CharCount value={values.excerpt} max={EXCERPT_MAX} />
+                </div>
+              </div>
+            </>
+          }
+          previewHeader={
+            <>
+              <h1 className="font-serif text-3xl font-semibold tracking-tight">
+                {values.title || "Untitled"}
+              </h1>
+              {values.excerpt ? (
+                <p className="mt-2 mb-6 font-serif text-muted-foreground italic">{values.excerpt}</p>
+              ) : null}
+            </>
+          }
+        />
+      </EditorTab>
 
-      {/* Laptop drawer */}
-      <Sheet open={drawer} onOpenChange={setDrawer}>
-        <SheetContent side="right" className="w-[400px] gap-0 sm:max-w-[400px]">
-          <SheetHeader className="border-b border-border/70 px-5 py-3">
-            <SheetTitle className="font-mono text-[11px] font-normal tracking-wider text-muted-foreground uppercase">
-              Post details
-            </SheetTitle>
-            <SheetDescription className="sr-only">Slug, tags, cover and publishing.</SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5">{details}</div>
-        </SheetContent>
-      </Sheet>
-    </EditorFrame>
+      <EditorTab value="card">
+        <div className="max-w-2xl px-4 sm:px-6">
+          <PostCardFields
+            values={values}
+            set={set}
+            minutes={minutes}
+            tagOptions={tagOptions}
+            stackOptions={stackOptions}
+          />
+        </div>
+      </EditorTab>
+
+      <EditorTab value="settings">
+        <div className="max-w-2xl px-4 sm:px-6">
+          <PostSettings
+            values={values}
+            set={set}
+            setSlugTouched={setSlugTouched}
+            slugChanged={slugChanged}
+            papers={papers}
+          />
+        </div>
+      </EditorTab>
+    </EditorShell>
   );
 }
 
-function PostDetails({
+type SetField = <K extends keyof PostFormValues>(key: K, value: PostFormValues[K]) => void;
+
+function PostSettings({
   values,
   set,
   setSlugTouched,
   slugChanged,
-  minutes,
   papers,
-  tagOptions,
-  stackOptions,
 }: {
   values: PostFormValues;
-  set: <K extends keyof PostFormValues>(key: K, value: PostFormValues[K]) => void;
+  set: SetField;
   setSlugTouched: (touched: boolean) => void;
   slugChanged: boolean;
-  minutes: number;
   papers: Option[];
-  tagOptions: TagOption[];
-  stackOptions: TagOption[];
 }) {
   const date = values.published_at ? values.published_at.slice(0, 10) : "";
   return (
@@ -361,6 +334,59 @@ function PostDetails({
         </label>
       </DetailSection>
 
+      {papers.length > 0 ? (
+        <DetailSection title="Research" note="paper cards at the end">
+          {papers.map((paper) => (
+            <label key={paper.id} className="flex items-start gap-2.5 text-sm">
+              <Checkbox
+                className="mt-0.5"
+                checked={values.paperIds.includes(paper.id)}
+                onCheckedChange={(checked) =>
+                  set(
+                    "paperIds",
+                    checked
+                      ? [...values.paperIds, paper.id]
+                      : values.paperIds.filter((id) => id !== paper.id),
+                  )
+                }
+              />
+              {paper.title}
+            </label>
+          ))}
+        </DetailSection>
+      ) : null}
+
+      {values.id ? (
+        <DetailSection title="Danger zone">
+          <div className="self-start">
+            <DeleteButton
+              label="Post"
+              description="The post and its comments will be permanently deleted."
+              action={() => deletePost(values.id!)}
+              redirectTo="/admin/posts"
+            />
+          </div>
+        </DetailSection>
+      ) : null}
+    </div>
+  );
+}
+
+function PostCardFields({
+  values,
+  set,
+  minutes,
+  tagOptions,
+  stackOptions,
+}: {
+  values: PostFormValues;
+  set: SetField;
+  minutes: number;
+  tagOptions: TagOption[];
+  stackOptions: TagOption[];
+}) {
+  return (
+    <div>
       <DetailSection title="Card and share preview" note="how the link looks">
         <div className="overflow-hidden rounded-lg border border-border/70 bg-background">
           <div
@@ -403,40 +429,6 @@ function PostDetails({
         </div>
       </DetailSection>
 
-      {papers.length > 0 ? (
-        <DetailSection title="Research" note="paper cards at the end">
-          {papers.map((paper) => (
-            <label key={paper.id} className="flex items-start gap-2.5 text-sm">
-              <Checkbox
-                className="mt-0.5"
-                checked={values.paperIds.includes(paper.id)}
-                onCheckedChange={(checked) =>
-                  set(
-                    "paperIds",
-                    checked
-                      ? [...values.paperIds, paper.id]
-                      : values.paperIds.filter((id) => id !== paper.id),
-                  )
-                }
-              />
-              {paper.title}
-            </label>
-          ))}
-        </DetailSection>
-      ) : null}
-
-      {values.id ? (
-        <DetailSection title="Danger zone">
-          <div className={cn("self-start")}>
-            <DeleteButton
-              label="Post"
-              description="The post and its comments will be permanently deleted."
-              action={() => deletePost(values.id!)}
-              redirectTo="/admin/posts"
-            />
-          </div>
-        </DetailSection>
-      ) : null}
     </div>
   );
 }

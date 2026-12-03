@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -16,20 +15,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
 import { DeleteButton } from "@/components/admin/delete-button";
 import {
   DetailSection,
   DraftBanner,
-  EditorBar,
-  EditorFrame,
+  EditorHeader,
+  EditorShell,
+  EditorTab,
   Field,
   Segmented,
   useLocalDraft,
   useShortcuts,
   useUnsavedGuard,
 } from "@/components/admin/editor-shell";
-import { MdxWriter, type WriterMode } from "@/components/admin/mdx-writer";
+import {
+  MdxToolbar,
+  MdxWriter,
+  useMdxWriter,
+  wordCount,
+  type WriterMode,
+} from "@/components/admin/mdx-writer";
 import { TagPicker, type TagOption } from "@/components/admin/tag-picker";
 import { PdfUploadField } from "@/components/admin/upload-fields";
 import { Highlights } from "@/components/site/highlights";
@@ -42,11 +47,18 @@ import { slugify } from "@/lib/format";
 import { MAX_HIGHLIGHTS, type Highlight } from "@/lib/highlights";
 
 type PaperFormValues = Omit<PaperInput, "id"> & { id?: string };
-type Tab = "paper" | "numbers";
+type Tab = "paper" | "writeup" | "numbers" | "settings";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "paper", label: "Paper" },
+  { value: "writeup", label: "Write-up" },
+  { value: "numbers", label: "Numbers & PDF" },
+  { value: "settings", label: "Settings" },
+];
 
 /**
- * Two tabs: the words (title, abstract, web write-up) and everything else a
- * paper carries (headline numbers, the PDF, topics, publishing).
+ * A paper's tabs: the title and abstract, the optional web write-up, the
+ * headline numbers and PDF it carries, and publishing.
  */
 export function PaperEditor({
   initial,
@@ -73,6 +85,12 @@ export function PaperEditor({
     setValues((v) => ({ ...v, [key]: value }));
   }
 
+  const writer = useMdxWriter({
+    value: values.content,
+    onChange: (content) => set("content", content),
+    imagePrefix: "papers",
+  });
+
   function save() {
     const next = values;
     startTransition(async () => {
@@ -88,102 +106,82 @@ export function PaperEditor({
     });
   }
 
-  useShortcuts({ s: save });
+  useShortcuts({
+    s: save,
+    "\\": () => setMode((m) => (m === "split" ? "write" : "split")),
+  });
 
-  const tabs = [
-    { value: "paper" as const, label: "Paper" },
-    { value: "numbers" as const, label: "Numbers & PDF" },
-  ];
   const filled = values.highlights.filter((h) => h.label && h.value);
+  const words = wordCount(values.content);
 
   return (
-    <EditorFrame>
-      <EditorBar
-        backHref="/admin/research"
-        backLabel="research"
-        status={saved.id ? saved.status : "draft"}
-        dirty={dirty}
-        savedNote={saved.id ? "saved" : "not saved yet"}
-      >
-        <Segmented className="hidden sm:inline-flex" value={tab} onChange={setTab} options={tabs} />
-        {saved.id && saved.status === "published" ? (
-          <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex">
-            <Link href={`/research/${saved.slug}`} target="_blank">
-              <ExternalLink className="size-4" /> Page
-            </Link>
-          </Button>
-        ) : null}
-        <Button size="sm" onClick={save} disabled={pending}>
-          {pending ? <Spinner /> : null} Save
-        </Button>
-      </EditorBar>
-
-      <div className="border-b border-border/70 px-4 py-2 sm:hidden">
-        <Segmented className="flex w-full [&>button]:flex-1" value={tab} onChange={setTab} options={tabs} />
-      </div>
-
-      <DraftBanner draft={draft} onRestore={setValues} />
-
-      {tab === "paper" ? (
-        <div className="flex flex-1 flex-col bg-card/40">
-          <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-4 sm:px-6">
-            <textarea
-              aria-label="Title"
-              rows={1}
-              value={values.title}
-              placeholder="Paper title"
-              onChange={(e) => {
-                set("title", e.target.value);
-                if (!slugTouched) set("slug", slugify(e.target.value));
-              }}
-              className="field-sizing-content w-full resize-none bg-transparent font-serif text-[26px] leading-tight font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50 sm:text-[30px]"
-            />
-            {filled.length > 0 ? <Highlights items={filled} className="mt-4" /> : null}
-            <p className="mt-5 mb-1.5 font-mono text-[11px] text-muted-foreground uppercase">Abstract</p>
-            <Textarea
-              aria-label="Abstract"
-              rows={4}
-              value={values.abstract}
-              placeholder="Shown on the research card and at the top of the paper page."
-              onChange={(e) => set("abstract", e.target.value)}
-              className="min-h-24 resize-none font-serif text-[15px] leading-relaxed md:text-[15px]"
-            />
-          </div>
-          <div className="flex items-center justify-between gap-3 border-y border-border/70 px-4 py-2 sm:px-6">
-            <span className="font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-              Web write-up <span className="tracking-normal normal-case">· optional MDX</span>
-            </span>
-            <Segmented
-              className="hidden lg:inline-flex"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: "write", label: "Write" },
-                { value: "split", label: "Split" },
-                { value: "preview", label: "Preview" },
-              ]}
-            />
-            <Segmented
-              className="lg:hidden"
-              value={mode === "split" ? "write" : mode}
-              onChange={setMode}
-              options={[
-                { value: "write", label: "Write" },
-                { value: "preview", label: "Preview" },
-              ]}
-            />
-          </div>
-          <MdxWriter
-            className="flex-1"
-            value={values.content}
-            onChange={(content) => set("content", content)}
+    <EditorShell
+      label="Paper editor"
+      tabs={TABS}
+      tab={tab}
+      onTabChange={setTab}
+      header={
+        <EditorHeader
+          backHref="/admin/research"
+          backLabel="research"
+          title={values.title || "Untitled paper"}
+          address={values.slug || "new"}
+          status={saved.id ? saved.status : "draft"}
+          dirty={dirty}
+          savedNote={saved.id ? "saved" : "not saved yet"}
+          viewHref={saved.id && saved.status === "published" ? `/research/${saved.slug}` : undefined}
+          onSave={save}
+          saving={pending}
+        />
+      }
+      toolbar={
+        tab === "writeup" ? (
+          <MdxToolbar
+            writer={writer}
             mode={mode}
-            imagePrefix="papers"
-            placeholder="Optional. A readable version of the paper for the web page."
+            onModeChange={setMode}
+            meta={`${words.toLocaleString("en-US")} words`}
+          />
+        ) : null
+      }
+      notice={<DraftBanner draft={draft} onRestore={setValues} />}
+    >
+      <EditorTab value="paper">
+        <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-10 sm:px-6">
+          <textarea
+            aria-label="Title"
+            rows={1}
+            value={values.title}
+            placeholder="Paper title"
+            onChange={(e) => {
+              set("title", e.target.value);
+              if (!slugTouched) set("slug", slugify(e.target.value));
+            }}
+            className="field-sizing-content w-full resize-none bg-transparent font-serif text-[26px] leading-tight font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50 sm:text-[30px]"
+          />
+          {filled.length > 0 ? <Highlights items={filled} className="mt-4" /> : null}
+          <p className="mt-5 mb-1.5 font-mono text-[11px] text-muted-foreground uppercase">Abstract</p>
+          <Textarea
+            aria-label="Abstract"
+            rows={6}
+            value={values.abstract}
+            placeholder="Shown on the research card and at the top of the paper page."
+            onChange={(e) => set("abstract", e.target.value)}
+            className="min-h-32 resize-none font-serif text-[15px] leading-relaxed md:text-[15px]"
           />
         </div>
-      ) : (
-        <div className="grid flex-1 bg-card/40 lg:grid-cols-2">
+      </EditorTab>
+
+      <EditorTab value="writeup" scroll={false}>
+        <MdxWriter
+          writer={writer}
+          mode={mode}
+          placeholder="Optional. A readable version of the paper for the web page."
+        />
+      </EditorTab>
+
+      <EditorTab value="numbers">
+        <div className="grid lg:grid-cols-2">
           <div className="px-4 sm:px-6 lg:border-r lg:border-border/70">
             <DetailSection
               title="Headline numbers"
@@ -223,50 +221,55 @@ export function PaperEditor({
                 }}
               />
             </DetailSection>
-            <DetailSection
-              title="Publish"
-              note={values.published_at ? `live since ${values.published_at.slice(0, 10)}` : "not published yet"}
-            >
-              <Segmented
-                className="flex w-full [&>button]:flex-1 sm:max-w-sm"
-                value={values.status}
-                onChange={(status) => set("status", status)}
-                options={[
-                  { value: "draft", label: "Draft" },
-                  { value: "published", label: "Published" },
-                  { value: "archived", label: "Archived" },
-                ]}
-              />
-              <Field label="URL">
-                <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-sm">
-                  <span className="shrink-0 pl-3 text-muted-foreground">/research/</span>
-                  <input
-                    value={values.slug}
-                    onChange={(e) => {
-                      setSlugTouched(true);
-                      set("slug", slugify(e.target.value) || e.target.value);
-                    }}
-                    className="min-w-0 flex-1 bg-transparent py-2 pr-3 outline-none"
-                  />
-                </div>
-              </Field>
-            </DetailSection>
-            {values.id ? (
-              <DetailSection title="Danger zone">
-                <div className="self-start">
-                  <DeleteButton
-                    label="Paper"
-                    description="The paper metadata will be permanently deleted (the PDF stays in storage)."
-                    action={() => deletePaper(values.id!)}
-                    redirectTo="/admin/research"
-                  />
-                </div>
-              </DetailSection>
-            ) : null}
           </div>
         </div>
-      )}
-    </EditorFrame>
+      </EditorTab>
+
+      <EditorTab value="settings">
+        <div className="max-w-2xl px-4 sm:px-6">
+          <DetailSection
+            title="Publish"
+            note={values.published_at ? `live since ${values.published_at.slice(0, 10)}` : "not published yet"}
+          >
+            <Segmented
+              className="flex w-full [&>button]:flex-1 sm:max-w-sm"
+              value={values.status}
+              onChange={(status) => set("status", status)}
+              options={[
+                { value: "draft", label: "Draft" },
+                { value: "published", label: "Published" },
+                { value: "archived", label: "Archived" },
+              ]}
+            />
+            <Field label="URL">
+              <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-sm">
+                <span className="shrink-0 pl-3 text-muted-foreground">/research/</span>
+                <input
+                  value={values.slug}
+                  onChange={(e) => {
+                    setSlugTouched(true);
+                    set("slug", slugify(e.target.value) || e.target.value);
+                  }}
+                  className="min-w-0 flex-1 bg-transparent py-2 pr-3 outline-none"
+                />
+              </div>
+            </Field>
+          </DetailSection>
+          {values.id ? (
+            <DetailSection title="Danger zone">
+              <div className="self-start">
+                <DeleteButton
+                  label="Paper"
+                  description="The paper metadata will be permanently deleted (the PDF stays in storage)."
+                  action={() => deletePaper(values.id!)}
+                  redirectTo="/admin/research"
+                />
+              </div>
+            </DetailSection>
+          ) : null}
+        </div>
+      </EditorTab>
+    </EditorShell>
   );
 }
 

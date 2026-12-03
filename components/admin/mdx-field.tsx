@@ -71,8 +71,10 @@ export function MdxField({
         const el = textareaRef.current;
         if (!el) return;
         const cursor = before.length + inserted.length;
-        el.focus();
+        // Caret first, then focus without scrolling: focusing a re-rendered
+        // text area scrolls the page to its caret, which sits at the end.
         el.setSelectionRange(cursor, cursor);
+        el.focus({ preventScroll: true });
       });
     } catch (error) {
       toast.error("Upload failed", {

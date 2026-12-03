@@ -873,6 +873,12 @@
    The admin is the site's root shell: same type, brand and status line, plus
    a plotting grid behind the work area and a short rise-in on page content.
    `--i` staggers siblings; motion is dropped for reduced-motion users. */
+/* An admin editor (EditorShell in components/admin/editor-shell.tsx) fills
+   the work area and brings its own top row, in the admin bar's place. */
+body:has([data-editor-shell]) [data-admin-bar] {
+  display: none;
+}
+
 .admin-grid {
   background-image:
     linear-gradient(var(--admin-grid-line) 1px, transparent 1px),

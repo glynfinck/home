@@ -9,8 +9,8 @@ import { DeleteButton } from "@/components/admin/delete-button";
 import {
   DetailSection,
   DraftBanner,
-  EditorBar,
-  EditorFrame,
+  EditorHeader,
+  EditorShell,
   Field,
   Segmented,
   useLocalDraft,
@@ -27,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
 import { deleteChart, upsertChart, type ChartInput } from "@/lib/actions/charts";
 import { LABEL_EXPRESSIONS } from "@/lib/charts/expr";
 import type { ColumnDef } from "@/lib/charts/dataset";
@@ -512,34 +511,38 @@ export function ChartEditor({
   );
 
   return (
-    <EditorFrame>
-      <EditorBar
-        backHref="/admin/charts"
-        backLabel="charts"
-        status={saved.id ? saved.status : "draft"}
-        dirty={dirty}
-        savedNote={saved.id ? "saved" : "not saved yet"}
-      >
-        <Button size="sm" onClick={save} disabled={pending}>
-          {pending ? <Spinner /> : null} Save
-        </Button>
-      </EditorBar>
-
-      <div className="border-b border-border/70 px-4 py-2 lg:hidden">
-        <Segmented className="flex w-full [&>button]:flex-1" value={pane} onChange={setPane} options={panes} />
-      </div>
-
-      <DraftBanner draft={draft} onRestore={setValues} />
-
-      <div className="grid flex-1 bg-card/40 lg:grid-cols-[260px_minmax(0,1fr)_340px]">
-        <div className={(pane === "data" ? "" : "hidden ") + "lg:block lg:border-r lg:border-border/70"}>
+    <EditorShell
+      label="Chart editor"
+      tabs={panes}
+      tab={pane}
+      onTabChange={setPane}
+      tabRowClassName="lg:hidden"
+      header={
+        <EditorHeader
+          backHref="/admin/charts"
+          backLabel="charts"
+          title={values.title || "Untitled chart"}
+          address={values.slug || "new"}
+          status={saved.id ? saved.status : "draft"}
+          dirty={dirty}
+          savedNote={saved.id ? "saved" : "not saved yet"}
+          onSave={save}
+          saving={pending}
+        />
+      }
+      notice={<DraftBanner draft={draft} onRestore={setValues} />}
+    >
+      {/* Three panes side by side on a laptop, each scrolling on its own;
+          one at a time on a phone, picked by the tabs. */}
+      <div className="grid min-h-0 flex-1 overflow-y-auto overscroll-contain bg-card/40 lg:grid-cols-[260px_minmax(0,1fr)_340px] lg:overflow-hidden">
+        <div className={(pane === "data" ? "" : "hidden ") + "min-h-0 lg:block lg:overflow-y-auto lg:border-r lg:border-border/70"}>
           {dataPane}
         </div>
-        <div className={(pane === "chart" ? "" : "hidden ") + "min-w-0 lg:block"}>{chartPane}</div>
-        <div className={(pane === "spec" ? "" : "hidden ") + "lg:block lg:border-l lg:border-border/70"}>
+        <div className={(pane === "chart" ? "" : "hidden ") + "min-h-0 min-w-0 lg:block lg:overflow-y-auto"}>{chartPane}</div>
+        <div className={(pane === "spec" ? "" : "hidden ") + "min-h-0 lg:block lg:overflow-y-auto lg:border-l lg:border-border/70"}>
           {specPane}
         </div>
       </div>
-    </EditorFrame>
+    </EditorShell>
   );
 }

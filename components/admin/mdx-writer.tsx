@@ -1,14 +1,31 @@
 "use client";
 
 import * as React from "react";
+import { ChevronDown, Code, Link2, Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Segmented, Shortcut } from "@/components/admin/editor-shell";
 import {
   MEDIA_IMAGE_ACCEPT,
   altFromFileName,
   uploadToMediaBucket,
 } from "@/lib/media";
+import { isSlashCommand, linkText, replaceRange, wrapText } from "@/lib/text-edit";
 import { cn } from "@/lib/utils";
 
 export type WriterMode = "write" | "split" | "preview";
@@ -101,278 +118,667 @@ export function wordCount(source: string) {
   return words ? words.length : 0;
 }
 
-/**
- * The writing surface: a formatting toolbar, an insert menu for the site's
- * MDX blocks (also opened by typing `/` at the start of a line), the MDX
- * source, and the live preview beside or instead of it.
+/*
+ * The MDX writer comes in three parts so its tools can live in the editor's
+ * pinned tab row while the text scrolls underneath:
+ *
+ *   const writer = useMdxWriter({ value, onChange, imagePrefix });
+ *   <EditorShell toolbar={<MdxToolbar writer={writer} mode={mode} … />}>
+ *     <EditorTab value="write" scroll={false}>
+ *       <MdxWriter writer={writer} mode={mode} />
+ *
+ * Every insert keeps your place. The text area grows with its text inside a
+ * pane that scrolls, and after an insert the caret is set before the text
+ * area takes focus, with `preventScroll`, then only scrolled to if the insert
+ * pushed it out of view. (Focusing first made the browser scroll to where a
+ * re-rendered text area leaves its caret: the very end of the text.)
  */
-export function MdxWriter({
+
+type InsertKind = "chart" | "paper" | "figure" | "callout" | "math";
+
+export type MdxWriterApi = ReturnType<typeof useMdxWriter>;
+
+export function useMdxWriter({
   value,
   onChange,
-  mode,
+  imagePrefix = "mdx",
   charts = [],
   papers = [],
-  imagePrefix = "mdx",
-  placeholder,
-  previewHeader,
-  className,
-  sourceClassName,
 }: {
   value: string;
   onChange: (value: string) => void;
-  mode: WriterMode;
+  imagePrefix?: string;
   charts?: Option[];
   papers?: Option[];
-  imagePrefix?: string;
-  placeholder?: string;
-  previewHeader?: React.ReactNode;
-  className?: string;
-  sourceClassName?: string;
 }) {
-  const ref = React.useRef<HTMLTextAreaElement>(null);
-  const fileRef = React.useRef<HTMLInputElement>(null);
+  const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
+  const scrollerRef = React.useRef<HTMLDivElement | null>(null);
+  const fileRef = React.useRef<HTMLInputElement | null>(null);
+  // Callback refs, so the hook hands out functions rather than ref objects.
+  const bindTextarea = React.useCallback((el: HTMLTextAreaElement | null) => {
+    textareaRef.current = el;
+  }, []);
+  const bindScroller = React.useCallback((el: HTMLDivElement | null) => {
+    scrollerRef.current = el;
+  }, []);
+  const bindFile = React.useCallback((el: HTMLInputElement | null) => {
+    fileRef.current = el;
+  }, []);
   const [uploading, setUploading] = React.useState(false);
-  const [menu, setMenu] = React.useState<null | "root" | "chart" | "paper">(null);
-  const [slashAt, setSlashAt] = React.useState<number | null>(null);
+  const [insertOpen, setInsertOpen] = React.useState(false);
+  /** Where a `/` opened the insert menu: the insert replaces it. */
+  const slashAt = React.useRef<number | null>(null);
+  /** The same, kept for a figure while its upload runs. */
+  const figureAt = React.useRef<number | null>(null);
+  /** The selection to restore once the edited text is on screen. */
+  const pending = React.useRef<{ selection: [number, number]; scrollTop: number } | null>(null);
 
-  /** Replace the selection (or the pending `/`) and put the caret after. */
-  function replace(build: (selected: string) => { text: string; caret?: number }, block = false) {
-    const el = ref.current;
-    let start = el?.selectionStart ?? value.length;
-    const end = el?.selectionEnd ?? value.length;
-    if (slashAt !== null) start = slashAt;
-    const selected = value.slice(slashAt !== null ? end : start, end);
-    const before = value.slice(0, start);
-    const after = value.slice(end);
-    const { text, caret } = build(selected);
-    let lead = "";
-    let trail = "";
-    if (block) {
-      lead = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
-      trail = !after || after.startsWith("\n") ? "\n" : "\n\n";
-    }
-    const inserted = lead + text + trail;
-    onChange(before + inserted + after);
-    setSlashAt(null);
-    setMenu(null);
-    requestAnimationFrame(() => {
-      const node = ref.current;
-      if (!node) return;
-      const pos = before.length + lead.length + (caret ?? text.length);
-      node.focus();
-      node.setSelectionRange(pos, pos);
-    });
+  // Read through refs so an upload that finishes later edits the latest text.
+  const latest = React.useRef({ value, onChange });
+  React.useLayoutEffect(() => {
+    latest.current = { value, onChange };
+  });
+
+  // Runs after React has put the new text in the DOM and before it paints.
+  React.useLayoutEffect(() => {
+    const el = textareaRef.current;
+    const scroller = scrollerRef.current;
+    if (el) fitHeight(el, scroller);
+    const next = pending.current;
+    if (!el || !next) return;
+    pending.current = null;
+    if (scroller) scroller.scrollTop = next.scrollTop;
+    el.setSelectionRange(next.selection[0], next.selection[1]);
+    el.focus({ preventScroll: true });
+    if (scroller) revealCaret(el, scroller, next.selection[1]);
+  }, [value]);
+
+  /**
+   * Replaces the selection (or the `/` that opened the menu) with `text`.
+   * `build` sees the selected text, so wrapping keeps it.
+   */
+  const edit = React.useCallback(
+    (
+      build: (selected: string) => { text: string; select?: [number, number] },
+      { block = false, from }: { block?: boolean; from?: number | null } = {},
+    ) => {
+      const el = textareaRef.current;
+      const current = latest.current.value;
+      const end = el?.selectionEnd ?? current.length;
+      const anchor = from ?? slashAt.current;
+      const start = anchor ?? el?.selectionStart ?? current.length;
+      const selected = anchor !== null && anchor !== undefined ? "" : current.slice(start, end);
+      const { text, select } = build(selected);
+      const result = replaceRange(current, start, end, text, { block, select });
+      slashAt.current = null;
+      pending.current = {
+        selection: result.selection,
+        scrollTop: scrollerRef.current?.scrollTop ?? 0,
+      };
+      latest.current.onChange(result.value);
+    },
+    [],
+  );
+
+  const insertImage = React.useCallback(
+    async (file: File, from: number | null = null) => {
+      setUploading(true);
+      try {
+        const url = await uploadToMediaBucket(file, imagePrefix);
+        edit(() => ({ text: `<Figure src="${url}" alt="${altFromFileName(file.name)}" />` }), {
+          block: true,
+          from,
+        });
+      } catch (error) {
+        toast.error("Upload failed", {
+          description: error instanceof Error ? error.message : undefined,
+        });
+      } finally {
+        setUploading(false);
+      }
+    },
+    [edit, imagePrefix],
+  );
+
+  const actions = React.useMemo(
+    () => ({
+      heading: (level: 2 | 3) =>
+        edit(
+          (s) => {
+            const prefix = `${"#".repeat(level)} `;
+            const inner = s || "Heading";
+            return { text: `${prefix}${inner}`, select: [prefix.length, prefix.length + inner.length] };
+          },
+          { block: true },
+        ),
+      bold: () => edit((s) => wrapText(s, "**", "**", "bold text")),
+      italic: () => edit((s) => wrapText(s, "_", "_", "italic text")),
+      code: () => edit((s) => wrapText(s, "`", "`", "code")),
+      math: () => edit((s) => wrapText(s, "$", "$", "x")),
+      link: () => edit(linkText),
+      insert: (kind: InsertKind, slug?: string) => {
+        if (kind === "figure") {
+          figureAt.current = slashAt.current;
+          fileRef.current?.click();
+          return;
+        }
+        const text =
+          kind === "chart"
+            ? `<Chart slug="${slug}" />`
+            : kind === "paper"
+              ? `<PaperCard slug="${slug}" />`
+              : kind === "callout"
+                ? `<Callout type="info">\n  Note\n</Callout>`
+                : `$$\nx\n$$`;
+        // Select the placeholder, so typing replaces it.
+        const word = kind === "callout" ? "Note" : kind === "math" ? "x" : null;
+        const at = word ? text.indexOf(word) : -1;
+        const select: [number, number] | undefined =
+          word && at >= 0 ? [at, at + word.length] : undefined;
+        edit(() => ({ text, select }), { block: true });
+      },
+    }),
+    [edit],
+  );
+
+  /** Puts the caret back in the text without moving the page. */
+  const focus = React.useCallback(() => {
+    textareaRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const openInsert = React.useCallback((open: boolean) => {
+    setInsertOpen(open);
+    if (!open) slashAt.current = null;
+  }, []);
+
+  const textareaProps = {
+    value,
+    onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      const next = e.target.value;
+      const pos = e.target.selectionStart;
+      latest.current.onChange(next);
+      // A `/` typed at the start of a line opens the insert menu.
+      if (isSlashCommand(value, next, pos)) {
+        slashAt.current = pos - 1;
+        setInsertOpen(true);
+      }
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      const key = e.key.toLowerCase();
+      const run = key === "b" ? actions.bold : key === "i" ? actions.italic : key === "k" ? actions.link : null;
+      if (run) {
+        e.preventDefault();
+        run();
+      }
+    },
+    onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+      const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/"));
+      if (file && !uploading) {
+        e.preventDefault();
+        void insertImage(file);
+      }
+    },
+  };
+
+  const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) void insertImage(file, figureAt.current);
+    figureAt.current = null;
+    e.target.value = "";
+  };
+
+  return {
+    value,
+    charts,
+    papers,
+    uploading,
+    insertOpen,
+    openInsert,
+    actions,
+    focus,
+    textareaProps,
+    bindTextarea,
+    bindScroller,
+    bindFile,
+    onFileChange,
+  };
+}
+
+/**
+ * Grows the text area to fit its text, so the pane around it does the
+ * scrolling. Keeps the pane where it was while the height is re-measured.
+ */
+function fitHeight(el: HTMLTextAreaElement, scroller: HTMLElement | null) {
+  const top = scroller?.scrollTop ?? 0;
+  el.style.minHeight = "0px";
+  el.style.minHeight = `${el.scrollHeight}px`;
+  if (scroller) scroller.scrollTop = top;
+}
+
+const MIRRORED = [
+  "box-sizing",
+  "width",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left",
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "font-variant-ligatures",
+  "letter-spacing",
+  "line-height",
+  "tab-size",
+  "text-indent",
+  "text-transform",
+  "word-spacing",
+];
+
+/**
+ * Scrolls the pane the least it can to show the caret, if an insert pushed
+ * it out of view. The caret's line is found by laying the text out in a
+ * hidden copy of the text area.
+ */
+function revealCaret(el: HTMLTextAreaElement, scroller: HTMLElement, pos: number) {
+  const style = getComputedStyle(el);
+  const mirror = document.createElement("div");
+  for (const name of MIRRORED) mirror.style.setProperty(name, style.getPropertyValue(name));
+  mirror.style.position = "absolute";
+  mirror.style.visibility = "hidden";
+  mirror.style.top = "0";
+  mirror.style.left = "-9999px";
+  mirror.style.whiteSpace = "pre-wrap";
+  mirror.style.overflowWrap = "break-word";
+  mirror.textContent = el.value.slice(0, pos);
+  const marker = document.createElement("span");
+  marker.textContent = "​";
+  mirror.appendChild(marker);
+  document.body.appendChild(mirror);
+  const caretTop = marker.offsetTop;
+  const lineHeight = marker.offsetHeight || parseFloat(style.lineHeight) || 20;
+  mirror.remove();
+
+  const textTop = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  const top = textTop + caretTop;
+  const margin = Math.min(64, scroller.clientHeight / 4);
+  if (top < scroller.scrollTop + margin) {
+    scroller.scrollTop = Math.max(0, top - margin);
+  } else if (top + lineHeight > scroller.scrollTop + scroller.clientHeight - margin) {
+    scroller.scrollTop = top + lineHeight - scroller.clientHeight + margin;
   }
+}
 
-  const wrap = (left: string, right = left, fallback = "text") =>
-    replace((s) => ({ text: `${left}${s || fallback}${right}`, caret: left.length + (s || fallback).length }));
-  const linePrefix = (prefix: string) =>
-    replace((s) => ({ text: `${prefix}${s || "Heading"}` }), true);
+/**
+ * The writing tools, for the editor's pinned tab row: headings, inline
+ * formatting, math, the Insert menu (also opened by typing `/` at the start
+ * of a line), a word count, and Write / Split / Preview. On a phone the
+ * buttons scroll sideways and only Write and Preview are offered.
+ */
+export function MdxToolbar({
+  writer,
+  mode,
+  onModeChange,
+  meta,
+}: {
+  writer: MdxWriterApi;
+  mode: WriterMode;
+  onModeChange: (mode: WriterMode) => void;
+  /** A short note before the view switch: "412 words". */
+  meta?: React.ReactNode;
+}) {
+  const { actions, charts, papers, uploading, bindFile, onFileChange } = writer;
+  const interactedOutside = React.useRef(false);
+  const writing = mode !== "preview";
+  const wide = useWideScreen();
 
-  async function insertImage(file: File) {
-    setUploading(true);
-    try {
-      const url = await uploadToMediaBucket(file, imagePrefix);
-      replace(() => ({ text: `<Figure src="${url}" alt="${altFromFileName(file.name)}" />` }), true);
-    } catch (error) {
-      toast.error("Upload failed", {
-        description: error instanceof Error ? error.message : undefined,
-      });
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  const tool = "rounded px-2 py-1 transition-colors duration-150 hover:bg-accent hover:text-foreground";
-  const showSource = mode !== "preview";
-  const showPreview = mode !== "write";
+  const figure = (
+    <InsertAction mark="▣" title="Figure" note="upload an image (or paste one)" onSelect={() => actions.insert("figure")} />
+  );
+  const callout = (
+    <InsertAction mark="!" title="Callout" note="note, warning or result" onSelect={() => actions.insert("callout")} />
+  );
+  const math = (
+    <InsertAction mark="∑" title="Math block" note="$$ … $$ rendered with KaTeX" onSelect={() => actions.insert("math")} />
+  );
 
   return (
-    <div className={cn("flex min-h-0 flex-col", className)}>
-      {showSource ? (
-        <div className="relative flex shrink-0 flex-wrap items-center gap-0.5 border-y border-border/70 bg-card px-2 py-1 font-mono text-xs text-muted-foreground">
-          <button type="button" className={tool} onClick={() => linePrefix("## ")}>H2</button>
-          <button type="button" className={tool} onClick={() => linePrefix("### ")}>H3</button>
-          <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-          <button type="button" className={cn(tool, "font-bold")} onClick={() => wrap("**")} aria-label="Bold">B</button>
-          <button type="button" className={cn(tool, "italic")} onClick={() => wrap("_")} aria-label="Italic">I</button>
-          <button type="button" className={tool} onClick={() => wrap("[", "](https://)", "link")}>link</button>
-          <button type="button" className={tool} onClick={() => wrap("`")}>code</button>
-          <button type="button" className={tool} onClick={() => wrap("$", "$", "x")}>∑</button>
-          <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-          <button type="button" className={cn(tool, "text-brand")} onClick={() => setMenu(menu ? null : "root")} aria-expanded={menu !== null}>
-            + insert
-          </button>
-          <span className="ml-auto hidden px-2 opacity-70 lg:inline">type / at the start of a line</span>
-          {menu ? (
-            <InsertMenu
-              view={menu}
-              setView={setMenu}
-              charts={charts}
-              papers={papers}
-              uploading={uploading}
-              onClose={() => {
-                setMenu(null);
-                setSlashAt(null);
+    <TooltipProvider delayDuration={400}>
+      <div className="flex h-full min-w-0 flex-1 items-center gap-1 pr-1 pl-1 sm:gap-2 sm:pr-3 sm:pl-2">
+        <div
+          role="toolbar"
+          aria-label="Formatting"
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            !writing && "invisible",
+          )}
+          // Keep the text's focus and selection while a tool is clicked.
+          onMouseDown={(e) => {
+            if ((e.target as HTMLElement).closest("button")) e.preventDefault();
+          }}
+        >
+          <Tool label="Heading 2" onClick={() => actions.heading(2)} className="font-mono text-xs">
+            H2
+          </Tool>
+          <Tool label="Heading 3" onClick={() => actions.heading(3)} className="hidden font-mono text-xs sm:inline-flex">
+            H3
+          </Tool>
+          <ToolDivider />
+          <Tool label="Bold" keys="B" onClick={actions.bold} className="font-mono text-[13px] font-bold">
+            B
+          </Tool>
+          <Tool label="Italic" keys="I" onClick={actions.italic} className="font-serif text-[15px] italic">
+            I
+          </Tool>
+          <Tool label="Link" keys="K" onClick={actions.link}>
+            <Link2 />
+          </Tool>
+          <Tool label="Inline code" onClick={actions.code} className="hidden sm:inline-flex">
+            <Code />
+          </Tool>
+          <Tool label="Inline math, $x$" onClick={actions.math} className="text-[15px]">
+            ∑
+          </Tool>
+          <ToolDivider />
+          <DropdownMenu modal={false} open={writer.insertOpen} onOpenChange={writer.openInsert}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-8 gap-1 px-1.5 text-brand hover:text-brand aria-expanded:text-brand sm:h-7 sm:px-2">
+                {uploading ? <Spinner /> : <Plus />} Insert
+                <ChevronDown className="hidden size-3 opacity-70 sm:block" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              className="w-72"
+              onInteractOutside={() => {
+                interactedOutside.current = true;
               }}
-              onPick={(kind, slug) => {
-                if (kind === "figure") {
-                  fileRef.current?.click();
-                  return;
-                }
-                const text =
-                  kind === "chart"
-                    ? `<Chart slug="${slug}" />`
-                    : kind === "paper"
-                      ? `<PaperCard slug="${slug}" />`
-                      : kind === "callout"
-                        ? `<Callout type="info">\n  Note\n</Callout>`
-                        : `$$\nx\n$$`;
-                replace(() => ({ text }), true);
+              onCloseAutoFocus={(e) => {
+                // Back to the text, unless the click that closed the menu
+                // went somewhere else on purpose.
+                e.preventDefault();
+                if (!interactedOutside.current) writer.focus();
+                interactedOutside.current = false;
               }}
-            />
-          ) : null}
+            >
+              {wide ? (
+                <>
+                  <PickerSub
+                    mark="▥"
+                    title="Chart"
+                    note={`pick from your ${charts.length} charts`}
+                    options={charts}
+                    onPick={(slug) => actions.insert("chart", slug)}
+                  />
+                  {figure}
+                  <PickerSub
+                    mark="¶"
+                    title="Paper card"
+                    note={`link one of your ${papers.length} papers`}
+                    options={papers}
+                    onPick={(slug) => actions.insert("paper", slug)}
+                  />
+                  {callout}
+                  {math}
+                </>
+              ) : (
+                // A phone has no room for side menus, so charts and papers
+                // are listed in the menu itself.
+                <>
+                  {figure}
+                  {callout}
+                  {math}
+                  <PickerGroup label="Chart" options={charts} onPick={(slug) => actions.insert("chart", slug)} />
+                  <PickerGroup label="Paper card" options={papers} onPick={(slug) => actions.insert("paper", slug)} />
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <input
-            ref={fileRef}
+            ref={bindFile}
             type="file"
             accept={MEDIA_IMAGE_ACCEPT}
             className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void insertImage(file);
-              e.target.value = "";
-            }}
+            onChange={onFileChange}
           />
         </div>
-      ) : null}
-      <div className={cn("grid min-h-0 flex-1", showSource && showPreview && "lg:grid-cols-2")}>
-        {showSource ? (
-          <textarea
-            ref={ref}
-            value={value}
-            aria-label="Content (MDX)"
-            spellCheck
-            placeholder={placeholder}
-            onChange={(e) => {
-              const next = e.target.value;
-              const pos = e.target.selectionStart;
-              onChange(next);
-              // A `/` typed at the start of a line opens the insert menu.
-              if (next.length === value.length + 1 && next[pos - 1] === "/" && (pos === 1 || next[pos - 2] === "\n")) {
-                setSlashAt(pos - 1);
-                setMenu("root");
-              } else if (slashAt !== null) {
-                setSlashAt(null);
-                setMenu(null);
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && menu) {
-                e.preventDefault();
-                setMenu(null);
-                setSlashAt(null);
-              }
-            }}
-            onPaste={(e) => {
-              const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/"));
-              if (file && !uploading) {
-                e.preventDefault();
-                void insertImage(file);
-              }
-            }}
-            className={cn(
-              "min-h-[420px] w-full resize-none bg-transparent px-4 py-4 font-mono text-[13px] leading-[1.75] outline-none placeholder:text-muted-foreground/60 sm:px-6",
-              showPreview && "lg:border-r lg:border-border/70",
-              sourceClassName,
-            )}
-          />
+        {meta ? (
+          <span className="hidden shrink-0 font-mono text-[11px] whitespace-nowrap text-muted-foreground md:inline">
+            {meta}
+          </span>
         ) : null}
-        {showPreview ? (
-          <MdxPreviewPane
-            value={value}
-            header={previewHeader}
-            className={cn(
-              "bg-background px-4 py-5 sm:px-8",
-              showSource && "hidden lg:block",
-            )}
-          />
-        ) : null}
+        <Segmented
+          className="hidden lg:inline-flex"
+          value={mode}
+          onChange={onModeChange}
+          options={[
+            { value: "write", label: "Write" },
+            { value: "split", label: "Split" },
+            { value: "preview", label: "Preview" },
+          ]}
+        />
+        <Segmented
+          className="lg:hidden"
+          value={mode === "split" ? "write" : mode}
+          onChange={onModeChange}
+          options={[
+            { value: "write", label: "Write", className: "max-sm:px-2" },
+            { value: "preview", label: "Preview", className: "max-sm:px-2" },
+          ]}
+        />
       </div>
-    </div>
+    </TooltipProvider>
   );
 }
 
-function InsertMenu({
-  view,
-  setView,
-  charts,
-  papers,
-  uploading,
-  onPick,
-  onClose,
+function Tool({
+  label,
+  keys,
+  onClick,
+  className,
+  children,
 }: {
-  view: "root" | "chart" | "paper";
-  setView: (view: "root" | "chart" | "paper") => void;
-  charts: Option[];
-  papers: Option[];
-  uploading: boolean;
-  onPick: (kind: "chart" | "paper" | "figure" | "callout" | "math", slug?: string) => void;
-  onClose: () => void;
+  label: string;
+  keys?: string;
+  onClick: () => void;
+  className?: string;
+  children: React.ReactNode;
 }) {
-  const item =
-    "flex w-full items-start gap-3 rounded-md px-2.5 py-2 text-left text-sm text-foreground transition-colors duration-150 hover:bg-accent";
-  const key =
-    "grid size-7 shrink-0 place-items-center rounded-md border border-border/70 bg-muted font-mono text-[11px] text-muted-foreground";
-  const list = view === "chart" ? charts : papers;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={label}
+          onClick={onClick}
+          className={cn("size-8 shrink-0 text-muted-foreground sm:size-7", className)}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={4}>
+        {label}
+        {keys ? <Shortcut keys={keys} className="opacity-80" /> : null}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function ToolDivider() {
+  return <span aria-hidden className="mx-1 hidden h-4 w-px shrink-0 bg-border sm:block" />;
+}
+
+/** True from the `sm` breakpoint up (and on the server). */
+function useWideScreen() {
+  return React.useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia("(min-width: 640px)");
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia("(min-width: 640px)").matches,
+    () => true,
+  );
+}
+
+function InsertAction({
+  onSelect,
+  ...item
+}: {
+  mark: string;
+  title: string;
+  note: string;
+  onSelect: () => void;
+}) {
+  return (
+    <DropdownMenuItem className="py-1.5" onSelect={onSelect}>
+      <InsertItem {...item} />
+    </DropdownMenuItem>
+  );
+}
+
+/** A kind of block picked from a list (charts, papers), in a side menu. */
+function PickerSub({
+  options,
+  onPick,
+  ...item
+}: {
+  mark: string;
+  title: string;
+  note: string;
+  options: Option[];
+  onPick: (slug: string) => void;
+}) {
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger disabled={options.length === 0} className="py-1.5">
+        <InsertItem {...item} />
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="max-h-72 w-64 overflow-y-auto">
+        {options.map((option) => (
+          <DropdownMenuItem key={option.slug} onSelect={() => onPick(option.slug)}>
+            <OptionLabel option={option} />
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
+/** The same list, laid out in the menu itself (phones). */
+function PickerGroup({
+  label,
+  options,
+  onPick,
+}: {
+  label: string;
+  options: Option[];
+  onPick: (slug: string) => void;
+}) {
+  if (options.length === 0) return null;
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuLabel className="font-mono text-[11px] font-normal text-muted-foreground uppercase">
+          {label}
+        </DropdownMenuLabel>
+        {options.map((option) => (
+          <DropdownMenuItem key={option.slug} onSelect={() => onPick(option.slug)}>
+            <OptionLabel option={option} />
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuGroup>
+    </>
+  );
+}
+
+function InsertItem({ mark, title, note }: { mark: string; title: string; note: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <span className="grid size-7 shrink-0 place-items-center rounded-md border border-border/70 bg-muted font-mono text-[11px] text-muted-foreground">
+        {mark}
+      </span>
+      <span className="min-w-0">
+        <span className="block">{title}</span>
+        <small className="block truncate font-mono text-[11px] text-muted-foreground">{note}</small>
+      </span>
+    </span>
+  );
+}
+
+function OptionLabel({ option }: { option: Option }) {
+  return (
+    <span className="min-w-0">
+      <span className="block truncate font-serif font-semibold">{option.title}</span>
+      <small className="block truncate font-mono text-[11px] text-muted-foreground">{option.slug}</small>
+    </span>
+  );
+}
+
+/**
+ * The writing surface: the MDX source and the live preview beside or instead
+ * of it. Each pane scrolls on its own. `sourceHeader` sits above the text in
+ * the source pane and scrolls away with it, like a document's title.
+ */
+export function MdxWriter({
+  writer,
+  mode,
+  placeholder,
+  sourceHeader,
+  previewHeader,
+  className,
+}: {
+  writer: MdxWriterApi;
+  mode: WriterMode;
+  placeholder?: string;
+  sourceHeader?: React.ReactNode;
+  previewHeader?: React.ReactNode;
+  className?: string;
+}) {
+  const showSource = mode !== "preview";
+  const showPreview = mode !== "write";
+  const split = showSource && showPreview;
+  const { bindScroller, bindTextarea, textareaProps, value } = writer;
 
   return (
-    <div
-      role="menu"
-      className="absolute top-full left-2 z-30 mt-1 w-[min(320px,calc(100vw-2rem))] rounded-lg border border-border/70 bg-popover p-1.5 font-sans shadow-xl"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
-      }}
-    >
-      {view === "root" ? (
-        <>
-          <button type="button" role="menuitem" className={item} onClick={() => setView("chart")} disabled={charts.length === 0}>
-            <span className={key}>▥</span>
-            <span>Chart<small className="block font-mono text-[11px] text-muted-foreground">pick from your {charts.length} charts</small></span>
-          </button>
-          <button type="button" role="menuitem" className={item} onClick={() => onPick("figure")}>
-            <span className={key}>{uploading ? <Spinner className="size-3" /> : "▣"}</span>
-            <span>Figure<small className="block font-mono text-[11px] text-muted-foreground">upload an image (or paste one)</small></span>
-          </button>
-          <button type="button" role="menuitem" className={item} onClick={() => setView("paper")} disabled={papers.length === 0}>
-            <span className={key}>¶</span>
-            <span>Paper card<small className="block font-mono text-[11px] text-muted-foreground">link one of your {papers.length} papers</small></span>
-          </button>
-          <button type="button" role="menuitem" className={item} onClick={() => onPick("callout")}>
-            <span className={key}>!</span>
-            <span>Callout<small className="block font-mono text-[11px] text-muted-foreground">note, warning or result</small></span>
-          </button>
-          <button type="button" role="menuitem" className={item} onClick={() => onPick("math")}>
-            <span className={key}>∑</span>
-            <span>Math block<small className="block font-mono text-[11px] text-muted-foreground">$$ … $$ rendered with KaTeX</small></span>
-          </button>
-        </>
-      ) : (
-        <>
-          <button type="button" className="px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground" onClick={() => setView("root")}>
-            ← {view === "chart" ? "charts" : "papers"}
-          </button>
-          <div className="max-h-64 overflow-y-auto">
-            {list.map((option) => (
-              <button key={option.slug} type="button" role="menuitem" className={item} onClick={() => onPick(view, option.slug)}>
-                <span className="min-w-0">
-                  <span className="block truncate font-serif font-semibold">{option.title}</span>
-                  <small className="block truncate font-mono text-[11px] text-muted-foreground">{option.slug}</small>
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+    <div className={cn("grid min-h-0 flex-1", split && "lg:grid-cols-2", className)}>
+      {showSource ? (
+        <div
+          ref={bindScroller}
+          className={cn(
+            "flex min-h-0 flex-col overflow-y-auto overscroll-contain",
+            split && "lg:border-r lg:border-border/70",
+          )}
+        >
+          {sourceHeader}
+          <textarea
+            ref={bindTextarea}
+            {...textareaProps}
+            aria-label="Content (MDX)"
+            spellCheck
+            placeholder={placeholder}
+            className="min-h-40 w-full flex-1 resize-none overflow-hidden bg-transparent px-4 pt-4 pb-[40vh] font-mono text-[13px] leading-[1.75] outline-none placeholder:text-muted-foreground/60 sm:px-6"
+          />
+        </div>
+      ) : null}
+      {showPreview ? (
+        <div
+          className={cn(
+            "min-h-0 overflow-y-auto overscroll-contain bg-background px-4 py-5 sm:px-8",
+            split && "hidden lg:block",
+          )}
+        >
+          <MdxPreviewPane value={value} header={previewHeader} className="pb-[30vh]" />
+        </div>
+      ) : null}
     </div>
   );
 }
