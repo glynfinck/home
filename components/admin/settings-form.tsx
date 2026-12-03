@@ -18,10 +18,12 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   DetailSection,
   DraftBanner,
+  EditorColumns,
   EditorHeader,
   EditorShell,
   EditorTab,
   Field,
+  LivePreview,
   useLocalDraft,
   useShortcuts,
   useTabParam,
@@ -35,13 +37,17 @@ import {
   type WriterMode,
 } from "@/components/admin/mdx-writer";
 import { ResumeUploadField } from "@/components/admin/upload-fields";
+import { CommandLine } from "@/components/site/command-line";
+import { GitHubIcon, LinkedInIcon, XIcon } from "@/components/site/social-icons";
+import { SITE_COMMANDS } from "@/lib/commands";
 import { saveAllSettings } from "@/lib/actions/admin";
-import type {
-  ProfileFact,
-  ProfileSettings,
-  SeoSettings,
-  SocialLink,
-  TimelineEntry,
+import {
+  profileFacts,
+  type ProfileFact,
+  type ProfileSettings,
+  type SeoSettings,
+  type SocialLink,
+  type TimelineEntry,
 } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
@@ -199,7 +205,12 @@ export function SettingsEditor({
       </EditorTab>
 
       <EditorTab value="timeline">
-        <div className="max-w-2xl px-4 sm:px-6">
+        <EditorColumns
+          split="rail"
+          sideFirst
+          sideClassName="bg-background"
+          side={<WhoamiPreview profile={values.profile} />}
+        >
           <DetailSection
             title="whoami facts"
             note={`${values.profile.facts.length} / ${FACTS_MAX}`}
@@ -274,11 +285,39 @@ export function SettingsEditor({
               )}
             />
           </DetailSection>
-        </div>
+        </EditorColumns>
       </EditorTab>
 
       <EditorTab value="profile">
-        <div className="max-w-2xl px-4 sm:px-6">
+        <EditorColumns
+          side={
+            <DetailSection title="Contact">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Email">
+                  <Input
+                    type="email"
+                    value={values.profile.email}
+                    onChange={(e) => setProfile("email", e.target.value)}
+                  />
+                </Field>
+                <Field label="Time zone" aside="footer clock">
+                  <Input
+                    value={values.profile.timezone}
+                    placeholder="Europe/London"
+                    onChange={(e) => setProfile("timezone", e.target.value)}
+                    className="font-mono"
+                  />
+                </Field>
+              </div>
+              <Field label="Resume" aside="PDF; shows a download button">
+                <ResumeUploadField
+                  value={values.profile.resume_url}
+                  onChange={(url) => setProfile("resume_url", url)}
+                />
+              </Field>
+            </DetailSection>
+          }
+        >
           <DetailSection title="Who">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Name">
@@ -308,36 +347,16 @@ export function SettingsEditor({
               />
             </Field>
           </DetailSection>
-          <DetailSection title="Contact">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Email">
-                <Input
-                  type="email"
-                  value={values.profile.email}
-                  onChange={(e) => setProfile("email", e.target.value)}
-                />
-              </Field>
-              <Field label="Time zone" aside="footer clock">
-                <Input
-                  value={values.profile.timezone}
-                  placeholder="Europe/London"
-                  onChange={(e) => setProfile("timezone", e.target.value)}
-                  className="font-mono"
-                />
-              </Field>
-            </div>
-            <Field label="Resume" aside="PDF; shows a download button">
-              <ResumeUploadField
-                value={values.profile.resume_url}
-                onChange={(url) => setProfile("resume_url", url)}
-              />
-            </Field>
-          </DetailSection>
-        </div>
+        </EditorColumns>
       </EditorTab>
 
       <EditorTab value="links">
-        <div className="max-w-2xl px-4 sm:px-6">
+        <EditorColumns
+          split="rail"
+          sideFirst
+          sideClassName="bg-background"
+          side={<LinksPreview links={values.social_links} />}
+        >
           <DetailSection title="Social links" note="footer, home and About">
             <Rows
               items={values.social_links}
@@ -382,16 +401,20 @@ export function SettingsEditor({
               )}
             />
           </DetailSection>
-        </div>
+        </EditorColumns>
       </EditorTab>
 
       <EditorTab value="seo">
-        <div className="max-w-2xl px-4 sm:px-6">
+        <EditorColumns
+          sideFirst
+          sideClassName="bg-background"
+          side={<SearchPreview seo={values.seo} />}
+        >
           <SeoFields
             seo={values.seo}
             onChange={(seo) => setValues((v) => ({ ...v, seo }))}
           />
-        </div>
+        </EditorColumns>
       </EditorTab>
     </EditorShell>
   );
@@ -499,8 +522,7 @@ function SeoFields({
 }) {
   const set = (key: keyof SeoSettings, value: string) => onChange({ ...seo, [key]: value });
   return (
-    <>
-      <DetailSection title="Defaults" note="every page">
+    <DetailSection title="Defaults" note="every page">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Default title">
             <Input
@@ -531,27 +553,107 @@ function SeoFields({
             className="font-mono"
           />
         </Field>
-      </DetailSection>
-      <DetailSection title="Search result preview">
-        <div className="rounded-md border border-border/70 bg-background p-3">
-          <p className="truncate font-mono text-xs text-muted-foreground">
-            {seo.url.replace(/^https?:\/\//, "") || "glyn.dev"}
-          </p>
-          <p className="mt-0.5 truncate text-[17px] text-[#1a0dab] dark:text-[#8ab4f8]">
-            {seo.default_title || "Untitled"}
-          </p>
-          <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
-            {seo.description || "No description."}
-          </p>
-          <p className="mt-2 font-mono text-[11px] text-muted-foreground">
-            a post&apos;s tab reads:{" "}
-            <span className="text-foreground">
-              {(seo.title_template || "%s").replace("%s", "Post title")}
-            </span>
-          </p>
+    </DetailSection>
+  );
+}
+
+/** How a search engine lists the site, from the defaults as they are typed. */
+function SearchPreview({ seo }: { seo: SeoSettings }) {
+  return (
+    <LivePreview label="Search result" note="how a search lists the site" className="max-w-xl">
+      <div className="rounded-md border border-border/70 bg-card p-3">
+        <p className="truncate font-mono text-xs text-muted-foreground">
+          {seo.url.replace(/^https?:\/\//, "") || "glyn.dev"}
+        </p>
+        <p className="mt-0.5 truncate text-[17px] text-[#1a0dab] dark:text-[#8ab4f8]">
+          {seo.default_title || "Untitled"}
+        </p>
+        <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+          {seo.description || "No description."}
+        </p>
+        <p className="mt-2 font-mono text-[11px] text-muted-foreground">
+          a post&apos;s tab reads:{" "}
+          <span className="text-foreground">
+            {(seo.title_template || "%s").replace("%s", "Post title")}
+          </span>
+        </p>
+      </div>
+    </LivePreview>
+  );
+}
+
+/**
+ * The About page's `whoami` block as the facts are typed: the same mono list
+ * at the width of the page's rail. Half-filled rows are left out, as they are
+ * on save, and no facts at all falls back to name, location and email.
+ */
+function WhoamiPreview({ profile }: { profile: ProfileSettings }) {
+  const facts = profileFacts({
+    ...profile,
+    facts: profile.facts.filter((f) => f.key.trim() && f.value.trim()),
+  });
+  return (
+    <LivePreview label="whoami" note="beside the story on /about" className="max-w-[19rem]">
+      {facts.length > 0 ? (
+        <div className="font-mono text-sm">
+          <CommandLine command={SITE_COMMANDS.about} className="text-sm text-foreground" />
+          <dl className="mt-3 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+            {facts.map((fact, i) => (
+              <div key={i} className="contents">
+                <dt className="text-muted-foreground">{fact.key}</dt>
+                <dd className="break-words">{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-      </DetailSection>
-    </>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Nothing to show: add a fact, or a name, location or email on Profile.
+        </p>
+      )}
+    </LivePreview>
+  );
+}
+
+const HOME_ICONS = [
+  { icon: "github", label: "GitHub", Icon: GitHubIcon },
+  { icon: "linkedin", label: "LinkedIn", Icon: LinkedInIcon },
+  { icon: "x", label: "X", Icon: XIcon },
+] as const;
+
+/**
+ * Where the links show up: every one in the footer after rss, and the first
+ * GitHub, LinkedIn and X link as icons on the home page.
+ */
+function LinksPreview({ links }: { links: SocialLink[] }) {
+  const shown = links.filter((l) => l.label.trim() && l.url.trim());
+  const icons = HOME_ICONS.filter(({ icon }) =>
+    shown.some((l) => l.icon === icon || (icon === "x" && l.icon === "twitter")),
+  );
+  return (
+    <LivePreview label="Live links" note="footer and home page">
+      <p className="mb-2 text-sm text-muted-foreground">Footer</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 rounded-md border border-border/70 bg-card px-4 py-3 font-mono text-xs text-muted-foreground">
+        <span>rss</span>
+        {shown.map((link, i) => (
+          <span key={i}>{link.label.toLowerCase()}</span>
+        ))}
+      </div>
+      <p className="mt-5 mb-2 text-sm text-muted-foreground">Home page icons</p>
+      {icons.length > 0 ? (
+        <div className="flex items-center gap-1 text-muted-foreground">
+          {icons.map(({ icon, label, Icon }) => (
+            <span key={icon} title={label} className="rounded-md p-2">
+              <Icon className="size-4" />
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          None: give a link the github, linkedin or x icon.
+        </p>
+      )}
+    </LivePreview>
   );
 }
 
