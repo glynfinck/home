@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 
 import { LinkPending } from "@/components/site/route-progress";
 import { cn } from "@/lib/utils";
+import { useSitePathname } from "@/lib/use-site-pathname";
 
 export function NavLink({
   href,
@@ -17,7 +17,7 @@ export function NavLink({
   className?: string;
   onNavigate?: () => void;
 }) {
-  const pathname = usePathname();
+  const pathname = useSitePathname();
   const active = pathname === href || pathname.startsWith(`${href}/`);
 
   return (

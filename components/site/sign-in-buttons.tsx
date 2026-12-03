@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -9,6 +8,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { GitHubIcon } from "@/components/site/social-icons";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { useSitePathname } from "@/lib/use-site-pathname";
 
 function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -28,7 +28,7 @@ export function SignInButtons({
   /** Where to land after signing in; this page by default. */
   next?: string;
 }) {
-  const pathname = usePathname();
+  const pathname = useSitePathname();
   const [pending, setPending] = React.useState<"github" | "google" | null>(null);
 
   async function signIn(provider: "github" | "google") {

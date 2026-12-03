@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { ArrowUpRight, Menu } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { ThemeToggle } from "@/components/site/theme-toggle";
 import { Wordmark } from "@/components/site/wordmark";
 import type { AdminNavCounts } from "@/lib/data/admin";
 import { cn } from "@/lib/utils";
+import { useSitePathname } from "@/lib/use-site-pathname";
 
 /**
  * Overview ("/admin") is a prefix of every admin route, so it must match
@@ -71,7 +72,7 @@ function NewCount({ item, counts }: { item: AdminNavItem; counts: AdminNavCounts
  * full-screen sheet, as the public nav does.
  */
 export function AdminNavbar({ counts }: { counts: AdminNavCounts }) {
-  const pathname = usePathname();
+  const pathname = useSitePathname();
 
   return (
     <header
@@ -142,7 +143,7 @@ export function AdminNavbar({ counts }: { counts: AdminNavCounts }) {
  */
 export function AdminMobileNav({ counts }: { counts: AdminNavCounts }) {
   const [open, setOpen] = React.useState(false);
-  const pathname = usePathname();
+  const pathname = useSitePathname();
 
   // On a laptop the section row is on screen, so Next prefetches each
   // section's loading state and a click shows its skeleton at once. On a phone

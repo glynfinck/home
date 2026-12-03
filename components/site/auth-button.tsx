@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { Globe, LogIn, LogOut, ShieldCheck } from "lucide-react";
 import Link from "next/link";
@@ -19,6 +19,7 @@ import {
 import { SignInDialog } from "@/components/site/sign-in-dialog";
 import { sessionIsAdmin } from "@/lib/actions/session";
 import { createClient } from "@/lib/supabase/client";
+import { useSitePathname } from "@/lib/use-site-pathname";
 
 /**
  * Session-aware control for the navbar. Pages stay cacheable because auth
@@ -38,7 +39,7 @@ export function AuthButton({
   onNavigate?: () => void;
 } = {}) {
   const router = useRouter();
-  const inAdmin = usePathname().startsWith("/admin");
+  const inAdmin = useSitePathname().startsWith("/admin");
   const [user, setUser] = React.useState<User | null>(null);
   const [isAdmin, setIsAdmin] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
