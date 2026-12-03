@@ -129,6 +129,7 @@ export function PostEditor({
   const published = saved.status === "published";
   const slugChanged = published && values.slug !== saved.slug;
   const primary = published ? "Update post" : values.status === "published" ? "Publish" : "Save draft";
+  const primaryShort = published ? "Update" : values.status === "published" ? "Publish" : "Save";
 
   const startFromPaper =
     !saved.id && papers.length > 0 && !values.title && !values.content ? (
@@ -170,7 +171,6 @@ export function PostEditor({
         <EditorHeader
           backHref="/admin/posts"
           backLabel="posts"
-          title={values.title || "Untitled post"}
           address={values.slug || "new"}
           status={saved.id ? saved.status : "draft"}
           dirty={dirty}
@@ -180,6 +180,7 @@ export function PostEditor({
           onSave={() => save()}
           saving={pending}
           saveLabel={primary}
+          saveShortLabel={primaryShort}
         />
       }
       toolbar={

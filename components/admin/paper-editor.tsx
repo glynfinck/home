@@ -125,7 +125,6 @@ export function PaperEditor({
         <EditorHeader
           backHref="/admin/research"
           backLabel="research"
-          title={values.title || "Untitled paper"}
           address={values.slug || "new"}
           status={saved.id ? saved.status : "draft"}
           dirty={dirty}

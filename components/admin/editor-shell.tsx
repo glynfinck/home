@@ -45,7 +45,7 @@ import { cn } from "@/lib/utils";
  *   for the admin's top bar (globals.css hides that bar while a shell is on
  *   the page), so the editor gains a row rather than stacking a new one.
  * - `EditorHeader` is that top row: the address, status, save state and the
- *   page's actions, with back and the title on a phone.
+ *   page's actions.
  * - The tab row under it holds the tabs (shadcn Tabs, line style) and the
  *   active tab's own tools, such as the MDX toolbar. On a laptop the tools sit
  *   beside the tabs; on narrower screens they get a row of their own. When
@@ -304,15 +304,14 @@ export function Shortcut({ keys, className }: { keys: string; className?: string
 }
 
 /**
- * The editor's top row, in the place and style of the admin's own top bar.
- * A laptop gets the address (each segment a link back up), status and save
- * state on the left and the actions on the right; a phone gets back, the
- * section and title, and Save, with everything else in a menu.
+ * The editor's top row, in the place and style of the admin's own top bar:
+ * the address (`glyn.dev/admin/projects/jonz`, each segment a link back up),
+ * status and save state on the left, the actions on the right. A phone keeps
+ * the address, the save dot and Save, with everything else in a menu.
  */
 export function EditorHeader({
   backHref,
   backLabel,
-  title,
   address,
   status,
   dirty,
@@ -322,12 +321,11 @@ export function EditorHeader({
   onSave,
   saving = false,
   saveLabel = "Save",
+  saveShortLabel,
 }: {
   backHref: string;
   /** The section, as the address bar names it: "projects". */
   backLabel: string;
-  /** The document's title, shown on a phone. */
-  title: string;
   /** Stands in for the id at the end of the address: the slug. */
   address?: string;
   status?: string;
@@ -338,25 +336,16 @@ export function EditorHeader({
   onSave: () => void;
   saving?: boolean;
   saveLabel?: string;
+  /** Said instead on a phone, where the address needs the room: "Update". */
+  saveShortLabel?: string;
 }) {
   const refresh = useRefreshSite();
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 bg-background/80 pr-3 pl-1.5 backdrop-blur-md sm:gap-3 sm:pr-4 sm:pl-6">
-      <Button asChild variant="ghost" size="icon-lg" className="text-muted-foreground sm:hidden">
-        <Link href={backHref} aria-label={`Back to ${backLabel}`}>
-          <ChevronLeft className="size-5" />
-        </Link>
-      </Button>
-      {/* A phone has room for one line: the title, plus a badge when the
-          page isn't live (draft, archived) and there's room for it. */}
-      <div className="flex min-w-0 flex-1 items-center gap-2 sm:hidden">
-        <p className="min-w-0 truncate text-[15px] leading-5 font-medium">{title}</p>
-        {status && status !== "published" ? (
-          <StatusBadge status={status} className="shrink-0 max-[379px]:hidden" />
-        ) : null}
-      </div>
-
-      <Wordmark lastLabel={address} className="hidden flex-initial sm:flex" />
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 bg-background/80 pr-3 pl-4 backdrop-blur-md max-[379px]:gap-1.5 max-[379px]:pl-3 sm:gap-3 sm:pr-4 sm:pl-6">
+      {/* The address, as on every other page of the site: each segment
+          but the last links back up. A phone drops `admin/` to keep room
+          for the slug, which gives way last. */}
+      <Wordmark lastLabel={address} compact className="sm:flex-initial" />
       {status ? <StatusBadge status={status} className="hidden shrink-0 sm:inline-flex" /> : null}
       <SaveState dirty={dirty} note={savedNote} />
       <span className="hidden flex-1 sm:block" />
@@ -369,9 +358,16 @@ export function EditorHeader({
           </Link>
         </Button>
       ) : null}
-      <Button onClick={onSave} disabled={saving} className="h-9 px-3.5 sm:h-8 sm:px-3">
+      <Button onClick={onSave} disabled={saving} className="h-9 px-3.5 max-[379px]:px-3 sm:h-8 sm:px-3">
         {saving ? <Spinner /> : null}
-        {saveLabel}
+        {saveShortLabel ? (
+          <>
+            <span className="sm:hidden">{saveShortLabel}</span>
+            <span className="max-sm:hidden">{saveLabel}</span>
+          </>
+        ) : (
+          saveLabel
+        )}
         <Shortcut keys="S" className="hidden sm:inline-flex" />
       </Button>
       <DropdownMenu modal={false}>

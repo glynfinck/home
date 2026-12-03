@@ -149,7 +149,6 @@ export function ProjectEditor({
         <EditorHeader
           backHref="/admin/projects"
           backLabel="projects"
-          title={values.title || "Untitled project"}
           address={values.slug || "new"}
           status={saved.id ? saved.status : "draft"}
           dirty={dirty}

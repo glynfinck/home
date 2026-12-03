@@ -522,7 +522,6 @@ export function ChartEditor({
         <EditorHeader
           backHref="/admin/charts"
           backLabel="charts"
-          title={values.title || "Untitled chart"}
           address={values.slug || "new"}
           status={saved.id ? saved.status : "draft"}
           dirty={dirty}

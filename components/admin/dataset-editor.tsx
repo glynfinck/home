@@ -213,7 +213,6 @@ export function DatasetEditor({
         <EditorHeader
           backHref="/admin/datasets"
           backLabel="datasets"
-          title={values.name || "Untitled dataset"}
           address={values.slug || "new"}
           status={saved.id ? saved.status : "draft"}
           dirty={dirty}

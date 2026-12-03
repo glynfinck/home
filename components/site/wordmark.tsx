@@ -38,6 +38,7 @@ const SETTLED = Number.POSITIVE_INFINITY;
 export function Wordmark({
   className,
   lastLabel,
+  compact = false,
 }: {
   className?: string;
   /**
@@ -45,6 +46,13 @@ export function Wordmark({
    * an admin editor shows the slug it edits rather than a UUID.
    */
   lastLabel?: string;
+  /**
+   * On a phone, leave out the segments between the root and the parent, so a
+   * deep address keeps room for its last segment: an admin editor reads
+   * `glyn.dev/projects/jonz` there and `glyn.dev/admin/projects/jonz` on a
+   * laptop.
+   */
+  compact?: boolean;
 }) {
   const pathname = usePathname();
   const crumbs = breadcrumb(pathname);
@@ -119,10 +127,14 @@ export function Wordmark({
       </Link>
       {visible.map((crumb, i) => {
         const last = i === crumbs.length - 1;
+        const folded = compact && i < crumbs.length - 2;
         return (
           <React.Fragment key={crumb.href ?? crumb.label}>
             {crumb.slash ? (
-              <span aria-hidden className="shrink-0 text-muted-foreground/60">
+              <span
+                aria-hidden
+                className={cn("shrink-0 text-muted-foreground/60", folded && "max-sm:hidden")}
+              >
                 /
               </span>
             ) : null}
@@ -130,19 +142,24 @@ export function Wordmark({
               <span
                 aria-current="page"
                 title={crumb.label}
-                className="min-w-0 truncate font-normal text-foreground"
+                // In the editor the slug keeps a few characters however
+                // narrow the phone, so the address never ends at the parent.
+                className={cn("min-w-0 truncate font-normal text-foreground", compact && "min-w-[3ch]")}
               >
                 {crumb.text}
               </span>
             ) : crumb.href && crumb.complete ? (
               <Link
                 href={crumb.href}
-                className="shrink-0 font-normal text-muted-foreground transition-colors duration-150 hover:text-foreground"
+                className={cn(
+                  "shrink-0 font-normal text-muted-foreground transition-colors duration-150 hover:text-foreground",
+                  folded && "max-sm:hidden",
+                )}
               >
                 {crumb.text}
               </Link>
             ) : (
-              <span className="shrink-0 font-normal text-muted-foreground">
+              <span className={cn("shrink-0 font-normal text-muted-foreground", folded && "max-sm:hidden")}>
                 {crumb.text}
               </span>
             )}
