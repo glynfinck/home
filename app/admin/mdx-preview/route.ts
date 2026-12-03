@@ -5,11 +5,13 @@ import { compileMDX } from "next-mdx-remote/rsc";
 import {
   CalloutPreview,
   ChartPreview,
+  CountdownPreview,
   PaperCardPreview,
   SidenotePreview,
   TablePreview,
 } from "@/components/admin/preview-components";
 import { Figure, MdxImage } from "@/components/site/mdx/figure";
+import { When } from "@/components/site/mdx/when";
 import { requireAdmin } from "@/lib/actions/guard";
 import { mdxOptions } from "@/lib/mdx";
 import { rehypeMarkBlockLines, rehypeRecordBlockLines } from "@/lib/mdx-block-lines";
@@ -70,6 +72,8 @@ export async function POST(request: Request) {
         PaperCard: withBlockLine(PaperCardPreview),
         Sidenote: SidenotePreview,
         Table: withBlockLine(TablePreview),
+        Countdown: CountdownPreview,
+        When: withBlockLine(When),
         img: MdxImage,
       },
       options: previewOptions,
