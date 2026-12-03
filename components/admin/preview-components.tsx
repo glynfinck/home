@@ -177,3 +177,24 @@ export function PaperCardPreview({ slug }: { slug: string }) {
 export function CountdownPreview(props: CountdownProps) {
   return <CountdownText {...props} days={daysUntil(props.to)} />;
 }
+
+/**
+ * A timeline milestone, shown in the preview (on the page it takes no space
+ * on a laptop and draws on the timeline beside the text instead).
+ */
+export function MilestonePreview({
+  when,
+  children,
+}: {
+  when: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <span className="not-prose my-4 flex items-baseline gap-3 border-l-2 border-brand/60 py-0.5 pl-3 text-sm">
+      <span className="shrink-0 font-mono text-xs text-brand">{when}</span>
+      <span className="text-muted-foreground [&_a]:underline [&_a]:decoration-border [&_a]:underline-offset-2">
+        {children}
+      </span>
+    </span>
+  );
+}
