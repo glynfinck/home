@@ -16,10 +16,12 @@ import {
   CharCount,
   DetailSection,
   DraftBanner,
+  EditorColumns,
   EditorHeader,
   EditorShell,
   EditorTab,
   Field,
+  LivePreview,
   Segmented,
   useLocalDraft,
   useShortcuts,
@@ -171,17 +173,14 @@ export function ProjectEditor({
       notice={<DraftBanner draft={draft} onRestore={setValues} />}
     >
       <EditorTab value="card">
-        <div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_400px]">
-          {/* The live card sits first on a phone, beside the form on a laptop. */}
-          <aside className="border-b border-border/70 bg-background px-4 py-5 sm:px-6 lg:order-2 lg:border-b-0 lg:border-l">
-            <div className="lg:sticky lg:top-5">
-              <p className="mb-3 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-                Live card{" "}
-                <span className="tracking-normal normal-case">
-                  · as it appears on /projects
-                </span>
-              </p>
-              <div className="pointer-events-none mx-auto max-w-[340px] select-none">
+        {/* The live card sits first on a phone, beside the form on a laptop. */}
+        <EditorColumns
+          split="rail"
+          sideFirst
+          sideClassName="bg-background"
+          side={
+            <LivePreview label="Live card" note="as it appears on /projects" className="max-w-[340px]">
+              <div className="pointer-events-none select-none">
                 <ProjectCard project={asProject} />
               </div>
               {values.featured ? (
@@ -190,136 +189,107 @@ export function ProjectEditor({
                   featured on the home page
                 </p>
               ) : null}
+            </LivePreview>
+          }
+        >
+          {!saved.id ? (
+            <FillFromGithub
+              onFill={(repo) => {
+                setValues((v) => ({
+                  ...v,
+                  title: repo.title,
+                  slug: repo.slug,
+                  summary: repo.summary || v.summary,
+                  github_url: repo.github_url,
+                  live_url: repo.live_url || v.live_url,
+                  topics: repo.topics.length ? repo.topics : v.topics,
+                  tech_stack: repo.languages.length ? repo.languages : v.tech_stack,
+                  year: repo.year ?? v.year,
+                }));
+              }}
+            />
+          ) : null}
+          <DetailSection title="Card">
+            <textarea
+              aria-label="Title"
+              rows={1}
+              value={values.title}
+              placeholder="Project title"
+              onChange={(e) => {
+                set("title", e.target.value);
+                if (!slugTouched) set("slug", slugify(e.target.value));
+              }}
+              className="field-sizing-content w-full resize-none bg-transparent font-serif text-[26px] leading-tight font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50"
+            />
+            <Field label="Summary" aside={<CharCount value={values.summary} max={SUMMARY_MAX} />}>
+              <Textarea
+                rows={2}
+                value={values.summary}
+                placeholder="One or two sentences for the card."
+                onChange={(e) => set("summary", e.target.value)}
+                className="min-h-16 resize-none leading-relaxed"
+              />
+            </Field>
+            <Field
+              label="Card image"
+              aside="8:3 · 1600 × 600 · empty draws a plate"
+            >
+              <ImageUploadField
+                value={values.cover_image_url}
+                onChange={(url) => set("cover_image_url", url)}
+                prefix="projects"
+                previewClassName="aspect-[8/3] h-auto w-32"
+              />
+            </Field>
+          </DetailSection>
+
+          <DetailSection title="Tags">
+            <Field label="Topics">
+              <TagPicker
+                value={values.topics}
+                onChange={(topics) => set("topics", topics)}
+                options={topicOptions}
+                placeholder="Search topics or type a new one"
+              />
+            </Field>
+            <Field label="Technologies">
+              <TagPicker
+                value={values.tech_stack}
+                onChange={(tech) => set("tech_stack", tech)}
+                options={tagOptions}
+                placeholder="Search technologies or type a new one"
+              />
+            </Field>
+          </DetailSection>
+
+          <DetailSection title="Links">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="GitHub">
+                <Input
+                  value={values.github_url}
+                  onChange={(e) => set("github_url", e.target.value)}
+                  placeholder="https://github.com/…"
+                  className="font-mono"
+                />
+              </Field>
+              <Field label="Live site">
+                <Input
+                  value={values.live_url}
+                  onChange={(e) => set("live_url", e.target.value)}
+                  placeholder="https://…"
+                  className="font-mono"
+                />
+              </Field>
             </div>
-          </aside>
-
-          <div className="px-4 sm:px-6 lg:order-1">
-            {!saved.id ? (
-              <FillFromGithub
-                onFill={(repo) => {
-                  setValues((v) => ({
-                    ...v,
-                    title: repo.title,
-                    slug: repo.slug,
-                    summary: repo.summary || v.summary,
-                    github_url: repo.github_url,
-                    live_url: repo.live_url || v.live_url,
-                    topics: repo.topics.length ? repo.topics : v.topics,
-                    tech_stack: repo.languages.length ? repo.languages : v.tech_stack,
-                    year: repo.year ?? v.year,
-                  }));
-                }}
-              />
-            ) : null}
-            <DetailSection title="Card">
-              <textarea
-                aria-label="Title"
-                rows={1}
-                value={values.title}
-                placeholder="Project title"
-                onChange={(e) => {
-                  set("title", e.target.value);
-                  if (!slugTouched) set("slug", slugify(e.target.value));
-                }}
-                className="field-sizing-content w-full resize-none bg-transparent font-serif text-[26px] leading-tight font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50"
-              />
-              <Field label="Summary" aside={<CharCount value={values.summary} max={SUMMARY_MAX} />}>
-                <Textarea
-                  rows={2}
-                  value={values.summary}
-                  placeholder="One or two sentences for the card."
-                  onChange={(e) => set("summary", e.target.value)}
-                  className="min-h-16 resize-none leading-relaxed"
-                />
-              </Field>
-              <Field
-                label="Card image"
-                aside="8:3 · 1600 × 600 · empty draws a plate"
-              >
-                <ImageUploadField
-                  value={values.cover_image_url}
-                  onChange={(url) => set("cover_image_url", url)}
-                  prefix="projects"
-                  previewClassName="aspect-[8/3] h-auto w-32"
-                />
-              </Field>
-            </DetailSection>
-
-            <DetailSection title="Tags">
-              <Field label="Topics">
-                <TagPicker
-                  value={values.topics}
-                  onChange={(topics) => set("topics", topics)}
-                  options={topicOptions}
-                  placeholder="Search topics or type a new one"
-                />
-              </Field>
-              <Field label="Technologies">
-                <TagPicker
-                  value={values.tech_stack}
-                  onChange={(tech) => set("tech_stack", tech)}
-                  options={tagOptions}
-                  placeholder="Search technologies or type a new one"
-                />
-              </Field>
-            </DetailSection>
-
-            <DetailSection title="Links">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="GitHub">
-                  <Input
-                    value={values.github_url}
-                    onChange={(e) => set("github_url", e.target.value)}
-                    placeholder="https://github.com/…"
-                    className="font-mono"
-                  />
-                </Field>
-                <Field label="Live site">
-                  <Input
-                    value={values.live_url}
-                    onChange={(e) => set("live_url", e.target.value)}
-                    placeholder="https://…"
-                    className="font-mono"
-                  />
-                </Field>
-              </div>
-            </DetailSection>
-          </div>
-        </div>
+          </DetailSection>
+        </EditorColumns>
       </EditorTab>
 
       <EditorTab value="banner">
-        <div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="admin-grid min-w-0 border-b border-border/70 bg-background px-4 py-5 sm:px-6 lg:border-b-0 lg:border-r">
-            <p className="mb-3 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-              Page banner{" "}
-              <span className="tracking-normal normal-case">
-                · {values.page_image_url ? "page image" : values.cover_image_url ? "falls back to the card image" : "drawn plate"}
-              </span>
-            </p>
-            <div className="mx-auto max-w-3xl overflow-hidden rounded-xl border border-border/70 bg-background">
-              <ProjectCover
-                project={{
-                  ...asProject,
-                  cover_image_url: asProject.page_image_url ?? asProject.cover_image_url,
-                }}
-                sizes="(min-width: 1024px) 760px, 100vw"
-                fit="meet"
-                className={cn(values.page_image_url ? "aspect-video" : "aspect-[8/3]")}
-              />
-              <div className="px-5 pt-4 pb-5 sm:px-7 sm:pt-5 sm:pb-6">
-                <h2 className="font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-[32px]">
-                  {asProject.title}
-                </h2>
-                {values.description ? (
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-                    {values.description}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-          </div>
-          <div className="px-4 sm:px-6">
+        <EditorColumns
+          split="rail"
+          mainClassName="admin-grid bg-background"
+          side={
             <DetailSection title="Banner">
               <Field label="Page image" aside="16:9 · 1920 × 1080">
                 <ImageUploadField
@@ -342,8 +312,36 @@ export function ProjectEditor({
                 />
               </Field>
             </DetailSection>
-          </div>
-        </div>
+          }
+        >
+          <LivePreview
+            label="Page banner"
+            note={values.page_image_url ? "page image" : values.cover_image_url ? "falls back to the card image" : "drawn plate"}
+            className="max-w-3xl"
+          >
+            <div className="overflow-hidden rounded-xl border border-border/70 bg-background">
+              <ProjectCover
+                project={{
+                  ...asProject,
+                  cover_image_url: asProject.page_image_url ?? asProject.cover_image_url,
+                }}
+                sizes="(min-width: 1024px) 760px, 100vw"
+                fit="meet"
+                className={cn(values.page_image_url ? "aspect-video" : "aspect-[8/3]")}
+              />
+              <div className="px-5 pt-4 pb-5 sm:px-7 sm:pt-5 sm:pb-6">
+                <h2 className="font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-[32px]">
+                  {asProject.title}
+                </h2>
+                {values.description ? (
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+                    {values.description}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </LivePreview>
+        </EditorColumns>
       </EditorTab>
 
       <EditorTab value="writeup" scroll={false}>
@@ -355,7 +353,54 @@ export function ProjectEditor({
       </EditorTab>
 
       <EditorTab value="settings">
-        <div className="max-w-2xl px-4 sm:px-6">
+        <EditorColumns
+          side={
+            <>
+              <DetailSection title="Listing" note="the home page and /projects">
+                <label className="flex items-center gap-2 text-sm">
+                  <Switch
+                    checked={values.featured}
+                    onCheckedChange={(checked) => set("featured", checked)}
+                  />
+                  Featured on home page
+                </label>
+                <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
+                  <Field label="Year">
+                    <Input
+                      type="number"
+                      value={values.year ?? ""}
+                      placeholder="none"
+                      onChange={(e) =>
+                        set("year", e.target.value ? Number(e.target.value) : null)
+                      }
+                      className="font-mono"
+                    />
+                  </Field>
+                  <Field label="Sort order">
+                    <Input
+                      type="number"
+                      value={values.sort_order}
+                      onChange={(e) => set("sort_order", Number(e.target.value) || 0)}
+                      className="font-mono"
+                    />
+                  </Field>
+                </div>
+              </DetailSection>
+              {values.id ? (
+                <DetailSection title="Danger zone">
+                  <div className="self-start">
+                    <DeleteButton
+                      label="Project"
+                      description="The project will be permanently deleted."
+                      action={() => deleteProject(values.id!)}
+                      redirectTo="/admin/projects"
+                    />
+                  </div>
+                </DetailSection>
+              ) : null}
+            </>
+          }
+        >
           <DetailSection title="Publish">
             <Segmented
               className="flex w-full [&>button]:flex-1 sm:max-w-sm"
@@ -385,49 +430,8 @@ export function ProjectEditor({
                 </span>
               ) : null}
             </Field>
-            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-              <label className="flex items-center gap-2 text-sm">
-                <Switch
-                  checked={values.featured}
-                  onCheckedChange={(checked) => set("featured", checked)}
-                />
-                Featured on home page
-              </label>
-              <Field label="Year">
-                <Input
-                  type="number"
-                  value={values.year ?? ""}
-                  placeholder="none"
-                  onChange={(e) =>
-                    set("year", e.target.value ? Number(e.target.value) : null)
-                  }
-                  className="w-24 font-mono"
-                />
-              </Field>
-              <Field label="Sort order">
-                <Input
-                  type="number"
-                  value={values.sort_order}
-                  onChange={(e) => set("sort_order", Number(e.target.value) || 0)}
-                  className="w-20 font-mono"
-                />
-              </Field>
-            </div>
           </DetailSection>
-
-          {values.id ? (
-            <DetailSection title="Danger zone">
-              <div className="self-start">
-                <DeleteButton
-                  label="Project"
-                  description="The project will be permanently deleted."
-                  action={() => deleteProject(values.id!)}
-                  redirectTo="/admin/projects"
-                />
-              </div>
-            </DetailSection>
-          ) : null}
-        </div>
+        </EditorColumns>
       </EditorTab>
     </EditorShell>
   );

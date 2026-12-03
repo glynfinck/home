@@ -935,3 +935,48 @@ body:has([data-editor-shell]) [data-admin-bar] {
     animation: none;
   }
 }
+
+/* Admin: the MDX writer's live preview (MdxPreviewPane). Blocks an edit
+   touches pulse like a skeleton until the new render lands; a new block
+   shows as a skeleton line where it will appear; blocks that changed fade
+   in from the pulse's low point. Same pulse as the shadcn Skeleton. */
+@keyframes mdx-preview-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+@keyframes mdx-preview-in {
+  from {
+    opacity: 0.5;
+  }
+}
+[data-mdx-preview] > [data-pending] {
+  animation: mdx-preview-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+[data-mdx-preview] > [data-fresh] {
+  animation: mdx-preview-in 0.4s ease-out;
+}
+[data-mdx-preview] > [data-preview-placeholder] {
+  display: flex;
+  align-items: center;
+  height: 1.75rem;
+  margin-block: 1.25em;
+}
+[data-mdx-preview] > [data-preview-placeholder]::before {
+  content: "";
+  height: 0.875rem;
+  width: 60%;
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  animation: mdx-preview-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mdx-preview] > [data-pending],
+  [data-mdx-preview] > [data-preview-placeholder]::before {
+    animation: none;
+    opacity: 0.5;
+  }
+  [data-mdx-preview] > [data-fresh] {
+    animation: none;
+  }
+}

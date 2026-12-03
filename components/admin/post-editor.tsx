@@ -11,10 +11,13 @@ import {
   CharCount,
   DetailSection,
   DraftBanner,
+  EditorColumns,
   EditorHeader,
   EditorShell,
   EditorTab,
+  Field,
   Segmented,
+  LivePreview,
   useLocalDraft,
   useShortcuts,
   useTabParam,
@@ -243,27 +246,28 @@ export function PostEditor({
       </EditorTab>
 
       <EditorTab value="card">
-        <div className="max-w-2xl px-4 sm:px-6">
+        <EditorColumns
+          sideFirst
+          sideClassName="bg-background"
+          side={<ShareCard values={values} minutes={minutes} />}
+        >
           <PostCardFields
             values={values}
             set={set}
-            minutes={minutes}
             tagOptions={tagOptions}
             stackOptions={stackOptions}
           />
-        </div>
+        </EditorColumns>
       </EditorTab>
 
       <EditorTab value="settings">
-        <div className="max-w-2xl px-4 sm:px-6">
-          <PostSettings
-            values={values}
-            set={set}
-            setSlugTouched={setSlugTouched}
-            slugChanged={slugChanged}
-            papers={papers}
-          />
-        </div>
+        <PostSettings
+          values={values}
+          set={set}
+          setSlugTouched={setSlugTouched}
+          slugChanged={slugChanged}
+          papers={papers}
+        />
       </EditorTab>
     </EditorShell>
   );
@@ -285,14 +289,53 @@ function PostSettings({
   papers: Option[];
 }) {
   const date = values.published_at ? values.published_at.slice(0, 10) : "";
+  const side =
+    papers.length > 0 || values.id ? (
+      <>
+        {papers.length > 0 ? (
+          <DetailSection title="Research" note="paper cards at the end">
+            {papers.map((paper) => (
+              <label key={paper.id} className="flex items-start gap-2.5 text-sm">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={values.paperIds.includes(paper.id)}
+                  onCheckedChange={(checked) =>
+                    set(
+                      "paperIds",
+                      checked
+                        ? [...values.paperIds, paper.id]
+                        : values.paperIds.filter((id) => id !== paper.id),
+                    )
+                  }
+                />
+                {paper.title}
+              </label>
+            ))}
+          </DetailSection>
+        ) : null}
+        {values.id ? (
+          <DetailSection title="Danger zone">
+            <div className="self-start">
+              <DeleteButton
+                label="Post"
+                description="The post and its comments will be permanently deleted."
+                action={() => deletePost(values.id!)}
+                redirectTo="/admin/posts"
+              />
+            </div>
+          </DetailSection>
+        ) : null}
+      </>
+    ) : null;
+
   return (
-    <div>
+    <EditorColumns side={side}>
       <DetailSection
         title="Publish"
         note={values.published_at ? `live since ${date}` : "not published yet"}
       >
         <Segmented
-          className="flex w-full [&>button]:flex-1"
+          className="flex w-full [&>button]:flex-1 sm:max-w-sm"
           value={values.status}
           onChange={(status) => set("status", status)}
           options={[
@@ -301,22 +344,20 @@ function PostSettings({
             { value: "archived", label: "Archived" },
           ]}
         />
-        <label className="grid gap-1.5">
-          <span className="font-mono text-[11px] text-muted-foreground uppercase">Date</span>
+        <Field label="Date">
           <Input
             type="date"
             value={date}
             onChange={(e) =>
               set("published_at", e.target.value ? new Date(`${e.target.value}T09:00:00Z`).toISOString() : null)
             }
-            className="font-mono"
+            className="font-mono sm:max-w-sm"
           />
-          <span className="text-xs text-muted-foreground">
-            Empty takes today&apos;s date the first time you publish.
-          </span>
-        </label>
-        <label className="grid gap-1.5">
-          <span className="font-mono text-[11px] text-muted-foreground uppercase">URL</span>
+        </Field>
+        <p className="-mt-1.5 text-xs text-muted-foreground">
+          Empty takes today&apos;s date the first time you publish.
+        </p>
+        <Field label="URL">
           <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-base md:text-sm">
             <span className="shrink-0 pl-3 text-muted-foreground">/blog/</span>
             <input
@@ -328,109 +369,80 @@ function PostSettings({
               className="min-w-0 flex-1 bg-transparent py-2 pr-3 outline-none"
             />
           </div>
-          {slugChanged ? (
-            <span className="text-xs text-amber-700 dark:text-amber-300">
-              This post is live. Links to the old URL will stop working after you save.
-            </span>
-          ) : null}
-        </label>
+        </Field>
+        {slugChanged ? (
+          <p className="-mt-1.5 text-xs text-amber-700 dark:text-amber-300">
+            This post is live. Links to the old URL will stop working after you save.
+          </p>
+        ) : null}
       </DetailSection>
-
-      {papers.length > 0 ? (
-        <DetailSection title="Research" note="paper cards at the end">
-          {papers.map((paper) => (
-            <label key={paper.id} className="flex items-start gap-2.5 text-sm">
-              <Checkbox
-                className="mt-0.5"
-                checked={values.paperIds.includes(paper.id)}
-                onCheckedChange={(checked) =>
-                  set(
-                    "paperIds",
-                    checked
-                      ? [...values.paperIds, paper.id]
-                      : values.paperIds.filter((id) => id !== paper.id),
-                  )
-                }
-              />
-              {paper.title}
-            </label>
-          ))}
-        </DetailSection>
-      ) : null}
-
-      {values.id ? (
-        <DetailSection title="Danger zone">
-          <div className="self-start">
-            <DeleteButton
-              label="Post"
-              description="The post and its comments will be permanently deleted."
-              action={() => deletePost(values.id!)}
-              redirectTo="/admin/posts"
-            />
-          </div>
-        </DetailSection>
-      ) : null}
-    </div>
+    </EditorColumns>
   );
 }
 
+/** The card's image and the post's tags. */
 function PostCardFields({
   values,
   set,
-  minutes,
   tagOptions,
   stackOptions,
 }: {
   values: PostFormValues;
   set: SetField;
-  minutes: number;
   tagOptions: TagOption[];
   stackOptions: TagOption[];
 }) {
   return (
-    <div>
-      <DetailSection title="Card and share preview" note="how the link looks">
-        <div className="overflow-hidden rounded-lg border border-border/70 bg-background">
-          <div
-            className="relative aspect-[1200/630] bg-gradient-to-br from-indigo-500 to-emerald-500 bg-cover bg-center"
-            style={values.cover_image_url ? { backgroundImage: `url(${JSON.stringify(values.cover_image_url)})` } : undefined}
-          >
-            <span className="absolute inset-x-3 bottom-2.5 font-serif text-base leading-tight font-semibold text-white drop-shadow">
-              {values.title || "Untitled"}
-            </span>
-          </div>
-          <p className="px-3 py-2 font-mono text-[11px] text-muted-foreground">
-            glyn.dev · {minutes} min read{values.tags[0] ? ` · ${values.tags[0]}` : ""}
-          </p>
-        </div>
-        <ImageUploadField
-          value={values.cover_image_url}
-          onChange={(url) => set("cover_image_url", url)}
-          prefix="covers"
-        />
+    <>
+      <DetailSection title="Card">
+        <Field label="Card image" aside="1200 × 630">
+          <ImageUploadField
+            value={values.cover_image_url}
+            onChange={(url) => set("cover_image_url", url)}
+            prefix="covers"
+          />
+        </Field>
       </DetailSection>
 
       <DetailSection title="Tags">
-        <div className="grid gap-1.5">
-          <span className="font-mono text-[11px] text-muted-foreground uppercase">Topics</span>
+        <Field label="Topics">
           <TagPicker
             value={values.tags}
             onChange={(tags) => set("tags", tags)}
             options={tagOptions}
             placeholder="Search topics or type a new one"
           />
-        </div>
-        <div className="grid gap-1.5">
-          <span className="font-mono text-[11px] text-muted-foreground uppercase">Technologies</span>
+        </Field>
+        <Field label="Technologies">
           <TagPicker
             value={values.tech_stack}
             onChange={(tech) => set("tech_stack", tech)}
             options={stackOptions}
             placeholder="Search technologies or type a new one"
           />
-        </div>
+        </Field>
       </DetailSection>
+    </>
+  );
+}
 
-    </div>
+/** The post as a shared link (and the blog's card) draws it. */
+function ShareCard({ values, minutes }: { values: PostFormValues; minutes: number }) {
+  return (
+    <LivePreview label="Card and share preview" note="how the link looks" className="max-w-xl">
+      <div className="overflow-hidden rounded-lg border border-border/70 bg-background">
+        <div
+          className="relative aspect-[1200/630] bg-gradient-to-br from-indigo-500 to-emerald-500 bg-cover bg-center"
+          style={values.cover_image_url ? { backgroundImage: `url(${JSON.stringify(values.cover_image_url)})` } : undefined}
+        >
+          <span className="absolute inset-x-3 bottom-2.5 font-serif text-base leading-tight font-semibold text-white drop-shadow">
+            {values.title || "Untitled"}
+          </span>
+        </div>
+        <p className="px-3 py-2 font-mono text-[11px] text-muted-foreground">
+          glyn.dev · {minutes} min read{values.tags[0] ? ` · ${values.tags[0]}` : ""}
+        </p>
+      </div>
+    </LivePreview>
   );
 }

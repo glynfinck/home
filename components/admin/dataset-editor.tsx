@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { DeleteButton } from "@/components/admin/delete-button";
 import {
   DetailSection,
+  EditorColumns,
   EditorHeader,
   EditorShell,
   EditorTab,
@@ -225,97 +226,99 @@ export function DatasetEditor({
       }
     >
       {values.id ? (
-        <EditorTab value="data" className="flex flex-col">
+        <EditorTab value="data">
           {nameBlock}
-          {/* On a laptop it grows to the bottom, so the rail's divider reaches the edge. */}
-          <div className="grid lg:flex-1 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="min-w-0 px-4 py-5 sm:px-6">
-              {current && currentColumns.length > 0 ? (
-                <>
-                  <p className="mb-3 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-                    Serving v{current.version}{" "}
-                    <span className="tracking-normal normal-case">
-                      · first rows of {currentRows.toLocaleString("en-US")}, as the site formats them
-                    </span>
-                  </p>
-                  <PreviewGrid columns={currentColumns} data={current.payload.data} />
-                </>
-              ) : (
-                <div className="grid place-items-center gap-3 rounded-lg border border-dashed border-border py-12 text-center">
-                  <p className="text-sm text-muted-foreground">No data yet. Import a file to create version 1.</p>
-                  {fileButton}
-                </div>
-              )}
-            </div>
-            <div className="border-t border-border/70 px-4 sm:px-6 lg:border-t-0 lg:border-l">
-              <DetailSection title="Versions" note={`${versions.length}`}>
-                {versions.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">None yet.</p>
-                ) : (
-                  <ol className="grid gap-2">
-                    {versions.map((version) => {
-                      const isCurrent = version.id === current?.id;
-                      return (
-                        <li
-                          key={version.id}
-                          className="grid gap-0.5 border-l-2 pl-3 text-sm"
-                          style={{ borderColor: isCurrent ? "var(--brand)" : "var(--border)" }}
-                        >
-                          <span className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-xs">
-                              v{version.version} · {version.row_count.toLocaleString("en-US")} rows
+          <EditorColumns
+            split="rail"
+            mainClassName="py-5"
+            side={
+              <>
+                <DetailSection title="Versions" note={`${versions.length}`}>
+                  {versions.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">None yet.</p>
+                  ) : (
+                    <ol className="grid gap-2">
+                      {versions.map((version) => {
+                        const isCurrent = version.id === current?.id;
+                        return (
+                          <li
+                            key={version.id}
+                            className="grid gap-0.5 border-l-2 pl-3 text-sm"
+                            style={{ borderColor: isCurrent ? "var(--brand)" : "var(--border)" }}
+                          >
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-xs">
+                                v{version.version} · {version.row_count.toLocaleString("en-US")} rows
+                              </span>
+                              {isCurrent ? (
+                                <span className="font-mono text-[11px] text-brand">serving</span>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 px-2 text-xs"
+                                  disabled={pending}
+                                  onClick={() =>
+                                    startTransition(async () => {
+                                      const result = await rollbackDataset(values.id!, version.id);
+                                      if (!result.ok) toast.error(result.error);
+                                      else {
+                                        toast.success(result.message ?? "Switched");
+                                        router.refresh();
+                                      }
+                                    })
+                                  }
+                                >
+                                  <RotateCcw className="size-3.5" /> Serve
+                                </Button>
+                              )}
                             </span>
-                            {isCurrent ? (
-                              <span className="font-mono text-[11px] text-brand">serving</span>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-7 px-2 text-xs"
-                                disabled={pending}
-                                onClick={() =>
-                                  startTransition(async () => {
-                                    const result = await rollbackDataset(values.id!, version.id);
-                                    if (!result.ok) toast.error(result.error);
-                                    else {
-                                      toast.success(result.message ?? "Switched");
-                                      router.refresh();
-                                    }
-                                  })
-                                }
-                              >
-                                <RotateCcw className="size-3.5" /> Serve
-                              </Button>
-                            )}
-                          </span>
-                          <span className="font-mono text-[11px] text-muted-foreground">
-                            {formatDate(version.created_at)}
-                            {version.source_name ? ` · ${version.source_name}` : ""}
-                          </span>
+                            <span className="font-mono text-[11px] text-muted-foreground">
+                              {formatDate(version.created_at)}
+                              {version.source_name ? ` · ${version.source_name}` : ""}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </DetailSection>
+                <DetailSection title="Used by" note={`${usedBy.length} charts`}>
+                  {usedBy.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No chart binds this dataset yet.</p>
+                  ) : (
+                    <ul className="grid gap-1 text-sm">
+                      {usedBy.map((chart) => (
+                        <li key={chart.id} className="flex min-w-0 items-baseline justify-between gap-2">
+                          <Link href={`/admin/charts/${chart.id}`} className="truncate hover:text-brand">
+                            {chart.title}
+                          </Link>
+                          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{chart.slug}</span>
                         </li>
-                      );
-                    })}
-                  </ol>
-                )}
-              </DetailSection>
-              <DetailSection title="Used by" note={`${usedBy.length} charts`}>
-                {usedBy.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No chart binds this dataset yet.</p>
-                ) : (
-                  <ul className="grid gap-1 text-sm">
-                    {usedBy.map((chart) => (
-                      <li key={chart.id} className="flex min-w-0 items-baseline justify-between gap-2">
-                        <Link href={`/admin/charts/${chart.id}`} className="truncate hover:text-brand">
-                          {chart.title}
-                        </Link>
-                        <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{chart.slug}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </DetailSection>
-            </div>
-          </div>
+                      ))}
+                    </ul>
+                  )}
+                </DetailSection>
+              </>
+            }
+          >
+            {current && currentColumns.length > 0 ? (
+              <>
+                <p className="mb-3 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+                  Serving v{current.version}{" "}
+                  <span className="tracking-normal normal-case">
+                    · first rows of {currentRows.toLocaleString("en-US")}, as the site formats them
+                  </span>
+                </p>
+                <PreviewGrid columns={currentColumns} data={current.payload.data} />
+              </>
+            ) : (
+              <div className="grid place-items-center gap-3 rounded-lg border border-dashed border-border py-12 text-center">
+                <p className="text-sm text-muted-foreground">No data yet. Import a file to create version 1.</p>
+                {fileButton}
+              </div>
+            )}
+          </EditorColumns>
         </EditorTab>
       ) : null}
 
@@ -471,7 +474,38 @@ export function DatasetEditor({
 
       <EditorTab value="details">
         {nameBlock}
-        <div className="max-w-2xl px-4 sm:px-6">
+        <EditorColumns
+          side={
+            <>
+              <DetailSection title="Publish" note="only published data is public">
+                <Segmented
+                  className="flex w-full [&>button]:flex-1 sm:max-w-sm"
+                  value={values.status}
+                  onChange={(status) => set("status", status)}
+                  options={[
+                    { value: "draft", label: "Draft" },
+                    { value: "published", label: "Published" },
+                    { value: "archived", label: "Archived" },
+                  ]}
+                />
+              </DetailSection>
+              {values.id ? (
+                <DetailSection title="Danger zone">
+                  <div className="self-start">
+                    <DeleteButton
+                      label="Dataset"
+                      description="Charts bound to this dataset will refuse the delete."
+                      action={() => deleteDataset(values.id!)}
+                      redirectTo="/admin/datasets"
+                    />
+                  </div>
+                </DetailSection>
+              ) : (
+                <p className="py-4 text-sm text-muted-foreground">Save the dataset first, then import its data.</p>
+              )}
+            </>
+          }
+        >
           <DetailSection title="Details">
             <Field label="Slug">
               <Input
@@ -499,33 +533,7 @@ export function DatasetEditor({
               />
             </Field>
           </DetailSection>
-          <DetailSection title="Publish" note="only published data is public">
-            <Segmented
-              className="flex w-full [&>button]:flex-1 sm:max-w-sm"
-              value={values.status}
-              onChange={(status) => set("status", status)}
-              options={[
-                { value: "draft", label: "Draft" },
-                { value: "published", label: "Published" },
-                { value: "archived", label: "Archived" },
-              ]}
-            />
-          </DetailSection>
-          {values.id ? (
-            <DetailSection title="Danger zone">
-              <div className="self-start">
-                <DeleteButton
-                  label="Dataset"
-                  description="Charts bound to this dataset will refuse the delete."
-                  action={() => deleteDataset(values.id!)}
-                  redirectTo="/admin/datasets"
-                />
-              </div>
-            </DetailSection>
-          ) : (
-            <p className="py-4 text-sm text-muted-foreground">Save the dataset first, then import its data.</p>
-          )}
-        </div>
+        </EditorColumns>
       </EditorTab>
     </EditorShell>
   );
