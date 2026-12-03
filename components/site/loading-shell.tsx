@@ -131,9 +131,9 @@ export function PostListSkeleton({ rows = 5 }: { rows?: number }) {
     <Loading>
       <div className="mt-6 space-y-2">
         <TagRowSkeleton
-          chips={["w-12", "w-16", "w-20", "w-14", "w-24", "w-16", "w-12"]}
+          chips={["w-12", "w-14", "w-20", "w-24", "w-16", "w-14", "w-20", "w-10", "w-16", "w-20", "w-14", "w-12"]}
         />
-        <TagRowSkeleton chips={["w-16", "w-12", "w-20", "w-14"]} />
+        <TagRowSkeleton chips={["w-16", "w-12", "w-20", "w-14", "w-20", "w-16", "w-14"]} />
       </div>
       <div className="mt-10">
         <div className="border-b border-border/60 pb-2">
@@ -143,16 +143,20 @@ export function PostListSkeleton({ rows = 5 }: { rows?: number }) {
           {Array.from({ length: rows }, (_, i) => (
             <div
               key={i}
-              className="grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-4"
+              className="grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-4"
             >
               <Skeleton className="h-3 w-11" />
-              <Skeleton
-                className={cn("h-5", i % 2 ? "w-1/2" : "w-2/3")}
-              />
+              <span className="flex h-6 items-center">
+                <Skeleton className={cn("h-4", i % 2 ? "w-1/2" : "w-2/3")} />
+              </span>
               <Skeleton className="h-3 w-10" />
-              <div className="col-start-2 max-w-3xl space-y-1.5">
-                <Skeleton className="h-3.5 w-full" />
-                <Skeleton className="h-3.5 w-3/5" />
+              <div className="col-start-2 max-w-3xl">
+                <span className="flex h-5 items-center">
+                  <Skeleton className="h-3.5 w-full" />
+                </span>
+                <span className="flex h-5 items-center">
+                  <Skeleton className="h-3.5 w-3/5" />
+                </span>
               </div>
             </div>
           ))}
@@ -178,25 +182,44 @@ export function ResearchGridSkeleton({ cards = 2 }: { cards?: number }) {
             <Skeleton className="size-3.5" />
             <Skeleton className="h-3 w-24" />
           </div>
-          <Skeleton className="mt-3 h-5 w-4/5" />
-          <div className="mt-4 grid grid-cols-3 gap-3">
-            {Array.from({ length: 3 }, (_, j) => (
-              <div key={j} className="space-y-1.5">
-                <Skeleton className="h-6 w-14" />
-                <Skeleton className="h-3 w-full" />
+          <div className="mt-3">
+            <span className="flex h-6 items-center">
+              <Skeleton className="h-4 w-full" />
+            </span>
+            <span className="flex h-6 items-center">
+              <Skeleton className="h-4 w-1/2" />
+            </span>
+          </div>
+          {/* The headline numbers, in the `Highlights` strip's own chrome. */}
+          <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border/60 bg-border/60 sm:grid-cols-4">
+            {Array.from({ length: 4 }, (_, j) => (
+              <div key={j} className="flex flex-col justify-between gap-1 bg-background px-3 py-2.5">
+                {/* The label wraps to two lines in the four-across strip. */}
+                <div className="grid h-[0.78125rem] content-center gap-1 sm:h-[1.5625rem]">
+                  <Skeleton className="h-2 w-4/5" />
+                  <Skeleton className="hidden h-2 w-1/2 sm:block" />
+                </div>
+                <span className="flex h-6 items-center">
+                  <Skeleton className="h-4 w-12" />
+                </span>
               </div>
             ))}
           </div>
-          <div className="mt-4 space-y-2">
-            <Skeleton className="h-3.5 w-full" />
-            <Skeleton className="h-3.5 w-2/3" />
+          <div className="mt-4">
+            <span className="flex h-[1.4375rem] items-center">
+              <Skeleton className="h-3.5 w-full" />
+            </span>
+            <span className="flex h-[1.4375rem] items-center">
+              <Skeleton className="h-3.5 w-2/3" />
+            </span>
           </div>
           <div className="mt-auto flex items-end justify-between gap-3 pt-4">
-            <div className="flex gap-1.5">
-              <Skeleton className="h-5 w-14 rounded-full" />
-              <Skeleton className="h-5 w-16 rounded-full" />
+            <div className="flex min-w-0 flex-wrap gap-1.5">
+              {["w-12", "w-16", "w-24", "w-24", "w-28"].map((width, j) => (
+                <Skeleton key={j} className={cn("h-5 rounded-full", width)} />
+              ))}
             </div>
-            <Skeleton className="h-8 w-16" />
+            <Skeleton className="h-7 w-16 shrink-0" />
           </div>
         </div>
       ))}
@@ -218,18 +241,24 @@ export function ProjectGridSkeleton({ cards = 6 }: { cards?: number }) {
         >
           <Skeleton className="aspect-[8/3] w-full rounded-none border-b border-border/60" />
           <div className="flex flex-1 flex-col p-6 pt-5">
-            <div className="flex items-center justify-between gap-3">
-              <Skeleton className="h-5 w-3/5" />
+            <div className="flex h-6 items-center justify-between gap-3">
+              <Skeleton className="h-4 w-3/5" />
               <Skeleton className="h-3 w-9" />
             </div>
-            <div className="mt-2 flex-1 space-y-2">
-              <Skeleton className="h-3.5 w-full" />
-              <Skeleton className="h-3.5 w-full" />
-              <Skeleton className="h-3.5 w-1/2" />
+            <div className="mt-2 flex-1">
+              {["w-full", "w-full", "w-full", "w-full", "w-1/2"].map((width, j) => (
+                // Five lines in the narrow three-across cards, four below `lg`.
+                <span
+                  key={j}
+                  className={cn("flex h-[1.4375rem] items-center", j === 3 && "hidden lg:flex")}
+                >
+                  <Skeleton className={cn("h-3.5", width)} />
+                </span>
+              ))}
             </div>
             <div className="mt-4 space-y-2">
               <TagRowSkeleton chips={["w-14", "w-16"]} />
-              <TagRowSkeleton chips={["w-16", "w-12", "w-14"]} />
+              <TagRowSkeleton chips={["w-16", "w-12", "w-20", "w-14", "w-16", "w-12"]} />
             </div>
           </div>
         </div>
@@ -248,10 +277,12 @@ export function AboutSkeleton() {
     <section className="mx-auto w-full max-w-5xl px-6 py-16">
       <header>
         <Skeleton className="h-9 w-56" />
-        <Skeleton className="mt-2 h-6 w-80 max-w-full" />
-        <div className="mt-4 flex flex-wrap items-center gap-4">
-          <Skeleton className="h-4 w-36" />
-          <Skeleton className="h-4 w-44" />
+        <span className="mt-1 flex h-7 items-center">
+          <Skeleton className="h-5 w-80 max-w-full" />
+        </span>
+        <div className="mt-4 flex h-5 flex-wrap items-center gap-4">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-4 w-40" />
         </div>
       </header>
 
@@ -264,23 +295,36 @@ export function AboutSkeleton() {
               className="text-sm text-foreground"
             />
             <dl className="mt-3 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
-              {["w-3/4", "w-2/3", "w-1/2", "w-4/5"].map((width, i) => (
+              {/* name, role (over three lines), based, from, studied, writes */}
+              {[["w-2/3"], ["w-full", "w-full", "w-1/3"], ["w-3/4"], ["w-2/3"], ["w-full"], ["w-full", "w-1/3"]].map((lines, i) => (
                 <div key={i} className="contents">
                   <dt className="flex h-5 items-center">
-                    <Skeleton className="h-3 w-14" />
+                    <Skeleton className="h-3 w-12" />
                   </dt>
-                  <dd className="flex h-5 items-center">
-                    <Skeleton className={cn("h-3.5", width)} />
+                  <dd>
+                    {lines.map((width, j) => (
+                      <span key={j} className="flex h-5 items-center">
+                        <Skeleton className={cn("h-3.5", width)} />
+                      </span>
+                    ))}
                   </dd>
                 </div>
               ))}
             </dl>
           </div>
           <ol className="space-y-4 border-l border-border pl-5">
-            {[0, 1, 2].map((i) => (
-              <li key={i} className="space-y-1.5">
-                <Skeleton className="h-3 w-16" />
-                <Skeleton className="h-4 w-full" />
+            {[3, 2, 3, 2].map((lines, i) => (
+              <li key={i}>
+                <span className="flex h-4 items-center">
+                  <Skeleton className="h-2.5 w-16" />
+                </span>
+                <div className="mt-1.5">
+                  {Array.from({ length: lines }, (_, j) => (
+                    <span key={j} className="flex h-5 items-center">
+                      <Skeleton className={cn("h-3.5", j === lines - 1 ? "w-1/2" : "w-full")} />
+                    </span>
+                  ))}
+                </div>
               </li>
             ))}
           </ol>
@@ -288,14 +332,15 @@ export function AboutSkeleton() {
 
         <div className="mt-8 max-w-3xl border-t border-border/60 pt-8 lg:col-start-1 lg:row-start-1 lg:mt-0 lg:border-t-0 lg:pt-0">
           <div className="space-y-6">
-            <ParagraphSkeleton lines={4} />
-            <ParagraphSkeleton lines={5} />
+            <ParagraphSkeleton lines={2} />
             <ParagraphSkeleton lines={3} />
+            <ParagraphSkeleton lines={5} />
+            <ParagraphSkeleton lines={2} />
           </div>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Skeleton className="h-9 w-40" />
-            <Skeleton className="h-8 w-24" />
-            <Skeleton className="h-8 w-24" />
+          <div className="mt-8 flex flex-wrap gap-2">
+            {["w-20", "w-22", "w-12", "w-18"].map((width, i) => (
+              <Skeleton key={i} className={cn("h-7", width)} />
+            ))}
           </div>
         </div>
       </div>

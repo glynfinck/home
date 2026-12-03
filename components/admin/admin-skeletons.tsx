@@ -1,5 +1,6 @@
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
 import { ADMIN_PAGES, type AdminPageInfo } from "@/components/admin/admin-pages";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -20,9 +21,25 @@ import { cn } from "@/lib/utils";
  * "Loading" once rather than once per bar.
  */
 
-/** The size of a `size="sm"` button with an icon and a word or two. */
+/**
+ * A `size="sm"` button with an icon and a word or two ("New post"): 28px
+ * tall. `className` sets the width of a longer or shorter label.
+ */
 function ButtonSkeleton({ className }: { className?: string }) {
-  return <Skeleton className={cn("h-8 w-28", className)} />;
+  return <Skeleton className={cn("h-7 w-25", className)} />;
+}
+
+/**
+ * Lines of text: each bar centred in a box as tall as the text's line, so a
+ * block of them is as tall as the text it stands in for. An empty width is a
+ * blank line.
+ */
+function TextLines({ widths, row, bar }: { widths: string[]; row: string; bar: string }) {
+  return widths.map((width, i) => (
+    <div key={i} className={cn("flex items-center", row)}>
+      {width ? <Skeleton className={cn(bar, width)} /> : null}
+    </div>
+  ));
 }
 
 /** The loading header for a page in `ADMIN_PAGES`. */
@@ -32,15 +49,20 @@ export function AdminHeaderSkeleton({
   className,
 }: {
   page: AdminPageInfo;
-  /** The page has a primary button on the right ("New post"). */
-  action?: boolean;
+  /**
+   * The page has a primary button on the right ("New post"); a string sets
+   * its width for a longer label.
+   */
+  action?: boolean | string;
   className?: string;
 }) {
   return (
     <AdminPageHeader
       {...page}
       loading
-      actions={action ? <ButtonSkeleton /> : undefined}
+      actions={
+        action ? <ButtonSkeleton className={typeof action === "string" ? action : undefined} /> : undefined
+      }
       className={className}
     />
   );
@@ -91,7 +113,7 @@ export function AdminListSkeleton({
   const titles = ["w-3/5", "w-2/5", "w-1/2", "w-3/4", "w-2/5", "w-1/2"];
   return (
     <section>
-      <div className="flex h-[26px] items-start justify-between gap-3 border-b border-border/60">
+      <div className="flex h-[25px] items-start justify-between gap-3 border-b border-border/60">
         <Skeleton className="mt-1 h-3 w-36" />
         {hint ? <Skeleton className="mt-1 hidden h-3 w-24 sm:block" /> : null}
       </div>
@@ -130,40 +152,32 @@ export function ListPageSkeleton({
   rows,
   lead,
   hint,
+  action = true,
 }: {
   page: AdminPageInfo;
   rows?: number;
   lead?: boolean;
   hint?: boolean;
+  /** The width of the "New …" button, for a label longer than "New post". */
+  action?: true | string;
 }) {
   return (
     <div className="space-y-6">
-      <AdminHeaderSkeleton page={page} action />
+      <AdminHeaderSkeleton page={page} action={action} />
       <AdminListSkeleton rows={rows} lead={lead} hint={hint} />
     </div>
   );
 }
 
-/** A shadcn `Card` with a bordered title row, as the overview's panels are. */
-function CardSkeleton({
-  className,
-  children,
-}: {
-  className?: string;
-  children: React.ReactNode;
-}) {
+/**
+ * A card's title strip, inside the real `CardHeader`, so the card's padding,
+ * gap and rule come from the component the page uses.
+ */
+function CardHeaderSkeleton({ width = "w-36" }: { width?: string }) {
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-6 rounded-xl border bg-card py-6 shadow-sm",
-        className,
-      )}
-    >
-      <div className="border-b px-6 pb-6">
-        <Skeleton className="h-4 w-36" />
-      </div>
-      {children}
-    </div>
+    <CardHeader className="border-b">
+      <TextLines widths={[width]} row="h-[1.375rem]" bar="h-3.5" />
+    </CardHeader>
   );
 }
 
@@ -174,64 +188,116 @@ function RankRowsSkeleton({ rows = 4 }: { rows?: number }) {
       {Array.from({ length: rows }, (_, i) => (
         <div
           key={i}
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-6 py-2.5"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-(--card-spacing) py-2.5"
         >
           <div className="min-w-0">
-            <Skeleton className={cn("h-4", i % 2 ? "w-1/2" : "w-3/4")} />
-            <Skeleton className="mt-2 h-1 w-full rounded-full" />
+            <TextLines widths={[i % 2 ? "w-1/2" : "w-3/4"]} row="h-5" bar="h-3.5" />
+            <Skeleton className="mt-1.5 h-1 w-full rounded-full" />
           </div>
-          <Skeleton className="h-4 w-6" />
+          <Skeleton className="h-3.5 w-6" />
         </div>
       ))}
     </div>
   );
 }
 
-/** The overview: four stat tiles, the downloads chart, rankings, recents. */
+/**
+ * The overview: four stat tiles, the downloads chart beside where they came
+ * from, the two rankings, then recent downloads and comments. Every panel is
+ * the real `Card`, so its padding, gap and ring match the page's.
+ */
 export function OverviewSkeleton() {
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <AdminHeaderSkeleton page={ADMIN_PAGES.overview} />
-        <Skeleton className="h-3 w-24" />
+        <TextLines widths={["w-24"]} row="h-4" bar="h-2.5" />
       </div>
 
       <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div
-            key={i}
-            className="flex flex-col gap-3 rounded-xl border bg-card py-6 shadow-sm"
-          >
-            <div className="px-6">
-              <Skeleton className="h-3 w-28" />
-              <Skeleton className="mt-3 h-8 w-14" />
+        {[true, true, false, false].map((trend, i) => (
+          <Card key={i} className="gap-3">
+            <div className="px-(--card-spacing)">
+              <TextLines widths={["w-28"]} row="h-4" bar="h-2.5" />
+              <div className="mt-2">
+                <TextLines widths={["w-12"]} row="h-9" bar="h-7" />
+              </div>
             </div>
-            {i < 2 ? <Skeleton className="mx-6 h-8" /> : null}
-            <div className="mt-auto flex items-center justify-between px-6">
-              <Skeleton className="h-3 w-20" />
-              {i < 2 ? <Skeleton className="h-5 w-16 rounded-full" /> : null}
+            {/* The download tiles draw a 28px sparkline. */}
+            {trend ? (
+              <div className="px-(--card-spacing)">
+                <Skeleton className="h-7 w-full" />
+              </div>
+            ) : null}
+            <div className="mt-auto flex items-center justify-between gap-2 px-(--card-spacing)">
+              <TextLines widths={["w-20"]} row="h-4" bar="h-2.5" />
+              {trend ? <Skeleton className="h-[1.1875rem] w-16 rounded-full" /> : null}
             </div>
-          </div>
+          </Card>
         ))}
       </section>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <CardSkeleton className="lg:col-span-2">
-          <Skeleton className="mx-6 h-40" />
-        </CardSkeleton>
-        <CardSkeleton>
-          <RankRowsSkeleton rows={3} />
-        </CardSkeleton>
+        <Card className="lg:col-span-2">
+          <CardHeaderSkeleton width="w-24" />
+          <div className="px-(--card-spacing)">
+            <Skeleton className="h-63.5 w-full" />
+          </div>
+        </Card>
+        <Card>
+          <CardHeaderSkeleton width="w-24" />
+          <div className="divide-y divide-border/60">
+            {["w-full", "w-2/3", "w-1/3"].map((width, i) => (
+              <div
+                key={i}
+                className="grid h-9 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-(--card-spacing)"
+              >
+                <Skeleton className="h-2.5 w-12" />
+                <Skeleton className={cn("h-1 rounded-full", width)} />
+                <Skeleton className="h-3.5 w-3" />
+              </div>
+            ))}
+          </div>
+        </Card>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <CardSkeleton>
+        <Card>
+          <CardHeaderSkeleton width="w-44" />
           <RankRowsSkeleton />
-        </CardSkeleton>
-        <CardSkeleton>
+        </Card>
+        <Card>
+          <CardHeaderSkeleton />
           <RankRowsSkeleton />
-        </CardSkeleton>
+        </Card>
       </div>
+
+      <Card className="mt-4">
+        <CardHeaderSkeleton width="w-40" />
+        <div className="divide-y divide-border/60">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="flex h-10 items-center gap-6 px-(--card-spacing)">
+              <Skeleton className={cn("h-3.5", i % 2 ? "w-40" : "w-56")} />
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="ml-auto h-3 w-20" />
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="mt-4">
+        <CardHeaderSkeleton width="w-40" />
+        <div className="divide-y divide-border/60">
+          {Array.from({ length: 2 }, (_, i) => (
+            <div key={i} className="px-(--card-spacing) py-3">
+              <TextLines widths={["w-1/2"]} row="h-5" bar="h-3.5" />
+              <div className="mt-1">
+                <TextLines widths={["w-4/5"]} row="h-5" bar="h-3.5" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
     </div>
   );
 }
@@ -255,20 +321,25 @@ export function AnalyticsBodySkeleton({
       ) : null}
       <section className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/70 bg-border/70 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="grid gap-1.5 bg-card px-4 py-3.5">
-            <Skeleton className="h-2.5 w-20" />
-            <Skeleton className="h-8 w-12 sm:h-9" />
-            <Skeleton className="h-2.5 w-24" />
+          <div key={i} className="grid gap-1 bg-card px-4 py-3.5">
+            <TextLines widths={["w-20"]} row="h-[0.9375rem]" bar="h-2" />
+            <TextLines widths={["w-10"]} row="h-8 sm:h-9" bar="h-6 sm:h-7" />
+            <TextLines widths={["w-24"]} row="h-4" bar="h-2.5" />
           </div>
         ))}
       </section>
 
       <section className="mt-4 rounded-xl border border-border/70 bg-card p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <Skeleton className="h-3 w-28" />
-          <Skeleton className="h-3 w-48" />
+          <TextLines widths={["w-28"]} row="h-[1.0625rem]" bar="h-2.5" />
+          <TextLines widths={["w-48"]} row="h-[1.0625rem]" bar="h-2.5" />
         </div>
-        <Skeleton className="h-44 w-full" />
+        <Skeleton className="h-40 w-full" />
+        <div className="mt-2 flex h-[1.0625rem] items-center justify-between">
+          <Skeleton className="h-2.5 w-8" />
+          <Skeleton className="h-2.5 w-28" />
+          <Skeleton className="h-2.5 w-8" />
+        </div>
       </section>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -278,7 +349,7 @@ export function AnalyticsBodySkeleton({
               {Array.from({ length: 4 }, (_, j) => (
                 <div
                   key={j}
-                  className="flex items-center justify-between gap-3 px-4 py-2.5"
+                  className="flex h-9 items-center justify-between gap-3 px-4"
                 >
                   <Skeleton className={cn("h-3.5", j % 2 ? "w-1/3" : "w-1/2")} />
                   <Skeleton className="h-3 w-10" />
@@ -330,31 +401,41 @@ export function CommentsSkeleton() {
 /** A labelled input, the unit every admin form is built from. */
 function FieldSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn("grid gap-2", className)}>
-      <Skeleton className="h-3 w-24" />
-      <Skeleton className="h-9 w-full" />
+    <div className={cn("grid gap-1.5", className)}>
+      <TextLines widths={["w-24"]} row="h-4.5" bar="h-2.5" />
+      <Skeleton className="h-8 w-full" />
     </div>
   );
 }
 
-/** Share links: the new-link form, then the list of links. */
+/**
+ * Share links: the new-link form (who it's for and the code side by side,
+ * then where it goes with the page picker, then the button), then the list
+ * of links.
+ */
 export function LinksSkeleton() {
   return (
     <div className="max-w-4xl">
       <AdminHeaderSkeleton page={ADMIN_PAGES.links} />
       <div className="mt-6 grid gap-5">
         <section className="grid gap-4 rounded-xl border border-border/70 bg-card p-4 sm:p-5">
-          <Skeleton className="h-3 w-20" />
+          <TextLines widths={["w-16"]} row="h-[1.0625rem]" bar="h-2.5" />
           <div className="grid gap-3 sm:grid-cols-2">
             <FieldSkeleton />
             <FieldSkeleton />
           </div>
-          <FieldSkeleton />
+          <div className="grid gap-1.5">
+            <TextLines widths={["w-14"]} row="h-4.5" bar="h-2.5" />
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem]">
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          </div>
           <ButtonSkeleton />
         </section>
         <PanelSkeleton>
           <div className="divide-y divide-border/50">
-            {Array.from({ length: 3 }, (_, i) => (
+            {Array.from({ length: 2 }, (_, i) => (
               <div key={i} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <Skeleton className="h-4 w-40" />
@@ -381,14 +462,16 @@ export function MediaGridSkeleton({ cards = 8 }: { cards?: number }) {
     <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
       {Array.from({ length: cards }, (_, i) => (
         <div key={i} className="overflow-hidden rounded-lg border">
-          <Skeleton className="h-32 w-full rounded-none" />
-          <div className="space-y-1.5 p-2.5">
-            <Skeleton className="h-3 w-4/5" />
-            <Skeleton className="h-2.5 w-3/5" />
-            <div className="flex gap-1 pt-1">
-              <Skeleton className="size-7" />
-              <Skeleton className="size-7" />
-              <Skeleton className="ml-auto size-7" />
+          <Skeleton className="h-32 w-full rounded-none border-b" />
+          <div className="p-2.5">
+            <TextLines widths={["w-4/5"]} row="h-4" bar="h-2.5" />
+            <div className="mt-0.5">
+              <TextLines widths={["w-3/5"]} row="h-4" bar="h-2" />
+            </div>
+            <div className="mt-1.5 flex gap-0.5">
+              <Skeleton className="h-7 w-9" />
+              <Skeleton className="h-7 w-9" />
+              <Skeleton className="ml-auto h-7 w-9" />
             </div>
           </div>
         </div>
@@ -403,45 +486,83 @@ export function MediaSkeleton() {
     <div className="mx-auto max-w-5xl">
       <div className="flex items-end justify-between gap-3">
         <AdminHeaderSkeleton page={ADMIN_PAGES.media} />
-        <ButtonSkeleton className="w-24" />
+        <ButtonSkeleton className="w-21" />
       </div>
-      <div className="mt-2 space-y-1.5">
-        <Skeleton className="h-3.5 w-full max-w-2xl" />
-        <Skeleton className="h-3.5 w-1/2" />
+      {/* The note under the header: two lines on a laptop, four on a phone. */}
+      <div className="mt-1">
+        <TextLines widths={["w-full", "w-full sm:w-2/5"]} row="h-5" bar="h-3" />
+        <div className="sm:hidden">
+          <TextLines widths={["w-full", "w-1/4"]} row="h-5" bar="h-3" />
+        </div>
       </div>
       <MediaGridSkeleton />
     </div>
   );
 }
 
-/** Tag icons: the add form, then the list of logos. */
+/**
+ * Tag icons: the "Add a logo" card (the name and other spellings beside the
+ * drop zone and the mono switch, then the button), the count and filter, then
+ * one row per logo: the light and dark tiles, name and aliases, then the mono
+ * switch, Upload, Media and delete.
+ */
 export function KindsSkeleton() {
   return (
     <div className="max-w-4xl">
       <AdminHeaderSkeleton page={ADMIN_PAGES.kinds} />
-      <section className="mt-6 grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2">
-        <div className="grid content-start gap-4">
-          <FieldSkeleton />
-          <FieldSkeleton />
-        </div>
-        <Skeleton className="h-36 w-full" />
-      </section>
-      <div className="mt-8 flex items-center justify-between gap-3">
-        <Skeleton className="h-3 w-20" />
-        <Skeleton className="h-8 w-48" />
-      </div>
-      <div className="mt-3 divide-y divide-border/60 rounded-xl border bg-card">
-        {Array.from({ length: 5 }, (_, i) => (
-          <div key={i} className="flex items-center gap-3 p-4">
-            <Skeleton className="size-9 shrink-0" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-3.5 w-28" />
-              <Skeleton className="h-8 w-full max-w-sm" />
+      <Card className="mt-6 gap-4 p-4 sm:p-5">
+        <TextLines widths={["w-20"]} row="h-4" bar="h-2.5" />
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid content-start gap-4">
+            <FieldSkeleton />
+            <div className="grid gap-1.5">
+              <FieldSkeleton />
+              <TextLines widths={["w-3/4"]} row="h-4" bar="h-2.5" />
             </div>
-            <Skeleton className="hidden h-8 w-40 sm:block" />
+          </div>
+          <div className="grid content-start gap-3">
+            <div className="grid gap-1.5">
+              <TextLines widths={["w-10"]} row="h-4.5" bar="h-2.5" />
+              <Skeleton className="h-32 w-full" />
+            </div>
+            <div className="flex h-[1.1875rem] items-center gap-2">
+              <Skeleton className="h-[1.15rem] w-8 rounded-full" />
+              <Skeleton className="h-3 w-40" />
+            </div>
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <Skeleton className="h-8 w-25" />
+        </div>
+      </Card>
+      <div className="mt-8 flex items-center justify-between gap-3">
+        <Skeleton className="h-2.5 w-16" />
+        <Skeleton className="h-8 w-42" />
+      </div>
+      <Card className="mt-3 gap-0 divide-y divide-border/60 py-0">
+        {Array.from({ length: 5 }, (_, i) => (
+          <div
+            key={i}
+            className="grid gap-3 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center"
+          >
+            <Skeleton className="h-10.5 w-20.5" />
+            <div className="grid min-w-0 gap-1.5">
+              <div className="flex h-5 items-center gap-2">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-2.5 w-10" />
+              </div>
+              <Skeleton className="h-8 w-full" />
+            </div>
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-[1.15rem] w-8 rounded-full" />
+              <Skeleton className="h-3 w-9" />
+              <Skeleton className="h-7 w-21" />
+              <Skeleton className="h-7 w-19" />
+              <Skeleton className="size-7" />
+            </div>
           </div>
         ))}
-      </div>
+      </Card>
     </div>
   );
 }
@@ -501,19 +622,6 @@ const EDITOR_SHAPES: Record<
   dataset: { tabs: ["w-8", "w-10", "w-11"], save: "w-26", phoneSave: "w-16", note: "w-21" },
   chart: { tabs: ["w-8", "w-9", "w-8"], save: "w-26", phoneSave: "w-16", note: "w-11" },
 };
-
-/**
- * Lines of text: each bar centred in a box as tall as the text's line, so a
- * block of them is as tall as the text it stands in for. An empty width is a
- * blank line.
- */
-function TextLines({ widths, row, bar }: { widths: string[]; row: string; bar: string }) {
-  return widths.map((width, i) => (
-    <div key={i} className={cn("flex items-center", row)}>
-      {width ? <Skeleton className={cn(bar, width)} /> : null}
-    </div>
-  ));
-}
 
 /** A writing tool: a 28px button (32px on a phone) with its glyph. */
 function ToolSkeleton() {
@@ -788,32 +896,44 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
   }
 }
 
-/** The draft preview: the dashed banner, the post's header, then prose. */
+/**
+ * The draft preview: the dashed banner, the post's header (date, title,
+ * excerpt in its 29px lines, tags), then prose in 28px lines, each at the
+ * size the preview page sets.
+ */
 export function PreviewSkeleton() {
   return (
     <div className="mx-auto w-full max-w-3xl px-2 py-8">
       <div className="mb-6 flex items-center justify-between rounded-lg border border-dashed border-brand/40 bg-brand/5 px-4 py-2">
-        <span role="status" className="sr-only">Loading</span>
-        <Skeleton className="h-3 w-32" />
-        <Skeleton className="h-3 w-24" />
+        <span role="status" className="sr-only">
+          Loading
+        </span>
+        <TextLines widths={["w-34"]} row="h-4" bar="h-2.5" />
+        <TextLines widths={["w-23"]} row="h-4" bar="h-2.5" />
       </div>
-      <Skeleton className="h-3 w-32" />
-      <Skeleton className="mt-4 h-9 w-4/5" />
-      <Skeleton className="mt-5 h-5 w-full" />
-      <Skeleton className="mt-2 h-5 w-2/3" />
-      <div className="mt-5 flex gap-1.5">
-        <Skeleton className="h-5 w-14 rounded-full" />
-        <Skeleton className="h-5 w-16 rounded-full" />
+      <TextLines widths={["w-40"]} row="h-4" bar="h-2.5" />
+      <div className="mt-3">
+        <TextLines widths={["w-4/5"]} row="h-9 sm:h-10" bar="h-7 sm:h-8" />
+        <div className="sm:hidden">
+          <TextLines widths={["w-1/2"]} row="h-9" bar="h-7" />
+        </div>
+      </div>
+      <div className="mt-4">
+        <TextLines widths={["w-full", "w-full", "w-1/3"]} row="h-[1.828rem]" bar="h-3.5" />
+      </div>
+      <div className="mt-5 flex flex-wrap gap-1.5">
+        {["w-12", "w-14", "w-12", "w-20", "w-16"].map((width, i) => (
+          <Skeleton key={i} className={cn("h-5 rounded-full", width)} />
+        ))}
       </div>
       <div className="mt-10 space-y-6 border-t border-border/60 pt-10">
-        {[4, 5, 3].map((lines, i) => (
-          <div key={i} className="space-y-2.5">
-            {Array.from({ length: lines }, (_, j) => (
-              <Skeleton
-                key={j}
-                className={cn("h-4", j === lines - 1 ? "w-5/12" : "w-full")}
-              />
-            ))}
+        {[2, 5, 4].map((lines, i) => (
+          <div key={i}>
+            <TextLines
+              widths={Array.from({ length: lines }, (_, j) => (j === lines - 1 ? "w-5/12" : "w-full"))}
+              row="h-7"
+              bar="h-3.5"
+            />
           </div>
         ))}
       </div>
