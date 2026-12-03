@@ -43,3 +43,14 @@ describe("operation registry", () => {
     }
   });
 });
+
+describe("save_settings", () => {
+  // A profile-only save once wrote an empty social_links list, because the
+  // links schema defaults to []. Leaving a part out must keep it.
+  it("leaves out the parts that were not given", () => {
+    const op = OPERATIONS.find((o) => o.name === "save_settings")!;
+    const parsed = op.input.parse({ profile: { headline: "x" } }) as Record<string, unknown>;
+    expect(parsed.social_links).toBeUndefined();
+    expect(parsed.seo).toBeUndefined();
+  });
+});
