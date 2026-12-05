@@ -12,6 +12,7 @@ import {
   TablePreview,
 } from "@/components/admin/preview-components";
 import { Figure, MdxImage } from "@/components/site/mdx/figure";
+import { Photos } from "@/components/site/mdx/photos";
 import { When } from "@/components/site/mdx/when";
 import { requireAdmin } from "@/lib/actions/guard";
 import { mdxOptions } from "@/lib/mdx";
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
         Callout: withBlockLine(CalloutPreview),
         Chart: withBlockLine(ChartPreview),
         Figure: withBlockLine(Figure),
+        Photos: withBlockLine(Photos),
         PaperCard: withBlockLine(PaperCardPreview),
         Sidenote: SidenotePreview,
         Table: withBlockLine(TablePreview),

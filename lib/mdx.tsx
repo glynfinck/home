@@ -11,6 +11,7 @@ import { Chart } from "@/components/site/mdx/chart";
 import { Countdown } from "@/components/site/mdx/countdown";
 import { Figure, MdxImage } from "@/components/site/mdx/figure";
 import { PaperCard } from "@/components/site/mdx/paper-card";
+import { Photos } from "@/components/site/mdx/photos";
 import { Pre } from "@/components/site/mdx/pre";
 import { Sidenote } from "@/components/site/mdx/sidenote";
 import { Table } from "@/components/site/mdx/table";
@@ -32,6 +33,7 @@ export const mdxComponents = {
   Countdown,
   Figure,
   PaperCard,
+  Photos,
   Sidenote,
   Table,
   Milestone,

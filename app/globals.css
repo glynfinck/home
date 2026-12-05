@@ -1147,3 +1147,32 @@ body:has([data-editor-shell]) [data-admin-bar] {
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* <Photos>: a row of figures (components/site/mdx/photos.tsx)          */
+/* ------------------------------------------------------------------ */
+@layer components {
+  .photos > [data-figure] {
+    margin: 0;
+    flex: 0 0 72%;
+    scroll-snap-align: start;
+    min-width: 0;
+  }
+  @media (width >= 40rem) {
+    .photos > [data-figure] {
+      flex: none;
+    }
+  }
+  .photos [data-figure] img {
+    aspect-ratio: var(--photo-aspect, 4/5);
+    object-fit: cover;
+    height: auto;
+  }
+  /* Photos are snapshots, not numbered figures. */
+  .photos [data-figure] figcaption {
+    font-size: 0.8rem;
+  }
+  .photos .figure-label::before {
+    content: none;
+  }
+}
