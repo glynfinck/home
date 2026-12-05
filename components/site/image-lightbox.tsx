@@ -213,8 +213,10 @@ export function ImageLightbox() {
             <ChevronRight className="size-5" />
           </button>
 
-          {/* Thumbnail strip: jump to any image; scrolls sideways when long */}
-          <div className="shrink-0 touch-pan-x overflow-x-auto px-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          {/* Thumbnail strip: jump to any image; scrolls sideways when long.
+              A sideways scroller also clips up and down, so the top padding
+              leaves room for the current thumbnail's ring and focus outline. */}
+          <div className="shrink-0 touch-pan-x overflow-x-auto px-3 pt-1.5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             <div className="mx-auto flex w-max gap-2">
               {items.map((it, i) => (
                 <button
@@ -238,7 +240,7 @@ export function ImageLightbox() {
                   className={cn(
                     "h-11 w-16 shrink-0 overflow-hidden rounded-md transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:h-14 sm:w-20",
                     i === index
-                      ? "opacity-100 ring-2 ring-white"
+                      ? "opacity-100 ring-2 ring-white ring-offset-2 ring-offset-black"
                       : "opacity-45 hover:opacity-80",
                   )}
                 >
