@@ -551,3 +551,61 @@ where (p.slug, rp.slug) in (
   ('momentum-signal-decay', 'momentum-decay-crypto')
 )
 on conflict do nothing;
+
+-- Experience records ------------------------------------------------------------
+-- Test fixtures: one of each shape the page draws, with a made-up employer.
+-- `draft-record` and `under-a-draft` must never show; tests/e2e/experience
+-- and tests/browser/experience look for the rest.
+insert into public.experience
+  (slug, kind, title, summary, organisation, date, ended, parent_id, story, team_size, highlights, tech_stack, topics, keywords, project_id, paper_id, post_id, status)
+select
+  r.slug, r.kind, r.title, r.summary, r.organisation, r.date, r.ended, null, r.story::jsonb, r.team_size,
+  r.highlights::jsonb, r.tech_stack::text[], '{}', r.keywords::text[],
+  (select id from public.projects where slug = r.project),
+  (select id from public.research_papers where slug = r.paper),
+  (select id from public.posts where slug = r.post),
+  r.status::public.content_status
+from (values
+  ('degree', 'education', 'Engineering degree', 'Maths, physics and building things that move', 'Example University', '2016-09', '2021',
+    '[{"part":"what-i-studied","text":"Engineering, with a lot of robots."}]', null, '[]', '{}', '{}', null, null, null, 'published'),
+  ('first-job', 'role', 'Systems developer', 'Moves market data around', 'Example Ltd', '2022-01', null,
+    '[{"part":"the-job","text":"Pipelines for market data."}]', null, '[]', '{Python,kdb}', '{"time-series database"}', null, null, null, 'published'),
+  ('faster-builds', 'improvement', 'Builds in minutes', 'The build no longer takes a coffee break', null, '2024-03', null,
+    '[{"part":"problem","text":"Every build took most of an hour."},{"part":"what-changed","changes":[{"before":"55 minutes","after":"4 minutes"}]}]',
+    3, '[{"label":"faster","value":"14x"}]', '{Python}', '{"continuous integration"}', null, null, 'draft-example', 'published'),
+  ('robot', 'competition', 'CALVIN', 'A robot that ziplines its passengers home', null, '2017', null,
+    '[{"part":"the-brief","text":"Follow the tape, grab the toys, send them home."}]', 4, '[]', '{}', '{}', 'calvin', null, null, 'published'),
+  ('pairs-paper', 'research', 'Why pairs trading doesn''t pay', 'It wins most of the time and still loses', null, '2026-07', null,
+    '[{"part":"question","text":"Can you make money from it?"}]', 1, '[]', '{Python}', '{}', null, 'ou-pairs-limits-of-arbitrage', null, 'published'),
+  ('draft-record', 'project', 'Secret draft record', 'Not ready to show', null, '2026-08', null,
+    '[]', null, '[]', '{}', '{}', null, null, null, 'draft'),
+  ('draft-job', 'role', 'Secret draft job', 'Not ready to show', 'Example Ltd', '2026-09', null,
+    '[]', null, '[]', '{}', '{}', null, null, null, 'draft'),
+  ('under-a-draft', 'project', 'Built at the secret job', 'Published, but its job is not', null, '2026-10', null,
+    '[]', null, '[]', '{}', '{}', null, null, null, 'published')
+) as r(slug, kind, title, summary, organisation, date, ended, story, team_size, highlights, tech_stack, keywords, project, paper, post, status)
+on conflict (slug) do update set
+  kind = excluded.kind,
+  title = excluded.title,
+  summary = excluded.summary,
+  organisation = excluded.organisation,
+  date = excluded.date,
+  ended = excluded.ended,
+  story = excluded.story,
+  team_size = excluded.team_size,
+  highlights = excluded.highlights,
+  tech_stack = excluded.tech_stack,
+  keywords = excluded.keywords,
+  project_id = excluded.project_id,
+  paper_id = excluded.paper_id,
+  post_id = excluded.post_id,
+  status = excluded.status;
+
+update public.experience e
+set parent_id = p.id
+from public.experience p, (values
+  ('faster-builds', 'first-job'),
+  ('robot', 'degree'),
+  ('under-a-draft', 'draft-job')
+) as v(slug, parent)
+where e.slug = v.slug and p.slug = v.parent;

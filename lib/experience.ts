@@ -170,7 +170,14 @@ export type Evidence = z.infer<typeof evidenceSchema>;
 type Status = "draft" | "published" | "archived";
 
 /** A page on the site that tells the record at length. */
-export type LinkedPage = { id: string; slug: string; title: string; status: Status };
+export type LinkedPage = {
+  id: string;
+  slug: string;
+  title: string;
+  status: Status;
+  /** Papers and posts have one: with a date to come, or none, the page isn't up yet. */
+  published_at?: string | null;
+};
 export type LinkedProject = LinkedPage & {
   github_url: string | null;
   live_url: string | null;
@@ -283,8 +290,12 @@ export const experienceFields = (r: ExperienceRecord): ExperienceFields => ({
   status: r.status,
 });
 
-const live = <T extends LinkedPage>(page: T | null): T | null =>
-  page?.status === "published" ? page : null;
+/** The page, if a visitor can open it: published, and not waiting for its date. */
+function live<T extends LinkedPage>(page: T | null): T | null {
+  if (page?.status !== "published") return null;
+  const { published_at: at } = page;
+  return at === undefined || (at !== null && Date.parse(at) <= Date.now()) ? page : null;
+}
 
 /** Its own stack, or the linked project's when it has none of its own. */
 export const stackOf = (r: Pick<ExperienceRecord, "tech_stack" | "project">) =>
@@ -325,6 +336,10 @@ export function proofOf(r: Pick<ExperienceRecord, "project" | "paper" | "post" |
     ],
   };
 }
+
+/** Whether a project or research page already tells this record. */
+export const hasOwnPage = (r: Pick<ExperienceRow, "links" | "pages">) =>
+  [...r.links, ...r.pages].some(({ href }) => /^\/(projects|research)\//.test(href));
 
 /** Whether a proof link leaves the site. */
 export const isExternal = (href: string) => /^https?:/.test(href);

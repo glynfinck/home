@@ -3,6 +3,7 @@ import "server-only";
 import { unstable_noStore } from "next/cache";
 
 import { adminDb } from "@/lib/actions/guard";
+import { EXPERIENCE_COLUMNS } from "@/lib/data/experience";
 import type { DbClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/helpers";
 import {
@@ -194,15 +195,6 @@ export async function adminGetPaper(id: string, client?: DbClient) {
 }
 
 /* ------------------------------ experience ------------------------------ */
-
-const EXPERIENCE_COLUMNS = `
-  id, slug, kind, title, summary, organisation, date, ended, parent_id, story,
-  team_size, highlights, tech_stack, topics, keywords, status, updated_at,
-  project:projects(id, slug, title, status, github_url, live_url, tech_stack),
-  paper:research_papers(id, slug, title, status),
-  post:posts(id, slug, title, status),
-  links:experience_evidence(label, url, sort_order)
-` as const;
 
 /**
  * Every experience record in full, in no particular order: the list and the

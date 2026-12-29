@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { Caret } from "@/components/site/caret";
-import { NAV_ITEMS, nearestSection } from "@/lib/nav";
+import { nearestSection, type NavItem } from "@/lib/nav";
 import { useSitePathname } from "@/lib/use-site-pathname";
 
 /** Long enough for any real slug, short enough that a pasted blob of junk
@@ -22,11 +22,11 @@ const MAX_ECHO = 96;
  * and then what is actually here, with the nearest real section called out
  * when the path looks like a typo of one.
  */
-export function NotFoundContent() {
+export function NotFoundContent({ sections }: { sections: NavItem[] }) {
   const pathname = useSitePathname();
   const echoed =
     pathname.length > MAX_ECHO ? `${pathname.slice(0, MAX_ECHO)}…` : pathname;
-  const suggestion = nearestSection(pathname);
+  const suggestion = nearestSection(pathname, sections);
 
   return (
     <section className="mx-auto w-full max-w-5xl px-6 py-24 sm:py-32">
@@ -42,7 +42,7 @@ export function NotFoundContent() {
           <Prompt /> ls ~/
         </p>
         <ul className="flex flex-wrap gap-x-6">
-          {NAV_ITEMS.map((item) => (
+          {sections.map((item) => (
             <li key={item.href}>
               <Link
                 href={item.href}

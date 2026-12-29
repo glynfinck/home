@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   breadcrumb,
+  navItems,
   nearestSection,
   sharedSegments,
   sitePathname,
@@ -73,5 +74,19 @@ describe("nearestSection", () => {
   it("suggests nothing when no section is close", () => {
     expect(nearestSection("/pricing")).toBeNull();
     expect(nearestSection("/")).toBeNull();
+  });
+});
+
+describe("navItems", () => {
+  const hrefs = (hasExperience: boolean) => navItems(hasExperience).map((item) => item.href);
+
+  it("links to Experience only once a record is published", () => {
+    expect(hrefs(true)).toEqual(["/projects", "/blog", "/research", "/experience", "/about"]);
+    expect(hrefs(false)).toEqual(["/projects", "/blog", "/research", "/about"]);
+  });
+
+  it("doesn't suggest a section that isn't linked", () => {
+    expect(nearestSection("/experiense", navItems(true))?.href).toBe("/experience");
+    expect(nearestSection("/experiense", navItems(false))).toBeNull();
   });
 });

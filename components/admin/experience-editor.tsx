@@ -212,6 +212,9 @@ export function ExperienceEditor({
           backHref="/admin/experience"
           backLabel="experience"
           address={values.slug || "new"}
+          viewHref={
+            saved.id && saved.status === "published" && !hidden ? `/experience#${saved.slug}` : undefined
+          }
           status={saved.id ? saved.status : "draft"}
           dirty={dirty}
           savedNote={saved.id ? "saved" : "not saved yet"}

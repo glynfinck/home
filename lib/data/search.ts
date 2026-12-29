@@ -1,12 +1,14 @@
 import { unstable_cache } from "next/cache";
 
 import { CACHE_TAGS } from "@/lib/data/settings";
+import { getPublishedExperience } from "@/lib/data/experience";
 import { getAllTags, getPublishedPosts } from "@/lib/data/posts";
 import { getPublishedProjects } from "@/lib/data/projects";
 import { getPublishedPapers } from "@/lib/data/research";
 import { safeRead } from "@/lib/data/util";
+import { hasOwnPage } from "@/lib/experience";
 
-export type SearchGroup = "Posts" | "Research" | "Projects" | "Tags";
+export type SearchGroup = "Posts" | "Research" | "Projects" | "Experience" | "Tags";
 
 export type SearchItem = {
   id: string;
@@ -28,10 +30,11 @@ export type SearchItem = {
  */
 const getSearchIndexCached = unstable_cache(
   async (): Promise<SearchItem[]> => {
-    const [posts, papers, projects, tags] = await Promise.all([
+    const [posts, papers, projects, experience, tags] = await Promise.all([
       getPublishedPosts(),
       getPublishedPapers(),
       getPublishedProjects(),
+      getPublishedExperience(),
       getAllTags(),
     ]);
 
@@ -60,6 +63,17 @@ const getSearchIndexCached = unstable_cache(
         href: `/projects/${project.slug}`,
         keywords: [project.slug, ...project.tech_stack, ...project.topics],
       })),
+      // A record about a project or paper is left to that page's own entry.
+      ...experience.rows
+        .filter(({ rec }) => !hasOwnPage(rec))
+        .map(({ rec }) => ({
+          id: `experience:${rec.slug}`,
+          group: "Experience" as const,
+          title: rec.organisation ? `${rec.title}, ${rec.organisation}` : rec.title,
+          subtitle: rec.summary,
+          href: `/experience#${rec.slug}`,
+          keywords: [rec.slug, ...experience.words[rec.slug]],
+        })),
       ...tags.map(({ tag, count }) => ({
         id: `tag:${tag}`,
         group: "Tags" as const,
@@ -72,7 +86,12 @@ const getSearchIndexCached = unstable_cache(
   },
   ["search-index"],
   {
-    tags: [CACHE_TAGS.posts, CACHE_TAGS.research, CACHE_TAGS.projects],
+    tags: [
+      CACHE_TAGS.posts,
+      CACHE_TAGS.research,
+      CACHE_TAGS.projects,
+      CACHE_TAGS.experience,
+    ],
     revalidate: 3600,
   },
 );

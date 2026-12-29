@@ -9,6 +9,7 @@ import {
   Check,
   FileText,
   FolderGit2,
+  GitCommitVertical,
   Hash,
   Moon,
   Newspaper,
@@ -25,15 +26,16 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import type { SearchGroup, SearchItem } from "@/lib/data/search";
-import { NAV_ITEMS } from "@/lib/nav";
+import type { NavItem } from "@/lib/nav";
 import { useVisualViewportVars } from "@/lib/visual-viewport";
 
-const GROUP_ORDER: SearchGroup[] = ["Posts", "Research", "Projects", "Tags"];
+const GROUP_ORDER: SearchGroup[] = ["Posts", "Research", "Projects", "Experience", "Tags"];
 
 const GROUP_ICON = {
   Posts: Newspaper,
   Research: FileText,
   Projects: FolderGit2,
+  Experience: GitCommitVertical,
   Tags: Hash,
 } as const;
 
@@ -51,7 +53,14 @@ const GROUP_ICON = {
  * `cmdk` supplies combobox ARIA, roving focus and scoring; the terminal
  * dressing is the `$` prompt, mono type and the hint footer.
  */
-export function CommandPalette({ email }: { email?: string }) {
+export function CommandPalette({
+  sections,
+  email,
+}: {
+  /** The pages under "Go to": the navbar's. */
+  sections: NavItem[];
+  email?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<SearchItem[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -119,6 +128,17 @@ export function CommandPalette({ email }: { email?: string }) {
     action();
   }, []);
 
+  // An experience record is a row on one page (`/experience#jonz`). From that
+  // page itself, a plain hash change is what tells the row to open.
+  const go = useCallback(
+    (href: string) => {
+      const url = new URL(href, window.location.href);
+      if (url.hash && url.pathname === window.location.pathname) window.location.hash = url.hash;
+      else router.push(href);
+    },
+    [router],
+  );
+
   // A leading `/` is treated as a path, so `/blog/tag/quant` navigates
   // straight there. Harmless if unnoticed, quick if you know it.
   const pathMode = query.startsWith("/");
@@ -163,7 +183,7 @@ export function CommandPalette({ email }: { email?: string }) {
             <CommandGroup heading="Go to path">
               <CommandItem
                 value={query}
-                onSelect={() => run(() => router.push(query))}
+                onSelect={() => run(() => go(query))}
                 className="font-mono"
               >
                 <ArrowUpRight className="text-brand" />
@@ -187,7 +207,7 @@ export function CommandPalette({ email }: { email?: string }) {
                       <CommandItem
                         key={item.id}
                         value={`${item.title} ${item.keywords.join(" ")}`}
-                        onSelect={() => run(() => router.push(item.href))}
+                        onSelect={() => run(() => go(item.href))}
                       >
                         <Icon className="text-muted-foreground" />
                         <span className="flex min-w-0 flex-col">
@@ -208,7 +228,7 @@ export function CommandPalette({ email }: { email?: string }) {
           {!pathMode ? (
             <>
               <CommandGroup heading="Go to">
-                {NAV_ITEMS.map((item) => (
+                {sections.map((item) => (
                   <CommandItem
                     key={item.href}
                     value={`go ${item.label} ${item.href}`}
