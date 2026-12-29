@@ -20,16 +20,42 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { ActionResult } from "@/lib/actions/admin";
 
-export function DeleteButton({
-  label,
-  description,
-  action,
-  redirectTo,
-}: {
+type DeleteProps = {
   label: string;
   description: string;
   action: () => Promise<ActionResult>;
   redirectTo?: string;
+};
+
+export function DeleteButton(props: DeleteProps) {
+  return (
+    <DeleteDialog
+      {...props}
+      trigger={
+        <Button variant="ghost" size="sm" aria-label={`Delete ${props.label}`}>
+          <Trash2 className="size-4 text-destructive" />
+        </Button>
+      }
+    />
+  );
+}
+
+/**
+ * The question before anything is deleted. It opens from its own `trigger`,
+ * or from somewhere else, such as a menu item, with `open` and `onOpenChange`.
+ */
+export function DeleteDialog({
+  label,
+  description,
+  action,
+  redirectTo,
+  trigger,
+  open,
+  onOpenChange,
+}: DeleteProps & {
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
@@ -48,12 +74,8 @@ export function DeleteButton({
   }
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`Delete ${label}`}>
-          <Trash2 className="size-4 text-destructive" />
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      {trigger ? <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger> : null}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {label.toLowerCase()}?</AlertDialogTitle>

@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
 import { AdminList, AdminListRow } from "@/components/admin/admin-list";
 import { ADMIN_PAGES } from "@/components/admin/admin-pages";
-import { LANE_COLOR } from "@/components/site/experience/branch-rows";
+import { ExperienceRail } from "@/components/admin/experience-rail";
 import { Tick } from "@/components/site/experience/proof";
 import { Button } from "@/components/ui/button";
 import { adminListExperience, adminListExperienceKinds } from "@/lib/data/admin";
@@ -38,7 +38,8 @@ export default async function AdminExperiencePage() {
         summary={`${records.length} records · ${checkable} checkable`}
         empty="No records yet. Add one, or ask Claude to."
       >
-        {rows.map(({ rec, lane }) => {
+        {rows.map((row, i) => {
+          const { rec } = row;
           const hidden = rec.status === "published" ? hiddenBy(rec, records) : null;
           const page = rec.project ?? rec.paper ?? rec.post;
           return (
@@ -46,28 +47,13 @@ export default async function AdminExperiencePage() {
               key={rec.id}
               href={`/admin/experience/${rec.id}`}
               status={rec.status}
-              lead={
-                <span
-                  aria-hidden
-                  className="flex h-6 w-9 items-center"
-                  style={{ paddingLeft: (lane ?? 0) * 12 }}
-                >
-                  <span
-                    className="size-2.5 rounded-full"
-                    style={
-                      lane === null
-                        ? { boxShadow: "inset 0 0 0 1px var(--border)" }
-                        : { background: LANE_COLOR[lane] }
-                    }
-                  />
-                </span>
-              }
+              rail={<ExperienceRail row={row} last={(rows[i + 1]?.lane ?? null) === null} />}
               title={rec.title}
               meta={[
                 kindNames.get(rec.kind) ?? rec.kind,
                 rec.parent_id ? `under ${titles.get(rec.parent_id)}` : rec.organisation,
                 hidden ? (
-                  <span className="text-amber-700 dark:text-amber-300">
+                  <span className="block whitespace-normal text-amber-700 dark:text-amber-300">
                     hidden until “{hidden.title}” is published
                   </span>
                 ) : null,

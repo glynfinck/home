@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -19,6 +20,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -53,6 +57,8 @@ import { cn } from "@/lib/utils";
  *   rather than squashing or hiding anything.
  * - `EditorTab` is one tab's body. It scrolls by itself, so both rows above
  *   it are always in view.
+ * - An editor with one page of fields uses `EditorPage` in place of the shell
+ *   and its tabs: the same frame without a tab row.
  * - `useTabParam` keeps the open tab in the address (`?tab=writeup`).
  */
 
@@ -154,6 +160,38 @@ export function EditorShell<T extends string>({
     </Tabs>
   );
 }
+
+/**
+ * `EditorShell` for an editor whose fields all fit on one page: the header,
+ * then the page, with no row of tabs between them.
+ */
+export function EditorPage({
+  label,
+  header,
+  notice,
+  children,
+}: {
+  /** Names the page for screen readers, e.g. "Experience editor". */
+  label: string;
+  header: React.ReactNode;
+  /** Pinned under the header: a restore-draft banner. */
+  notice?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      aria-label={label}
+      data-editor-shell=""
+      className="absolute inset-0 z-10 flex flex-col bg-background"
+    >
+      {header}
+      {notice}
+      <div className={cn(TAB_BODY, "overflow-y-auto overscroll-contain")}>{children}</div>
+    </section>
+  );
+}
+
+const TAB_BODY = "flex min-h-0 flex-1 flex-col bg-card/40 text-base";
 
 /**
  * A row that scrolls sideways when its items don't fit, instead of squashing
@@ -285,7 +323,7 @@ export function EditorTab({
     <TabsContent
       value={value}
       className={cn(
-        "flex min-h-0 flex-1 flex-col bg-card/40 text-base",
+        TAB_BODY,
         scroll ? "overflow-y-auto overscroll-contain" : "overflow-hidden",
         className,
       )}
@@ -392,21 +430,48 @@ export function Shortcut({ keys, className }: { keys: string; className?: string
   );
 }
 
+export type ContentStatus = "draft" | "published" | "archived";
+
+const STATUSES: { value: ContentStatus; label: string; note: string }[] = [
+  { value: "draft", label: "Draft", note: "only you see it" },
+  { value: "published", label: "Published", note: "on the site" },
+  { value: "archived", label: "Archived", note: "off the site, kept here" },
+];
+
+/** Draft, published or archived, as a menu's items. */
+function StatusItems({ status, onChange }: { status: string; onChange: (status: ContentStatus) => void }) {
+  return (
+    <DropdownMenuRadioGroup value={status} onValueChange={(next) => onChange(next as ContentStatus)}>
+      {STATUSES.map((s) => (
+        <DropdownMenuRadioItem key={s.value} value={s.value} className="py-1.5">
+          {s.label}
+          <span className="text-xs text-muted-foreground">{s.note}</span>
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  );
+}
+
 /**
  * The editor's top row, in the place and style of the admin's own top bar:
  * the address (`glyn.dev/admin/projects/jonz`, each segment a link back up),
  * status and save state on the left, the actions on the right. A phone keeps
  * the address, the save dot and Save, with everything else in a menu.
+ *
+ * With `onStatusChange` the status is a menu of its own (inside the ⋯ menu on
+ * a phone). Like any field, a new status waits for Save.
  */
 export function EditorHeader({
   backHref,
   backLabel,
   address,
   status,
+  onStatusChange,
   dirty,
   savedNote,
   viewHref,
   viewLabel = "View page",
+  menu,
   onSave,
   saving = false,
   saveLabel = "Save",
@@ -418,10 +483,13 @@ export function EditorHeader({
   /** Stands in for the id at the end of the address: the slug. */
   address?: string;
   status?: string;
+  onStatusChange?: (status: ContentStatus) => void;
   dirty: boolean;
   savedNote?: string;
   viewHref?: string;
   viewLabel?: string;
+  /** More items for the end of the ⋯ menu, which then shows on a laptop too. */
+  menu?: React.ReactNode;
   onSave: () => void;
   saving?: boolean;
   saveLabel?: string;
@@ -435,13 +503,34 @@ export function EditorHeader({
           but the last links back up. A phone drops `admin/` to keep room
           for the slug, which gives way last. */}
       <Wordmark lastLabel={address} compact className="sm:flex-initial" />
-      {status ? <StatusBadge status={status} className="hidden shrink-0 sm:inline-flex" /> : null}
+      {status && onStatusChange ? (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Status: ${status}`}
+              className="group hidden h-8 shrink-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+            >
+              <StatusBadge
+                status={status}
+                className="h-6 pr-1.5 transition-colors duration-150 group-hover:bg-muted group-data-[state=open]:bg-muted"
+                after={<ChevronDown aria-hidden className="size-3 opacity-60" />}
+              />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-60">
+            <StatusItems status={status} onChange={onStatusChange} />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : status ? (
+        <StatusBadge status={status} className="hidden shrink-0 sm:inline-flex" />
+      ) : null}
       <SaveState dirty={dirty} note={savedNote} />
       <span className="hidden flex-1 sm:block" />
 
       <RefreshSiteButton className="hidden lg:inline-flex" />
       {viewHref ? (
-        <Button asChild variant="outline" className="hidden sm:inline-flex">
+        <Button asChild variant="outline" className="hidden md:inline-flex">
           <Link href={viewHref} target="_blank">
             <ExternalLink /> {viewLabel}
           </Link>
@@ -461,27 +550,45 @@ export function EditorHeader({
       </Button>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon-lg" aria-label="More" className="bg-card lg:hidden">
+          <Button variant="outline" size="icon-lg" aria-label="More" className={cn("bg-card", menu ? "lg:size-8" : "lg:hidden")}>
             <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuContent align="end" className={onStatusChange ? "w-60" : "w-52"}>
+          {status && onStatusChange ? (
+            <div className="sm:hidden">
+              <DropdownMenuLabel>Status</DropdownMenuLabel>
+              <StatusItems status={status} onChange={onStatusChange} />
+              <DropdownMenuSeparator />
+            </div>
+          ) : null}
+          {/* What the bar shows itself at this width stays out of the menu. */}
           {viewHref ? (
-            <DropdownMenuItem asChild>
+            <DropdownMenuItem asChild className="md:hidden">
               <Link href={viewHref} target="_blank">
                 <ExternalLink /> {viewLabel}
               </Link>
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuItem onSelect={refresh.refresh} disabled={refresh.pending}>
+          <DropdownMenuItem
+            onSelect={refresh.refresh}
+            disabled={refresh.pending}
+            className="lg:hidden"
+          >
             {refresh.pending ? <Spinner /> : <RefreshCw />} Refresh site
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
+          <DropdownMenuSeparator className="lg:hidden" />
           <DropdownMenuItem asChild>
             <Link href={backHref}>
               <ArrowLeft /> All {backLabel}
             </Link>
           </DropdownMenuItem>
+          {menu ? (
+            <>
+              <DropdownMenuSeparator />
+              {menu}
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </header>

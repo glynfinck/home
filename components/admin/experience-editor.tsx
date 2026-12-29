@@ -2,24 +2,21 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, FileText, Plus, X } from "lucide-react";
+import { ExternalLink, FileText, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
-import { DeleteButton } from "@/components/admin/delete-button";
+import { DeleteDialog } from "@/components/admin/delete-button";
 import {
   CharCount,
   DetailSection,
   DraftBanner,
   EditorColumns,
   EditorHeader,
-  EditorShell,
-  EditorTab,
+  EditorPage,
   Field,
   LivePreview,
-  Segmented,
   useLocalDraft,
   useShortcuts,
-  useTabParam,
   useUnsavedGuard,
 } from "@/components/admin/editor-shell";
 import { ExperienceKindDialog } from "@/components/admin/experience-kind-dialog";
@@ -28,6 +25,7 @@ import { TagPicker, type TagOption } from "@/components/admin/tag-picker";
 import { BranchRows } from "@/components/site/experience/branch-rows";
 import { Tick } from "@/components/site/experience/proof";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -61,12 +59,6 @@ import type { TagIconMap } from "@/lib/tag-icons";
 import { cn } from "@/lib/utils";
 
 type FormValues = ExperienceInput;
-type Tab = "record" | "settings";
-
-const TABS: { value: Tab; label: string }[] = [
-  { value: "record", label: "Record" },
-  { value: "settings", label: "Settings" },
-];
 
 const SUMMARY_MAX = 90;
 const MONTHS = [
@@ -111,9 +103,9 @@ export function ExperienceEditor({
   const [values, setValues] = React.useState(initial);
   const [saved, setSaved] = React.useState(initial);
   const [slugTouched, setSlugTouched] = React.useState(Boolean(initial.id));
-  const [tab, setTab] = useTabParam(TABS.map((t) => t.value), "record");
   const [pending, startTransition] = React.useTransition();
   const [newKind, setNewKind] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   // A kind added from here is usable at once, before the page's own list has it.
   const [added, setAdded] = React.useState<ExperienceKind[]>([]);
   const kinds = [...savedKinds, ...added.filter((a) => !savedKinds.some((k) => k.slug === a.slug))];
@@ -137,7 +129,7 @@ export function ExperienceEditor({
       setSaved(next);
       toast.success("Record saved");
       if (!next.id && result.id) {
-        router.replace(`/admin/experience/${result.id}${window.location.search}`);
+        router.replace(`/admin/experience/${result.id}`);
       } else {
         router.refresh();
       }
@@ -202,11 +194,8 @@ export function ExperienceEditor({
   }
 
   return (
-    <EditorShell
+    <EditorPage
       label="Experience editor"
-      tabs={TABS}
-      tab={tab}
-      onTabChange={setTab}
       header={
         <EditorHeader
           backHref="/admin/experience"
@@ -215,16 +204,23 @@ export function ExperienceEditor({
           viewHref={
             saved.id && saved.status === "published" && !hidden ? `/experience#${saved.slug}` : undefined
           }
-          status={saved.id ? saved.status : "draft"}
+          status={values.status}
+          onStatusChange={(status) => set("status", status)}
           dirty={dirty}
           savedNote={saved.id ? "saved" : "not saved yet"}
           onSave={save}
           saving={pending}
+          menu={
+            values.id ? (
+              <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+                <Trash2 /> Delete record
+              </DropdownMenuItem>
+            ) : null
+          }
         />
       }
       notice={<DraftBanner draft={draft} onRestore={setValues} />}
     >
-      <EditorTab value="record">
         <EditorColumns
           sideFirst
           sideClassName="bg-background"
@@ -234,6 +230,11 @@ export function ExperienceEditor({
               note={whereItSits(all[at]?.lane, parent?.title, all, at)}
               className="max-w-2xl"
             >
+              {hidden ? (
+                <p className="mb-3 text-xs text-amber-700 dark:text-amber-300">
+                  It stays off the site until “{hidden.title}”, which it sits under, is published too.
+                </p>
+              ) : null}
               <PreviewRows rows={near} all={all} open={live.id} tagIcons={tagIcons} />
             </LivePreview>
           }
@@ -359,7 +360,27 @@ export function ExperienceEditor({
                   />
                 </Field>
               )}
+              <Field label="Address" aside="on /experience">
+                <Input
+                  value={`#${values.slug}`}
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  onChange={(e) => {
+                    setSlugTouched(true);
+                    // A hyphen at the end is one being typed: the save would drop it.
+                    const typed = e.target.value.replace(/^#/, "");
+                    set("slug", slugify(typed) + (/[a-z0-9][\s_-]$/i.test(typed) ? "-" : ""));
+                  }}
+                  onBlur={() => set("slug", slugify(values.slug))}
+                  className="font-mono"
+                />
+              </Field>
             </div>
+            {saved.status === "published" && values.slug !== saved.slug ? (
+              <p className="text-xs text-amber-700 dark:text-amber-300">
+                This record is live. Links to the old address will stop working after you save.
+              </p>
+            ) : null}
           </DetailSection>
 
           <DetailSection
@@ -533,63 +554,6 @@ export function ExperienceEditor({
             </Field>
           </DetailSection>
         </EditorColumns>
-      </EditorTab>
-
-      <EditorTab value="settings">
-        <EditorColumns
-          side={
-            values.id ? (
-              <DetailSection title="Danger zone">
-                <div className="self-start">
-                  <DeleteButton
-                    label="Record"
-                    description="The record and its proof links will be permanently deleted."
-                    action={() => deleteExperience(values.id!)}
-                    redirectTo="/admin/experience"
-                  />
-                </div>
-              </DetailSection>
-            ) : null
-          }
-        >
-          <DetailSection title="Publish">
-            <Segmented
-              className="flex w-full [&>button]:flex-1 sm:max-w-sm"
-              value={values.status}
-              onChange={(status) => set("status", status)}
-              options={[
-                { value: "draft", label: "Draft" },
-                { value: "published", label: "Published" },
-                { value: "archived", label: "Archived" },
-              ]}
-            />
-            {hidden ? (
-              <p className="text-xs text-amber-700 dark:text-amber-300">
-                It stays off the site until “{hidden.title}”, which it sits under, is published too.
-              </p>
-            ) : null}
-            <Field label="Address">
-              <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-base md:text-sm">
-                <span className="shrink-0 pl-3 text-muted-foreground">/experience#</span>
-                <input
-                  aria-label="Address"
-                  value={values.slug}
-                  onChange={(e) => {
-                    setSlugTouched(true);
-                    set("slug", slugify(e.target.value) || e.target.value);
-                  }}
-                  className="min-w-0 flex-1 bg-transparent py-2 pr-3 outline-none"
-                />
-              </div>
-              {saved.status === "published" && values.slug !== saved.slug ? (
-                <span className="text-xs text-amber-700 dark:text-amber-300">
-                  This record is live. Links to the old address will stop working after you save.
-                </span>
-              ) : null}
-            </Field>
-          </DetailSection>
-        </EditorColumns>
-      </EditorTab>
 
       <ExperienceKindDialog
         open={newKind}
@@ -600,7 +564,17 @@ export function ExperienceEditor({
           router.refresh();
         }}
       />
-    </EditorShell>
+      {values.id ? (
+        <DeleteDialog
+          open={deleting}
+          onOpenChange={setDeleting}
+          label="Record"
+          description="The record and its proof links will be permanently deleted."
+          action={() => deleteExperience(values.id!)}
+          redirectTo="/admin/experience"
+        />
+      ) : null}
+    </EditorPage>
   );
 }
 
