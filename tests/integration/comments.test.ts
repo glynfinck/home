@@ -107,9 +107,9 @@ describe("who sees what", () => {
       ]);
 
     expect(await ids(null)).not.toContain(mine.id);
-    expect(await ids({ id: bob, isAdmin: false })).not.toContain(mine.id);
-    expect(await ids({ id: alice, isAdmin: false })).toContain(mine.id);
-    expect(await ids({ id: bob, isAdmin: true })).toContain(mine.id);
+    expect(await ids({ id: bob, seesHidden: false })).not.toContain(mine.id);
+    expect(await ids({ id: alice, seesHidden: false })).toContain(mine.id);
+    expect(await ids({ id: bob, seesHidden: true })).toContain(mine.id);
 
     await db.from("comments").update({ status: "visible" }).eq("id", mine.id);
     expect(await ids(null)).toContain(mine.id);
@@ -117,7 +117,7 @@ describe("who sees what", () => {
 
   it("leaves soft-deleted comments out for everyone", async () => {
     const reply = await latest(bob);
-    const thread = await listPostComments(db, publishedPostId, { id: bob, isAdmin: true });
+    const thread = await listPostComments(db, publishedPostId, { id: bob, seesHidden: true });
     const all = thread.threads.flatMap((t) => [t.comment.id, ...t.replies.map((r) => r.id)]);
     expect(all).not.toContain(reply.id);
     expect(thread.userId).toBe(bob);

@@ -16,6 +16,7 @@ import { OPERATIONS } from "@/lib/ops";
 import { adminFromToken } from "@/lib/ops/context";
 import { OpError, type OpContext, type Operation, type Revalidate } from "@/lib/ops/define";
 import { runOperation } from "@/lib/ops/run";
+import { can } from "@/lib/permissions";
 
 // glyn.dev's admin over MCP, at /mcp: one tool per operation in the registry
 // (lib/ops), run as the signed-in admin with the same code as the admin
@@ -89,14 +90,14 @@ export function tokenClientId(token: string): string | null {
   }
 }
 
-/** The tools for one request, each run as `ctx`. */
+/** The tools for one request, each run as `ctx`: only the ones its role may use (lib/permissions.ts). */
 export function buildMcpServer(
   ctx: OpContext,
   client: { clientId: string | null } = { clientId: null },
   operations: readonly Operation[] = OPERATIONS,
 ): McpServer {
   const server = new McpServer(MCP_INFO, { capabilities: { tools: {} }, instructions: MCP_INSTRUCTIONS });
-  for (const op of operations) {
+  for (const op of operations.filter((o) => can(ctx.role, o.permission))) {
     server.registerTool(
       op.name,
       {
@@ -152,8 +153,8 @@ const metadataUrl = () => `${siteOrigin()}/.well-known/oauth-protected-resource/
  * Where a client learns how to sign in for /mcp (RFC 9728): Supabase Auth's
  * OAuth server. Only scopes Supabase issues are listed, because a client such
  * as Claude asks for every scope listed and Supabase turns a sign-in with an
- * unknown one away. What the client may do is decided by is_admin on every
- * call, not by scopes.
+ * unknown one away. What the client may do is decided on every call, by
+ * is_admin and the `connector` column of lib/permissions.ts, not by scopes.
  */
 export function protectedResource() {
   return {

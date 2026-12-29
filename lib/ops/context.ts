@@ -6,7 +6,7 @@ import { OpError, type OpContext } from "@/lib/ops/define";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * The context for an MCP client's bearer token (a Supabase OAuth access
+ * The context for an MCP client's bearer token, in the `connector` role (a Supabase OAuth access
  * token issued to the app). Auth confirms the token, and the person must be
  * the admin; then the operations run with the service role. The token itself
  * can't do admin work: is_admin() answers false for any token carrying a
@@ -31,5 +31,5 @@ export async function adminFromToken(token: string): Promise<OpContext | null> {
     .maybeSingle();
   if (profileError) throw profileError;
   if (!profile?.is_admin) throw new OpError("This account isn't the site's admin");
-  return { supabase, user };
+  return { supabase, user, role: "connector" };
 }

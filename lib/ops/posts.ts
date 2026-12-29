@@ -57,6 +57,7 @@ export const listPosts = defineOp({
   name: "list_posts",
   about: "List every blog post, drafts too, newest edit first: id, slug, title, status, tags and views",
   effect: "read",
+  permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => ({ data: { posts: await adminListPosts(supabase) } }),
 });
@@ -65,6 +66,7 @@ export const getPost = defineOp({
   name: "get_post",
   about: "Read one blog post in full, by id or slug: its MDX body, tags, status and linked papers",
   effect: "read",
+  permission: "admin:read",
   input: byIdOrSlug,
   run: async (ctx, { id, slug }) => {
     const post = await adminGetPost(await findPostId(ctx, id, slug), ctx.supabase);
@@ -78,6 +80,7 @@ export const savePost = defineOp({
   about:
     "Create a blog post, or change one by id giving only the fields that change. A new post needs a title; its slug defaults from the title and it starts as a draft. Publishing stamps published_at",
   effect: "write",
+  permission: "posts:write",
   input: saveInput(postSchema),
   run: async (ctx, { id, ...given }) => {
     const { supabase } = ctx;
@@ -143,6 +146,7 @@ export const deletePost = defineOp({
   name: "delete_post",
   about: "Delete a blog post and its comments for good. To hide one instead, save it with status archived",
   effect: "write",
+  permission: "posts:write",
   destructive: true,
   input: z.object({ id: idSchema }),
   run: async ({ supabase }, { id }) => {

@@ -11,6 +11,7 @@ export const listComments = defineOp({
   name: "list_comments",
   about: "List the latest 200 comments, newest first, hidden ones too: who wrote it, on which post, and its status",
   effect: "read",
+  permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => {
     const comments = await adminListComments(supabase);
@@ -34,6 +35,7 @@ export const setCommentStatus = defineOp({
   name: "set_comment_status",
   about: "Hide a comment from the site, or show a hidden one again",
   effect: "write",
+  permission: "comments:write",
   input: z.object({ commentId: idSchema, status: z.enum(["visible", "hidden"]) }),
   run: async ({ supabase }, { commentId, status }) => {
     const { error } = await supabase.rpc("moderate_comment", { comment_id: commentId, new_status: status });
@@ -46,6 +48,7 @@ export const deleteComment = defineOp({
   name: "delete_comment",
   about: "Delete a comment and its replies for good. To take one off the site but keep it, use set_comment_status hidden",
   effect: "write",
+  permission: "comments:write",
   destructive: true,
   input: z.object({ commentId: idSchema }),
   run: async ({ supabase }, { commentId }) => {

@@ -119,6 +119,7 @@ export const listMedia = defineOp({
   name: "list_media",
   about: "List the files in the public media bucket, newest first: path, public URL, size and type. Optionally only one folder",
   effect: "read",
+  permission: "admin:read",
   input: z.object({
     folder: z.string().trim().optional().describe("Only this folder, e.g. covers, projects, mdx, files, kinds"),
   }),
@@ -134,6 +135,7 @@ export const uploadMedia = defineOp({
   about:
     "Put an image, PDF or JSON file in the public media bucket, copied from a URL or given as base64, and get its public URL to use in posts, projects, covers or tag logos. Every image on the site should live here, never on another host. Folders: mdx (images in post and project bodies), covers (post covers), projects (project card and page images), papers (images in paper pages), files (PDFs, JSON), kinds (tag logos), resume. Up to 10 MB",
   effect: "write",
+  permission: "media:write",
   additive: true,
   input: z.object({
     ...sourceSchema,
@@ -159,6 +161,7 @@ export const deleteMedia = defineOp({
   about:
     "Delete a file from the public media bucket for good, by its path or public URL. Anything still pointing at it breaks",
   effect: "write",
+  permission: "media:write",
   destructive: true,
   input: z.object({ path: z.string().trim().min(1).describe("Path in the bucket (from list_media) or its public URL") }),
   run: async ({ supabase }, { path }) => {
@@ -176,6 +179,7 @@ export const uploadPaperPdf = defineOp({
   about:
     "Put a research paper's PDF in the private research bucket, from a URL or base64, and get the pdf_path and pdf_size_bytes to save on the paper with save_paper. Up to 50 MB (by URL; base64 carries about 3 MB)",
   effect: "write",
+  permission: "papers:write",
   additive: true,
   input: z.object(sourceSchema),
   run: async ({ supabase }, input) => {
@@ -196,6 +200,7 @@ export const createUploadUrl = defineOp({
   about:
     "A signed URL to upload one file straight to storage, for a file too big to pass as base64: PUT the bytes to signedUrl within two hours. Media bucket (up to 10 MB, images, PDF, JSON) gives back its public url; research bucket (paper PDFs, up to 50 MB) gives the pdf_path to save on the paper",
   effect: "write",
+  permission: "media:write",
   additive: true,
   input: z.object({
     bucket: z.enum(["media", "research"]).default("media"),

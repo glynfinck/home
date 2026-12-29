@@ -3,6 +3,7 @@ import "server-only";
 import type { User } from "@supabase/supabase-js";
 import { z } from "zod";
 
+import type { Permission, Role } from "@/lib/permissions";
 import type { DbClient } from "@/lib/supabase/server";
 
 // The operation registry (lib/ops/index.ts): every admin move on the site,
@@ -11,8 +12,8 @@ import type { DbClient } from "@/lib/supabase/server";
 // (lib/actions/*) and the admin MCP (lib/mcp/server.ts) both run these, so
 // the two can't drift apart. Modelled on Jonz's operation registry.
 
-/** Who is acting, and the service-role client the operation runs with once they are confirmed as the admin. */
-export type OpContext = { supabase: DbClient; user: User };
+/** Who is acting, as which role (lib/permissions.ts), and the service-role client the operation runs with. */
+export type OpContext = { supabase: DbClient; user: User; role: Role };
 
 /** Cache tags and paths a write leaves stale. The caller expires them its own way. */
 export type Revalidate = {
@@ -40,6 +41,8 @@ export interface Operation<I extends z.ZodType = z.ZodType, O = unknown> {
   /** One plain sentence on what it does: the tool's description. */
   about: string;
   effect: "read" | "write";
+  /** What a role needs to run it, checked by `runOperation` before anything else. */
+  permission: Permission;
   /**
    * It removes something that can't be brought back (a row, a file). Claude
    * asks before it runs one. Saves are not destructive: they can be saved back.

@@ -138,6 +138,7 @@ export const listExperience = defineOp({
   about:
     "List every experience record, drafts too, in the order the page shows them, archived ones last: id, slug, kind, title, one line, dates, what it sits under, status and whether a visitor can check it",
   effect: "read",
+  permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => {
     const [records, kinds] = await Promise.all([
@@ -170,6 +171,7 @@ export const getExperience = defineOp({
   about:
     "Read one experience record in full, by id or slug: its story, figures, stack, keywords, linked pages and proof",
   effect: "read",
+  permission: "admin:read",
   input: byIdOrSlug,
   run: async ({ supabase }, { id, slug }) => {
     const records = await adminListExperience(supabase);
@@ -184,6 +186,7 @@ export const saveExperience = defineOp({
   about:
     "Create an experience record (a job, project, improvement, competition, degree…), or change one by id giving only the fields that change. A new one needs a title, kind, summary and date; its slug defaults from the title and it starts as a draft. Everything in it is written to be public",
   effect: "write",
+  permission: "experience:write",
   input: saveInput(experienceSchema),
   run: async ({ supabase }, { id, ...given }) => {
     const [records, kinds] = await Promise.all([
@@ -254,6 +257,7 @@ export const deleteExperience = defineOp({
   about:
     "Delete an experience record and its proof links for good. Refused while other records sit under it. To hide one instead, save it with status archived",
   effect: "write",
+  permission: "experience:write",
   destructive: true,
   input: z.object({ id: idSchema }),
   run: async ({ supabase }, { id }) => {
@@ -296,6 +300,7 @@ export const listExperienceKinds = defineOp({
   about:
     "List the kinds an experience record can be (job, project, improvement…): each one's slug, the parts its story has, whether it sits on the career line, and how many records use it",
   effect: "read",
+  permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => ({ data: { kinds: await adminListExperienceKinds(supabase) } }),
 });
@@ -305,6 +310,7 @@ export const saveExperienceKind = defineOp({
   about:
     "Add a kind of experience record, such as a talk or volunteering, or change one by id giving only the fields that change. A new kind needs a name and the parts of its story",
   effect: "write",
+  permission: "experience:write",
   input: saveInput(experienceKindSchema),
   run: async ({ supabase }, { id, ...given }) => {
     const kinds = await adminListExperienceKinds(supabase);
@@ -345,6 +351,7 @@ export const deleteExperienceKind = defineOp({
   name: "delete_experience_kind",
   about: "Delete a kind of experience record for good. Refused while any record uses it",
   effect: "write",
+  permission: "experience:write",
   destructive: true,
   input: z.object({ id: idSchema }),
   run: async ({ supabase }, { id }) => {

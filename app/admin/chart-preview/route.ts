@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { requireAdmin } from "@/lib/actions/guard";
+import { requirePermission } from "@/lib/actions/guard";
 import { datasetPayloadSchema, type DatasetPayload } from "@/lib/charts/dataset";
 import { renderSvg } from "@/lib/charts/render";
 
@@ -13,8 +13,9 @@ import { renderSvg } from "@/lib/charts/render";
  * message, because a broken spec is the normal state while editing one.
  */
 export async function POST(request: Request) {
+  let supabase;
   try {
-    await requireAdmin();
+    ({ supabase } = await requirePermission("admin:read"));
   } catch {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
@@ -28,7 +29,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "spec required" }, { status: 400 });
   }
 
-  const { supabase } = await requireAdmin();
   const bindings = body.bindings ?? {};
   const slugs = [...new Set(Object.values(bindings).map((b) => b.slug))];
 

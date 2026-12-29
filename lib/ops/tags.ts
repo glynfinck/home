@@ -29,6 +29,7 @@ export const listTagKinds = defineOp({
   about:
     "List the technology tags with logos (name, icon URL, mono, aliases), every technology and topic in use, and how many posts and projects use each technology",
   effect: "read",
+  permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => {
     const [kinds, stack, topics, counts] = await Promise.all([
@@ -52,6 +53,7 @@ export const saveTagKind = defineOp({
   about:
     "Give a technology tag a logo, or change one by id giving only the fields that change. Refused when the name or an alias already belongs to another tag; merge_tag_kinds joins two",
   effect: "write",
+  permission: "tags:write",
   input: saveInput(tagKindSchema),
   run: async ({ supabase }, { id, ...given }) => {
     let current: Partial<z.infer<typeof tagKindSchema>> = { mono: false, aliases: [] };
@@ -93,6 +95,7 @@ export const deleteTagKind = defineOp({
   name: "delete_tag_kind",
   about: "Take a technology tag's logo away (the tag stays on posts and projects, drawn without a logo)",
   effect: "write",
+  permission: "tags:write",
   destructive: true,
   input: z.object({ id: idSchema }),
   run: async ({ supabase }, { id }) => {
@@ -112,6 +115,7 @@ export const mergeTagKinds = defineOp({
   about:
     "Join two technology tags into one: the dropped tag's name and aliases become aliases of the kept one, which keeps its logo",
   effect: "write",
+  permission: "tags:write",
   destructive: true,
   input: z.object({ keepId: idSchema, dropId: idSchema }),
   run: async ({ supabase }, { keepId, dropId }) => {

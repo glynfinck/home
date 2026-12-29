@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { ConsentCard } from "@/components/site/oauth-consent";
-import { currentIsAdmin } from "@/lib/actions/guard";
+import { allowed } from "@/lib/actions/guard";
 import { allowedClientIds } from "@/lib/mcp/clients";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,7 +26,7 @@ export default async function ConsentPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const isAdmin = user ? await currentIsAdmin() : false;
+  const isAdmin = await allowed("approvals:write");
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col px-4 py-12 sm:py-20">

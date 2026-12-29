@@ -7,7 +7,7 @@ import { adminNavCounts } from "@/lib/data/admin";
 import { SelfExclusion } from "@/components/admin/self-exclusion";
 import { getProfileSettings } from "@/lib/data/settings";
 import { adminOnSiteNow } from "@/lib/data/visits";
-import { currentIsAdmin } from "@/lib/actions/guard";
+import { allowed } from "@/lib/actions/guard";
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -31,7 +31,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  if (!(await currentIsAdmin())) redirect("/");
+  if (!(await allowed("admin:read"))) redirect("/");
 
   const [counts, settings, onSite] = await Promise.all([
     adminNavCounts(),

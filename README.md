@@ -23,8 +23,8 @@ Supabase (Postgres + Auth + Storage) · Vercel
   download, and 302s to a 60-second signed URL. Free for everyone; the raw
   storage path grants nothing.
 - **Auth** — Supabase Auth with GitHub/Google (PKCE). Sign-in is only needed
-  to comment. Sole-admin model: `profiles.is_admin` gates `/admin` and every
-  admin write (`lib/actions/guard.ts`, `/mcp`).
+  to comment. One admin, `profiles.is_admin`. What each role may do is one
+  list, `lib/permissions.ts` ([Who can do what](#who-can-do-what)).
 - **API only** — the browser never talks to the database. The anon and
   authenticated roles hold no grants on any table, function or storage
   object (migration `20261201000000_api_only`); Supabase is used from the
@@ -253,6 +253,34 @@ the **deploy** job fails, since nothing else deploys `main`.
   migrations. `vercel.json` turns off Vercel's automatic deploys for `main`.
   After changing project settings/env vars, **redeploy** so the live
   deployment picks them up.
+
+## Who can do what
+
+One list, `lib/permissions.ts`, says what each kind of visitor may do. Every operation names the permission it needs, and every page, server action, route and connector tool asks `can()`. Adding a permission doesn't compile until every role has an answer, and `tests/unit/permissions.test.ts` runs every operation as every role and checks this table is the same list.
+
+| Permission | visitor | reader | chat | connector | admin | What it lets someone do |
+| --- | :-: | :-: | :-: | :-: | :-: | --- |
+| `site:read` | ✓ | ✓ | ✓ | ✓ | ✓ | Read what is published: posts, projects, papers, experience, charts, the About page |
+| `comments:read` | ✓ | ✓ |  | ✓ | ✓ | Read the comments under a post |
+| `comments:write_own` |  | ✓ |  |  | ✓ | Post a comment, and edit or delete your own |
+| `admin:read` |  |  |  | ✓ | ✓ | See the admin: drafts, hidden comments, media, settings and visitor numbers |
+| `posts:write` |  |  |  | ✓ | ✓ | Write, publish and delete posts |
+| `projects:write` |  |  |  | ✓ | ✓ | Write, publish and delete projects |
+| `papers:write` |  |  |  | ✓ | ✓ | Write, publish and delete papers, and upload their PDFs |
+| `experience:write` |  |  |  | ✓ | ✓ | Write, publish and delete experience records and their kinds |
+| `charts:write` |  |  |  | ✓ | ✓ | Change and delete charts and the datasets behind them |
+| `tags:write` |  |  |  | ✓ | ✓ | Change, merge and delete technology logos |
+| `media:write` |  |  |  | ✓ | ✓ | Upload and delete images and files |
+| `comments:write` |  |  |  | ✓ | ✓ | Hide, show and delete anyone's comment |
+| `share_links:write` |  |  |  | ✓ | ✓ | Make and delete share links |
+| `settings:write` |  |  |  | ✓ | ✓ | Change the profile, links, About page and search details, and refresh the site |
+| `approvals:write` |  |  |  |  | ✓ | Let an app in, and approve the deletes it asks for |
+
+- **visitor**: anyone, not signed in. **reader**: signed in, to comment. **admin**: Glyn, on glyn.dev.
+- **chat**: the AI visitors will be able to ask questions. It reads what is published and changes nothing, whoever is asking it.
+- **connector**: Claude, or another app, at `/mcp`. It acts for the admin, so only the admin can connect one, but a delete waits until the admin approves it on glyn.dev.
+
+The database keeps no copy, because it gives a browser nothing at all (API only, above): the app is the only way in.
 
 ## Admin operations and the MCP
 

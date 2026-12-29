@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAdmin } from "@/lib/actions/guard";
+import { requirePermission } from "@/lib/actions/guard";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -15,9 +15,9 @@ export async function answerApproval(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   let user;
   try {
-    // requireAdmin takes only a person's own session: a token issued to an
-    // app (it carries `client_id`) counts as signed out.
-    user = (await requireAdmin()).user;
+    // Only a person's own session gets this far: a token issued to an app
+    // (it carries `client_id`) counts as signed out.
+    user = (await requirePermission("approvals:write")).user;
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Not authorized" };
   }

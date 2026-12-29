@@ -60,6 +60,7 @@ export const listProjects = defineOp({
   name: "list_projects",
   about: "List every project, drafts too, in page order: id, slug, title, summary, status, year and stack",
   effect: "read",
+  permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => ({ data: { projects: await adminListProjects(supabase) } }),
 });
@@ -68,6 +69,7 @@ export const getProject = defineOp({
   name: "get_project",
   about: "Read one project in full, by id or slug: its MDX page, images, links and tags",
   effect: "read",
+  permission: "admin:read",
   input: byIdOrSlug,
   run: async ({ supabase }, { id, slug }) => {
     const { data, error } = id
@@ -84,6 +86,7 @@ export const saveProject = defineOp({
   about:
     "Create a project, or change one by id giving only the fields that change. A new project needs a title and summary; its slug defaults from the title and it starts as a draft",
   effect: "write",
+  permission: "projects:write",
   input: saveInput(projectSchema),
   run: async ({ supabase }, { id, ...given }) => {
     let current: Partial<ProjectFields> = NEW_PROJECT;
@@ -137,6 +140,7 @@ export const deleteProject = defineOp({
   name: "delete_project",
   about: "Delete a project for good. To hide one instead, save it with status archived",
   effect: "write",
+  permission: "projects:write",
   destructive: true,
   input: z.object({ id: idSchema }),
   run: async ({ supabase }, { id }) => {
@@ -151,6 +155,7 @@ export const readGithubRepo = defineOp({
   about:
     "Read a public GitHub repository (owner/repo or a github.com link) to start a project from: its name, description, homepage, topics, main languages and the year it began. Changes nothing",
   effect: "read",
+  permission: "admin:read",
   input: z.object({ repo: z.string().trim().min(1).describe("owner/repo or a github.com URL") }),
   run: async (_ctx, { repo }) => {
     const result = await fetchRepo(repo);
