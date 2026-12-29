@@ -3,7 +3,7 @@ import "server-only";
 import { unstable_noStore } from "next/cache";
 
 import { adminDb } from "@/lib/actions/guard";
-import { EXPERIENCE_COLUMNS } from "@/lib/data/experience";
+import { BRANCH_COLUMNS, EXPERIENCE_COLUMNS } from "@/lib/data/experience";
 import type { DbClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/helpers";
 import {
@@ -215,7 +215,7 @@ export async function adminListExperienceBranches(client?: DbClient): Promise<Ex
   const supabase = client ?? (await adminDb());
   const { data, error } = await supabase
     .from("experience_branches")
-    .select("id, name, merged_into")
+    .select(BRANCH_COLUMNS)
     .order("name", { ascending: true });
   if (error) throw error;
   return data;

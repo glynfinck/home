@@ -11,8 +11,8 @@ import { cn } from "@/lib/utils";
 /**
  * Experience records as `git log --graph` draws commits: the career line on
  * the left, what was built at each job beside it, his own projects on a third
- * line, and named branches that merge back at the job they led to. Each row
- * opens in place, one at a time, and holds the whole record.
+ * line, and named branches that merge back at what they led to. Each row opens
+ * in place, one at a time, and holds the whole record.
  * lib/experience-graph.ts decides the order and the lines.
  */
 
@@ -27,17 +27,25 @@ const ROW_STACK = 3;
 /**
  * How far apart the lines are, for as many columns as the graph has. Three is
  * the usual, and the most without a named branch. More sit closer together,
- * so a phone keeps its room for words.
+ * so a phone keeps its room for words. The clear ring around a dot stays off
+ * the lines beside it.
  */
-export function railOf(columns: number): { x: (column: number) => number; width: number } {
-  const gap = columns <= 3 ? 22 : columns === 4 ? 18 : 15;
+export function railOf(columns: number) {
+  const gap = [22, 18, 15, 12][Math.max(columns - 3, 0)] ?? 10;
   const x = (column: number) => 9 + column * gap;
-  return { x, width: x(Math.max(columns, 3) - 1) + 17 };
+  return {
+    x,
+    width: x(Math.max(columns, 3) - 1) + 17,
+    dot: gap > 10 ? "size-3 ring-4" : "size-2.5 ring-3",
+  };
 }
 export type Rail = ReturnType<typeof railOf>;
 
 export const columnsOf = (rows: Pick<Placed<unknown>, "column" | "passing" | "merges">[]) =>
   1 + Math.max(0, ...rows.flatMap((r) => [r.column, ...[...r.passing, ...r.merges].map((l) => l.column)]));
+
+/** The column a row's line bends back to, where it forks: a branch it broke off from, or the career line. */
+export const baseColumn = (p: Pick<Placed<unknown>, "base">) => p.base?.column ?? 0;
 
 export const LANE_NAMES = ["career", "built there", "own time"] as const;
 export const LANE_COLOR: Record<Exclude<Lane, 3>, string> = {
@@ -68,14 +76,14 @@ const DRAW_MS = 640;
 /** A row's turn in drawing the graph: where it comes, out of how many. */
 type Turn = { at: number; of: number };
 
-/** The bend between the career line, in the first column, and another one. */
-const bend = (x: number, from: number, home: number) =>
-  `M${x} ${from}C${x} ${from + 16} ${home} ${from + 12} ${home} ${from + 28}`;
+/** The bend from a row's dot to the line it came from, or that merges in there. */
+const bend = (x: number, to: number) =>
+  `M${x} ${ROW_MIDDLE}C${x} ${ROW_MIDDLE + 16} ${to} ${ROW_MIDDLE + 12} ${to} ${ROW_MIDDLE * 2}`;
 
 /**
  * The lines beside one row. The career line runs through every row; a branch
  * runs between its own rows and bends back at its oldest. A named one goes
- * past the rows between, and bends in again at the job it led to. On the page
+ * past the rows between, and bends in again at what it led to. On the page
  * each row's piece appears downwards after the one above it, once
  * (globals.css).
  */
@@ -103,6 +111,8 @@ function Lines({
     />
   );
   const middle = `calc(100% - ${ROW_MIDDLE}px)`;
+  /** What the bends below the dot run into. An open row is taller than they are. */
+  const joined = [...p.merges, ...(p.base ? [p.base] : [])];
   return (
     <span
       aria-hidden
@@ -129,27 +139,25 @@ function Lines({
           fill="none"
           strokeWidth="2"
         >
-          {p.fork ? <path d={bend(x, ROW_MIDDLE, rail.x(0))} stroke={color} /> : null}
+          {p.fork ? <path d={bend(x, rail.x(baseColumn(p)))} stroke={color} /> : null}
           {p.merges.map((l) => (
-            <path
-              key={l.branch}
-              d={bend(rail.x(0), ROW_MIDDLE, rail.x(l.column))}
-              stroke={colors.branch(l.branch)}
-            />
+            <path key={l.branch} d={bend(x, rail.x(l.column))} stroke={colors.branch(l.branch)} />
           ))}
         </svg>
       ) : null}
-      {/* An open row is taller than its bend. */}
-      {p.merges.map((l) => line(l.column, colors.branch(l.branch), `${ROW_MIDDLE * 2}px`, "0"))}
+      {joined.map((l) => line(l.column, colors.branch(l.branch), `${ROW_MIDDLE * 2}px`, "0"))}
       <span
-        className="absolute size-3 rounded-full ring-4 ring-background group-open:outline-2 group-open:outline-offset-2 group-open:outline-foreground"
-        style={{ left: x - 6, top: ROW_MIDDLE - 6, background: color }}
+        className={cn(
+          "absolute -translate-1/2 rounded-full ring-background group-open:outline-2 group-open:outline-offset-2 group-open:outline-foreground",
+          rail.dot,
+        )}
+        style={{ left: x, top: ROW_MIDDLE, background: color }}
       />
     </span>
   );
 }
 
-/** A named branch's name, in its colour: at its newest record, and at the job it led to. */
+/** A named branch's name, in its colour: at its newest record, and at what it led to. */
 export function BranchName({
   branch,
   merged,
@@ -190,6 +198,7 @@ function Story({
   built,
   ledHere,
   branch,
+  from,
   ledTo,
   tagIcons,
   preview,
@@ -257,12 +266,12 @@ function Story({
             <dd>{list(built, LANE_COLOR[1])}</dd>
           </>
         ) : null}
-        {ledHere.map(({ branch: from, rows }) => (
-          <div key={from.id} className="contents">
+        {ledHere.map(({ branch: other, rows }) => (
+          <div key={other.id} className="contents">
             <dt className={DT}>led here</dt>
             <dd>
-              <BranchName branch={from} />
-              {list(rows, from.color)}
+              <BranchName branch={other} />
+              {list(rows, other.color)}
             </dd>
           </div>
         ))}
@@ -271,7 +280,12 @@ function Story({
             <dt className={DT}>branch</dt>
             <dd>
               {branch.name}
-              {ledTo ? <>, which led to {link(ledTo)}</> : null}
+              {from ? `, which broke off from ${from.name}` : null}
+              {ledTo ? (
+                <>
+                  {from ? " and" : ", which"} led to {link(ledTo)}
+                </>
+              ) : null}
             </dd>
           </>
         ) : null}
@@ -323,8 +337,9 @@ type Around = {
   built: ExperienceRow[];
   /** The named branches that merge into it, with their records. */
   ledHere: { branch: Branch; rows: ExperienceRow[] }[];
-  /** The named branch it is on, and the job or degree that led to. */
+  /** The named branch it is on, the one that broke off from, and what it led to. */
   branch?: Branch;
+  from?: Branch;
   ledTo?: ExperienceRow;
 };
 
@@ -452,6 +467,7 @@ export function BranchRows({
             rows: on(l.branch),
           })),
           branch,
+          from: colored.find((b) => b.id === branch?.from),
           ledTo: branch && all.find((other) => other.merges.some((l) => l.branch === branch.id))?.rec,
         }}
         rail={rail}

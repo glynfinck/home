@@ -90,18 +90,32 @@ export function keyedParts(
 
 /* ------------------------------- branches ------------------------------- */
 
-/** Records that belong together over the years, and the job or degree they led to. */
-export type ExperienceBranch = { id: string; name: string; merged_into: string | null };
+/**
+ * Records that belong together over the years: the branch they broke off from
+ * (null for the career line), and what they led to, which is a job or degree,
+ * or a record on another branch.
+ */
+export type ExperienceBranch = {
+  id: string;
+  name: string;
+  split_from: string | null;
+  merged_into: string | null;
+};
 
 export const branchNameSchema = z.string().trim().min(1, "Give the branch a name").max(40);
 
 export const graphBranches = (branches: ExperienceBranch[]): GraphBranch[] =>
-  branches.map(({ id, name, merged_into }) => ({ id, name, into: merged_into }));
+  branches.map(({ id, name, split_from, merged_into }) => ({
+    id,
+    name,
+    from: split_from,
+    into: merged_into,
+  }));
 
 /**
  * The branches the placed rows draw, the one that started first first, so a
- * new one doesn't take an older one's colour. One that merges nowhere on the
- * page says so: what it led to may still be a draft.
+ * new one doesn't take an older one's colour. Each says where its line comes
+ * from and goes to on the page: what it led to may still be a draft.
  */
 export function drawnBranches(rows: Placed<unknown>[], branches: GraphBranch[]): GraphBranch[] {
   const at = (id: string) => rows.findLastIndex((row) => row.branch === id);
@@ -109,7 +123,11 @@ export function drawnBranches(rows: Placed<unknown>[], branches: GraphBranch[]):
   return branches
     .filter((b) => at(b.id) >= 0)
     .sort((a, b) => at(b.id) - at(a.id))
-    .map((b) => (merged.has(b.id) ? b : { ...b, into: null }));
+    .map((b) => ({
+      ...b,
+      from: rows[at(b.id)].base?.branch ?? null,
+      into: merged.has(b.id) ? b.into : null,
+    }));
 }
 
 /** What `connectionProblem` needs to know of a record. */
@@ -173,16 +191,45 @@ export function connectionProblem(
   if (twice) return `There are two branches called “${twice.name}”`;
 
   const on = branchesOf(records);
-  for (const branch of branches) {
+  const dated = (r: Connected) => `“${r.title}” (${formatWhen(r.date)})`;
+  /** A branch's first record, which is where it starts. */
+  const first = (id: string) =>
+    records
+      .filter((r) => r.branch_id === id)
+      .reduce<Connected | null>((min, r) => (min && sortKey(min.date) <= sortKey(r.date) ? min : r), null);
+
+  // One with nothing on it is about to go, so it holds nothing back.
+  const kept = branches.filter((b) => records.some((r) => r.branch_id === b.id));
+  for (const branch of kept) {
     if (!branch.merged_into) continue;
-    const job = byId.get(branch.merged_into);
-    if (!job) return `What “${branch.name}” led to no longer exists`;
-    if (!career.has(job.kind) || job.parent_id || job.branch_id) {
-      return `“${job.title}” isn't on the career line, so “${branch.name}” can't merge into it`;
+    const target = byId.get(branch.merged_into);
+    if (!target) return `What “${branch.name}” led to no longer exists`;
+    if (on.get(target.id) === branch.id) {
+      return `“${target.title}” is on “${branch.name}” itself, so it can't merge into it`;
     }
-    const late = records.find((r) => on.get(r.id) === branch.id && sortKey(r.date) >= sortKey(job.date));
+    if (target.parent_id || !(target.branch_id || career.has(target.kind))) {
+      return `“${target.title}” isn't on the career line or a branch, so “${branch.name}” can't merge into it`;
+    }
+    const late = records.find((r) => on.get(r.id) === branch.id && sortKey(r.date) >= sortKey(target.date));
     if (late) {
-      return `“${late.title}” (${formatWhen(late.date)}) isn't from before “${job.title}” (${formatWhen(job.date)}), so “${branch.name}” can't merge there`;
+      return `${dated(late)} isn't from before ${dated(target)}, so “${branch.name}” can't merge there`;
+    }
+  }
+
+  for (const branch of kept) {
+    if (!branch.split_from) continue;
+    if (branch.split_from === branch.id) return `“${branch.name}” can't break off from itself`;
+    const from = branches.find((b) => b.id === branch.split_from);
+    if (!from) return `The branch “${branch.name}” broke off from no longer exists`;
+    const [start, own] = [first(from.id), first(branch.id)!];
+    // What broke off from one that goes is back on the career line.
+    if (!start) continue;
+    if (sortKey(start.date) >= sortKey(own.date)) {
+      return `“${from.name}” starts with ${dated(start)}, which isn't from before ${dated(own)}, so “${branch.name}” can't break off from it`;
+    }
+    const end = from.merged_into ? byId.get(from.merged_into) : undefined;
+    if (end && sortKey(end.date) <= sortKey(own.date)) {
+      return `“${from.name}” had merged into ${dated(end)} by ${dated(own)}, so “${branch.name}” can't break off from it`;
     }
   }
   return null;

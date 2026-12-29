@@ -1,10 +1,16 @@
-import { LANE_COLOR, colorsOf, columnsOf, type Branch } from "@/components/site/experience/branch-rows";
+import {
+  LANE_COLOR,
+  baseColumn,
+  colorsOf,
+  columnsOf,
+  type Branch,
+} from "@/components/site/experience/branch-rows";
 import type { Placed } from "@/lib/experience-graph";
 
 /** The lines are closer together here than on the site. */
 export function adminRailOf(rows: Parameters<typeof columnsOf>[0]) {
   const columns = Math.max(columnsOf(rows), 3);
-  const gap = columns === 3 ? 14 : 12;
+  const gap = columns === 3 ? 14 : columns < 6 ? 12 : 10;
   return { x: (column: number) => 5 + column * gap, width: 5 + (columns - 1) * gap + 7 };
 }
 
@@ -43,6 +49,7 @@ export function ExperienceRail({
   const { lane, column, up, down, fork, passing, merges } = row;
   const colors = colorsOf(branches);
   const color = colors.row(row);
+  const bend = (to: number) => `M${x(column)} 0C${x(column)} 16 ${x(to)} 12 ${x(to)} 28`;
   return (
     <span className="block" style={{ width }}>
       {passing.map((l) => line(l.column, colors.branch(l.branch), "0%", "100%"))}
@@ -59,16 +66,12 @@ export function ExperienceRail({
           strokeWidth="2"
         >
           {fork ? (
-            <path
-              d={`M${x(column)} 0C${x(column)} 16 ${x(0)} 12 ${x(0)} 28`}
-              stroke={color}
-              vectorEffect="non-scaling-stroke"
-            />
+            <path d={bend(baseColumn(row))} stroke={color} vectorEffect="non-scaling-stroke" />
           ) : null}
           {merges.map((l) => (
             <path
               key={l.branch}
-              d={`M${x(0)} 0C${x(0)} 16 ${x(l.column)} 12 ${x(l.column)} 28`}
+              d={bend(l.column)}
               stroke={colors.branch(l.branch)}
               vectorEffect="non-scaling-stroke"
             />

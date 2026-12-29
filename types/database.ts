@@ -386,6 +386,7 @@ export type Database = {
           id: string
           merged_into: string | null
           name: string
+          split_from: string | null
           updated_at: string
         }
         Insert: {
@@ -393,6 +394,7 @@ export type Database = {
           id?: string
           merged_into?: string | null
           name: string
+          split_from?: string | null
           updated_at?: string
         }
         Update: {
@@ -400,6 +402,7 @@ export type Database = {
           id?: string
           merged_into?: string | null
           name?: string
+          split_from?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -408,6 +411,13 @@ export type Database = {
             columns: ["merged_into"]
             isOneToOne: false
             referencedRelation: "experience"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "experience_branches_split_from_fkey"
+            columns: ["split_from"]
+            isOneToOne: false
+            referencedRelation: "experience_branches"
             referencedColumns: ["id"]
           },
         ]

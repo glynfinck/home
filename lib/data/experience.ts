@@ -24,6 +24,8 @@ export const EXPERIENCE_COLUMNS = `
   links:experience_evidence(label, url, sort_order)
 ` as const;
 
+export const BRANCH_COLUMNS = "id, name, split_from, merged_into";
+
 type PublishedExperience = {
   /** In page order, each with its place in the graph. */
   rows: Placed<ExperienceRow>[];
@@ -43,7 +45,7 @@ const readPublished = unstable_cache(
     const [records, kinds, named] = await Promise.all([
       contentDb.from("experience").select(EXPERIENCE_COLUMNS).eq("status", "published"),
       contentDb.from("experience_kinds").select("slug, career, parts"),
-      contentDb.from("experience_branches").select("id, name, merged_into"),
+      contentDb.from("experience_branches").select(BRANCH_COLUMNS),
     ]);
     if (records.error) throw records.error;
     if (kinds.error) throw kinds.error;

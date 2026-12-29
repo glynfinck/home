@@ -95,9 +95,10 @@ describe("what sits under what", () => {
 });
 
 describe("named branches", () => {
-  const branch = (name: string, merged_into: string | null = null) => ({
+  const branch = (name: string, merged_into: string | null = null, split_from: string | null = null) => ({
     id: crypto.randomUUID(),
     name: slug(name),
+    split_from,
     merged_into,
   });
   const connect = (p_branches: object[], p_records: object[]) =>
@@ -105,7 +106,8 @@ describe("named branches", () => {
   const placeOf = async (id: string) =>
     (await db.from("experience").select("parent_id, branch_id").eq("id", id).single()).data;
   const branchById = async (id: string) =>
-    (await db.from("experience_branches").select("name, merged_into").eq("id", id).maybeSingle()).data;
+    (await db.from("experience_branches").select("name, split_from, merged_into").eq("id", id).maybeSingle())
+      .data;
 
   let course: string;
   let puzzles: string;
@@ -119,7 +121,7 @@ describe("named branches", () => {
     const on = (id: string) => ({ id, parent_id: null, branch_id: learning.id });
     expect(await connect([learning], [on(course), on(puzzles)])).toBeUndefined();
     expect(await placeOf(puzzles)).toEqual({ parent_id: null, branch_id: learning.id });
-    expect(await branchById(learning.id)).toEqual({ name: learning.name, merged_into: job });
+    expect(await branchById(learning.id)).toEqual({ name: learning.name, split_from: null, merged_into: job });
 
     // With its last record gone, so is the branch.
     const off = (id: string) => ({ id, parent_id: null, branch_id: null });
@@ -168,9 +170,25 @@ describe("named branches", () => {
     const away = branch("away", goal);
     await connect([away], [{ id: course, parent_id: null, branch_id: away.id }]);
     await db.from("experience").delete().eq("id", goal);
-    expect(await branchById(away.id)).toEqual({ name: away.name, merged_into: null });
+    expect(await branchById(away.id)).toMatchObject({ name: away.name, merged_into: null });
     await db.from("experience_branches").delete().eq("id", away.id);
     expect(await placeOf(course)).toEqual({ parent_id: null, branch_id: null });
+  });
+
+  it("breaks one off from another, in any order, and leaves it on the career line when that one goes", async () => {
+    const first = branch("first");
+    const off = branch("off", course, first.id);
+    const on = (id: string, branch_id: string) => ({ id, parent_id: null, branch_id });
+    // The spin-off comes before what it broke off from.
+    expect(await connect([off, first], [on(course, first.id), on(puzzles, off.id)])).toBeUndefined();
+    expect(await branchById(off.id)).toEqual({ name: off.name, split_from: first.id, merged_into: course });
+
+    expect(await connect([{ ...off, split_from: off.id }], [])).toBe("23514");
+    expect(await connect([{ ...off, split_from: crypto.randomUUID() }], [])).toBe("23503");
+
+    expect(await connect([], [{ id: course, parent_id: null, branch_id: null }])).toBeUndefined();
+    expect(await branchById(first.id)).toBeNull();
+    expect(await branchById(off.id)).toMatchObject({ split_from: null });
   });
 });
 

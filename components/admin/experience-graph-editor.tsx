@@ -69,9 +69,10 @@ const MORPH_MS = 320;
 
 /**
  * The Experience page's graph with handles on it: what each record sits
- * under, which branch it is on, and the job a branch merges into. It is drawn
- * by the page's own rule, so what moves here is what will move there. Dates
- * decide the order, which is why nothing can be dragged up or down in time.
+ * under, which branch it is on, and where a branch breaks off and merges. It
+ * is drawn by the page's own rule, so what moves here is what will move there.
+ * Dates decide the order, which is why nothing can be dragged up or down in
+ * time.
  *
  * Every change can also be made from the panel, with a keyboard or a thumb.
  */
@@ -121,7 +122,12 @@ export function ExperienceGraphEditor({
 
   /** The records as a graph has them, for the rules and the drawing. */
   const placedIn = (g: Graph) => records.map((r) => ({ ...r, ...g.places[r.id] }));
-  const problem = (g: Graph) => connectionProblem(placedIn(g), g.branches, kinds);
+  const problemIn = (g: Graph) => connectionProblem(placedIn(g), g.branches, kinds);
+  // What was wrong before, such as after a record was deleted, is no reason to refuse a change.
+  const problem = (g: Graph) => {
+    const wrong = problemIn(g);
+    return wrong === problemIn(saved) ? null : wrong;
+  };
   const branchOn = branchesOf(placedIn(graph));
 
   function save() {
@@ -172,57 +178,9 @@ export function ExperienceGraphEditor({
     graphBranches(shown.branches),
   ).map((p) => ({ ...p, rec: p.rec.rec }));
 
-  /** Puts a record somewhere, and drops any branch that leaves empty. */
-  function moved(id: string, to: Place): Graph {
-    const isNew = to.sort === "new";
-    const branch = isNew ? newBranch(graph.branches) : null;
-    const places = {
-      ...graph.places,
-      [id]: {
-        parent_id: to.sort === "under" ? to.id : null,
-        branch_id: branch?.id ?? (to.sort === "on" ? to.id : null),
-      },
-    };
-    const used = new Set(Object.values(places).map((p) => p.branch_id));
-    return {
-      places,
-      branches: [...graph.branches.filter((b) => used.has(b.id)), ...(branch ? [branch] : [])],
-    };
-  }
-  function move(id: string, to: Place) {
-    const next = moved(id, to);
-    const wrong = problem(next);
-    if (wrong) {
-      toast.error(wrong);
-      return;
-    }
-    change(next);
-    if (to.sort === "new") setPicked({ sort: "branch", id: next.places[id].branch_id! });
-  }
-  const merged = (id: string, into: string | null): Graph => ({
-    ...graph,
-    branches: graph.branches.map((b) => (b.id === id ? { ...b, merged_into: into } : b)),
-  });
-  function merge(id: string, into: string | null) {
-    const next = merged(id, into);
-    const wrong = problem(next);
-    if (wrong) toast.error(wrong);
-    else change(next);
-  }
-
-  /** Says which job something led to: its branch merges there, or a new one it starts. */
-  function led(id: string, into: string | null): Graph {
-    const on = branchOn.get(id);
-    if (on) return merged(on, into);
-    const next = moved(id, { sort: "new" });
-    const started = next.places[id].branch_id;
-    return {
-      ...next,
-      branches: next.branches.map((b) => (b.id === started ? { ...b, merged_into: into } : b)),
-    };
-  }
-  function lead(id: string, into: string | null) {
-    const next = led(id, into);
+  const tryStep = (step: Step) => problem(stepped(graph, step, branchOn));
+  function take(step: Step) {
+    const next = stepped(graph, step, branchOn);
     const wrong = problem(next);
     if (wrong) {
       toast.error(wrong);
@@ -230,20 +188,32 @@ export function ExperienceGraphEditor({
     }
     change(next);
     // A branch it just started needs a name.
-    if (!branchOn.get(id)) setPicked({ sort: "branch", id: next.places[id].branch_id! });
+    const started = next.branches.find((b) => !graph.branches.some((old) => old.id === b.id));
+    if (started) setPicked({ sort: "branch", id: started.id });
   }
 
   const record = picked?.sort === "record" ? records.find((r) => r.id === picked.id) : undefined;
   const careerLine = placedIn(graph).filter(
     (r) => career.has(r.kind) && !r.parent_id && !r.branch_id && r.status !== "archived",
   );
-  /** The jobs something can have led to: those that started after it, and after all on its branch. */
-  const jobsAfter = (id: string) => {
+  /** What something can have led to, on each line: what came after it, and after all on its branch. */
+  const after = (id: string): Later[] => {
     const on = branchOn.get(id);
     const along = records.filter((r) => r.id === id || (on && branchOn.get(r.id) === on));
-    return careerLine
-      .filter((job) => along.every((r) => startsAfter(job, r)))
-      .sort((a, b) => sortKey(b.date).localeCompare(sortKey(a.date)));
+    const later = (those: GraphRecord[]) =>
+      those
+        .filter((r) => r.status !== "archived" && along.every((own) => startsAfter(r, own)))
+        .filter((r) => tryStep({ does: "lead", id, into: r.id }) === null)
+        .sort(newestFirst);
+    return [
+      { line: "On the career line", records: later(careerLine) },
+      ...graph.branches
+        .filter((b) => b.id !== on)
+        .map((b) => ({
+          line: `On “${b.name}”`,
+          records: later(placedIn(graph).filter((r) => r.branch_id === b.id)),
+        })),
+    ].filter((group) => group.records.length > 0);
   };
   const branch = picked?.sort === "branch" ? graph.branches.find((b) => b.id === picked.id) : undefined;
   const colored = withColors(drawnBranches(placed, graphBranches(shown.branches)));
@@ -317,12 +287,8 @@ export function ExperienceGraphEditor({
             still={before}
             picked={picked}
             onPick={setPicked}
-            onMove={move}
-            onMerge={merge}
-            tryMove={(id, to) => problem(moved(id, to))}
-            tryMerge={(id, into) => problem(merged(id, into))}
-            onLead={lead}
-            tryLead={(id, into) => problem(led(id, into))}
+            onStep={take}
+            tryStep={tryStep}
           />
         </div>
 
@@ -344,9 +310,11 @@ export function ExperienceGraphEditor({
                 parent={records.find((r) => r.id === graph.places[record.id].parent_id)}
                 branches={graph.branches}
                 on={graph.branches.find((b) => b.id === branchOn.get(record.id))}
-                after={jobsAfter(record.id)}
-                onMove={(to) => move(record.id, to)}
-                onLead={(into) => lead(record.id, into)}
+                after={after(record.id)}
+                breaksOff={
+                  tryStep({ does: "move", id: record.id, to: { sort: "new", off: branchOn.get(record.id) } }) === null
+                }
+                onStep={take}
                 onClose={() => setPicked(null)}
               />
             ) : branch ? (
@@ -354,7 +322,12 @@ export function ExperienceGraphEditor({
                 key={branch.id}
                 branch={branch}
                 records={placedIn(graph)}
-                after={jobsAfter(records.find((r) => graph.places[r.id].branch_id === branch.id)!.id)}
+                after={after(records.find((r) => graph.places[r.id].branch_id === branch.id)!.id)}
+                others={graph.branches.filter(
+                  (b) =>
+                    b.id === branch.split_from ||
+                    (b.id !== branch.id && tryStep({ does: "split", id: branch.id, from: b.id }) === null),
+                )}
                 career={career}
                 onRename={(name) => {
                   const next = {
@@ -370,19 +343,9 @@ export function ExperienceGraphEditor({
                   if (typing) amend(next);
                   else change(next);
                 }}
-                onMerge={(into) => merge(branch.id, into)}
-                onAdd={(id) => move(id, { sort: "on", id: branch.id })}
-                onTakeOff={(id) => move(id, { sort: "own" })}
+                onStep={take}
                 onRemove={() => {
-                  change({
-                    places: Object.fromEntries(
-                      Object.entries(graph.places).map(([id, place]) => [
-                        id,
-                        place.branch_id === branch.id ? { ...place, branch_id: null } : place,
-                      ]),
-                    ),
-                    branches: graph.branches.filter((b) => b.id !== branch.id),
-                  });
+                  change(removed(graph, branch));
                   setPicked(null);
                 }}
                 onClose={() => setPicked(null)}
@@ -393,6 +356,7 @@ export function ExperienceGraphEditor({
                   <ul className="grid gap-2 text-sm text-muted-foreground">
                     <li>Drag a dot, and every row it can go to lights up.</li>
                     <li>On a later job, it led there and its line merges back in. On an earlier one, it was built there.</li>
+                    <li>Drag a branch by its name to say what it led to, or which branch it broke off from.</li>
                     <li>Or pick a row and change it here. Dates decide the order.</li>
                   </ul>
                 </DetailSection>
@@ -447,8 +411,24 @@ export function ExperienceGraphEditor({
 
 /* -------------------------------- places -------------------------------- */
 
-/** Where a record can go: under a job, on a branch, on a new one, or on its own. */
-type Place = { sort: "under" | "on"; id: string } | { sort: "new" } | { sort: "own" };
+/** Where a record can go: under a job, on a branch, on a new one (`off` another), or on its own. */
+type Place =
+  | { sort: "under" | "on"; id: string }
+  | { sort: "new"; off?: string | null }
+  | { sort: "own" };
+
+/** Everything that can be done to the graph but naming a branch and removing one. */
+type Step =
+  | { does: "move"; id: string; to: Place }
+  /** Says what a record led to: its branch merges there, or a new one it starts. */
+  | { does: "lead"; id: string; into: string | null }
+  /** The same of a branch. */
+  | { does: "merge"; id: string; into: string | null }
+  /** Says which branch one broke off from. Null: the career line. */
+  | { does: "split"; id: string; from: string | null };
+
+/** Things something can have led to, by the line they are on. */
+type Later = { line: string; records: GraphRecord[] };
 
 const samePlace = (a: Graph["places"][string], b: Graph["places"][string]) =>
   a.parent_id === b.parent_id && a.branch_id === b.branch_id;
@@ -458,11 +438,63 @@ const isUnnamed = (name: string) => /^(new branch( \d+)?)?$/.test(name.trim());
 /** Whether a job started after something was done, so that it can be what it led to. */
 const startsAfter = (job: GraphRecord, r: GraphRecord) => sortKey(r.date) < sortKey(job.date);
 
-function newBranch(branches: ExperienceBranch[]): ExperienceBranch {
+const newestFirst = (a: GraphRecord, b: GraphRecord) => sortKey(b.date).localeCompare(sortKey(a.date));
+
+function newBranch(branches: ExperienceBranch[], split_from: string | null): ExperienceBranch {
   const taken = new Set(branches.map((b) => b.name.toLowerCase()));
   let name = "new branch";
   for (let n = 2; taken.has(name); n++) name = `new branch ${n}`;
-  return { id: crypto.randomUUID(), name, merged_into: null };
+  return { id: crypto.randomUUID(), name, split_from, merged_into: null };
+}
+
+/** The graph after a step. `on` is the branch each record is on. */
+function stepped(graph: Graph, step: Step, on: ReturnType<typeof branchesOf>): Graph {
+  const having = (id: string, change: Partial<ExperienceBranch>) => ({
+    ...graph,
+    branches: graph.branches.map((b) => (b.id === id ? { ...b, ...change } : b)),
+  });
+  if (step.does === "merge") return having(step.id, { merged_into: step.into });
+  if (step.does === "split") return having(step.id, { split_from: step.from });
+  const along = on.get(step.id);
+  if (step.does === "lead" && along) return having(along, { merged_into: step.into });
+
+  const to: Place = step.does === "move" ? step.to : { sort: "new" };
+  const started = to.sort === "new" ? newBranch(graph.branches, to.off ?? null) : null;
+  const places = {
+    ...graph.places,
+    [step.id]: {
+      parent_id: to.sort === "under" ? to.id : null,
+      branch_id: started?.id ?? (to.sort === "on" ? to.id : null),
+    },
+  };
+  const used = new Set(Object.values(places).map((p) => p.branch_id));
+  return {
+    places,
+    branches: [
+      // A branch goes with its last record, and leaves what broke off from it on the career line.
+      ...graph.branches
+        .filter((b) => used.has(b.id))
+        .map((b) => (b.split_from && !used.has(b.split_from) ? { ...b, split_from: null } : b)),
+      ...(started ? [{ ...started, merged_into: step.does === "lead" ? step.into : null }] : []),
+    ],
+  };
+}
+
+/** The graph without a branch. Its records stay, on their own, and what led to one of them led to what it led to. */
+function removed(graph: Graph, branch: ExperienceBranch): Graph {
+  const its = (id: string | null) => id !== null && graph.places[id]?.branch_id === branch.id;
+  return {
+    places: Object.fromEntries(
+      Object.entries(graph.places).map(([id, place]) => [id, its(id) ? { ...place, branch_id: null } : place]),
+    ),
+    branches: graph.branches
+      .filter((b) => b.id !== branch.id)
+      .map((b) => ({
+        ...b,
+        split_from: b.split_from === branch.id ? null : b.split_from,
+        merged_into: its(b.merged_into) ? branch.merged_into : b.merged_into,
+      })),
+  };
 }
 
 /** What Save would change, in words. */
@@ -474,6 +506,9 @@ function changesOf(from: Graph, to: Graph, records: GraphRecord[]): string[] {
       const old = from.branches.find((x) => x.id === b.id);
       return [
         ...(old && old.name !== b.name ? [`“${old.name}” is now called “${b.name}”`] : []),
+        ...((old?.split_from ?? null) !== b.split_from
+          ? [`“${b.name}” breaks off from ${b.split_from ? `“${name(b.split_from)}”` : "the career line"}`]
+          : []),
         ...((old?.merged_into ?? null) !== b.merged_into
           ? [
               b.merged_into
@@ -513,7 +548,7 @@ type Drag = {
 };
 /** What letting go somewhere does, or why it can't. */
 type Drop = {
-  /** The row that stands for the place: a job, or a branch's newest record. */
+  /** The row that stands for the place: a job, or one of a branch's records. */
   over?: string;
   /** In a word or two, on that row while something is dragged. */
   label?: string;
@@ -564,7 +599,18 @@ function useMorph(target: Map<string, Point>) {
 }
 
 /** One line of the graph: the records it stops at, and the bends at its ends. */
-type Line = { key: string; color: string; stops: string[]; merge: string | null; x: number };
+type Line = {
+  key: string;
+  color: string;
+  x: number;
+  stops: string[];
+  /** What it merges into. */
+  merge: string | null;
+  /** The record above its newest that breaks off from it, up to which it carries on. */
+  upTo: string | null;
+  /** The next record on the branch it breaks off from. Null: the career line. */
+  foot: string | null;
+};
 
 function linesOf(rows: Row[], color: (row: Row) => string, x: (column: number) => number): Line[] {
   const lines: Line[] = [];
@@ -576,33 +622,41 @@ function linesOf(rows: Row[], color: (row: Row) => string, x: (column: number) =
     lines.push({
       key: `${row.lane} ${row.rec.id}`,
       color: color(row),
+      x: x(row.column),
       stops: run.map((r) => r.rec.id),
       merge: null,
-      x: x(row.column),
+      upTo: null,
+      foot: null,
     });
     run = [];
   }
   for (const id of new Set(rows.flatMap((r) => (r.branch ? [r.branch] : [])))) {
     const on = rows.filter((r) => r.branch === id);
+    const above = rows.slice(0, rows.indexOf(on[0]));
+    const base = on.at(-1)!.base?.branch;
     lines.push({
       key: id,
       color: color(on[0]),
-      stops: on.map((r) => r.rec.id),
-      merge: rows.find((r) => r.merges.some((l) => l.branch === id))?.rec.id ?? null,
       x: x(on[0].column),
+      stops: on.map((r) => r.rec.id),
+      merge: above.find((r) => r.merges.some((l) => l.branch === id))?.rec.id ?? null,
+      upTo: above.find((r) => r.base?.branch === id)?.rec.id ?? null,
+      foot: rows.find((r, i) => r.branch === base && i > rows.indexOf(on.at(-1)!))?.rec.id ?? null,
     });
   }
   return lines;
 }
 
-function pathOf({ stops, merge, x }: Line, at: Map<string, Point>, home: number) {
+function pathOf({ x, stops, merge, upTo, foot }: Line, at: Map<string, Point>, home: number) {
+  const bend = (from: Point, to: number) =>
+    `C${from.x} ${from.y + 16} ${to} ${from.y + 12} ${to} ${from.y + ROW / 2}`;
   const points = stops.map((id) => at.get(id)!);
-  const job = merge ? at.get(merge) : undefined;
   const last = points.at(-1)!;
-  const start = job
-    ? `M${home} ${job.y}C${home} ${job.y + 16} ${x} ${job.y + 12} ${x} ${job.y + ROW / 2}`
-    : `M${points[0].x} ${points[0].y}`;
-  return `${start}${points.map((p) => `L${p.x} ${p.y}`).join("")}C${last.x} ${last.y + 16} ${home} ${last.y + 12} ${home} ${last.y + ROW / 2}`;
+  const into = merge ? at.get(merge)! : null;
+  const start = into
+    ? `M${into.x} ${into.y}${bend(into, x)}`
+    : `M${points[0].x} ${upTo ? at.get(upTo)!.y + ROW / 2 : points[0].y}`;
+  return `${start}${points.map((p) => `L${p.x} ${p.y}`).join("")}${bend(last, foot ? at.get(foot)!.x : home)}`;
 }
 
 /** The line being drawn: to the pointer, or to the place it has caught, and what letting go would do. */
@@ -663,12 +717,8 @@ function Canvas({
   still,
   picked,
   onPick,
-  onMove,
-  onMerge,
-  onLead,
-  tryMove,
-  tryMerge,
-  tryLead,
+  onStep,
+  tryStep,
 }: {
   rows: Row[];
   colored: ReturnType<typeof withColors>;
@@ -677,14 +727,9 @@ function Canvas({
   still: boolean;
   picked: Picked;
   onPick: (picked: Picked) => void;
-  onMove: (id: string, to: Place) => void;
-  onMerge: (id: string, into: string) => void;
-  /** A record led to a job: its branch merges there, or a new one it starts. */
-  onLead: (id: string, into: string) => void;
-  /** What would be wrong with a move or a merge, in words, or null. */
-  tryMove: (id: string, to: Place) => string | null;
-  tryMerge: (id: string, into: string) => string | null;
-  tryLead: (id: string, into: string) => string | null;
+  onStep: (step: Step) => void;
+  /** What would be wrong with a step, in words, or null. */
+  tryStep: (step: Step) => string | null;
 }) {
   const box = React.useRef<HTMLDivElement>(null);
   const pickedKey = picked ? `${picked.sort} ${picked.id}` : "";
@@ -705,68 +750,84 @@ function Canvas({
   const home = rail.x(0);
   const last = rows.at(-1);
   const kindNames = new Map(kinds.map((k) => [k.slug, k.name.toLowerCase()]));
-  const titles = new Map(rows.map((r) => [r.rec.id, r.rec.title]));
   const branchNames = new Map(colored.map((b) => [b.id, b.name]));
   const careerKinds = new Set(kinds.filter((k) => k.career).map((k) => k.slug));
 
   /** What letting go on a row would do. */
   function dropOn(d: Drag, row: Row): Drop | null {
-    if (d.sort === "branch") {
-      if (row.lane !== 0) return null;
-      const over = row.rec.id;
-      const wrong = tryMerge(d.id, over);
-      if (wrong) return { over, says: wrong, wrong: true };
-      if (row.merges.some((l) => l.branch === d.id)) return { says: "already merges here" };
-      return { over, label: "merge here", says: `led to ${row.rec.title}`, does: () => onMerge(d.id, over) };
+    const place = (over: Row, label: string, says: string, step: Step): Drop => {
+      const wrong = tryStep(step);
+      return wrong
+        ? { over: over.rec.id, says: wrong, wrong: true }
+        : { over: over.rec.id, label, says, does: () => onStep(step) };
+    };
+    const own = d.sort === "record" ? rows.find((r) => r.rec.id === d.id)! : null;
+    if (row === own) return null;
+    /** The branch that is dragged, or that the dragged record is on, and what is on it. */
+    const line = own ? own.branch : d.id;
+    const along = line ? rows.filter((r) => r.branch === line) : [own!];
+    const comesAfter = (r: Row) => along.every((a) => startsAfter(r.rec, a.rec));
+    const below = rows.slice(rows.indexOf(own ?? along.at(-1)!) + 1);
+    // What sits under something stands for it.
+    let to = row;
+    while (to.rec.parent_id) to = rows.find((r) => r.rec.id === to.rec.parent_id)!;
+
+    /** Its line merges into something that came later. */
+    const merge = (): Drop =>
+      to.merges.some((l) => l.branch === line)
+        ? { says: "already merges here" }
+        : place(
+            to,
+            "merge here",
+            `${own && line ? `“${branchNames.get(line)}” ` : ""}led to ${to.rec.title}`,
+            own ? { does: "lead", id: d.id, into: to.rec.id } : { does: "merge", id: d.id, into: to.rec.id },
+          );
+
+    if (!own) {
+      if (to.lane === 2 || to.branch === line) return null;
+      if (comesAfter(to)) return merge();
+      if (!below.includes(to)) return to.lane === 0 ? merge() : null;
+      // From before all of it, so it can be what it broke off from.
+      const from = to.branch;
+      const name = from ? `“${branchNames.get(from)}”` : "the career line";
+      if ((along.at(-1)!.base?.branch ?? null) === from) return { says: `already breaks off from ${name}` };
+      const over = below.find((r) => (from ? r.branch === from : r.lane === 0))!;
+      return place(over, "break off here", `breaks off from ${name}`, { does: "split", id: d.id, from });
     }
-    if (row.rec.id === d.id) return null;
-    const own = rows.find((r) => r.rec.id === d.id)!;
-    const from = own.rec;
-    // What was built at a job stands for the job.
-    let job = row;
-    while (job.lane === 1) job = rows.find((r) => r.rec.id === job.rec.parent_id)!;
+
     // Nothing is built at a job that hadn't started, so it must have led there.
-    if (job.lane === 0 && startsAfter(job.rec, from)) {
-      if (own.lane === 0) return { says: `${from.title} started first` };
-      const over = job.rec.id;
-      const wrong = tryLead(d.id, over);
-      if (wrong) return { over, says: wrong, wrong: true };
-      const on = own.branch;
-      if (on && job.merges.some((l) => l.branch === on)) return { says: "already merges here" };
-      return {
-        over,
-        label: "merge here",
-        says: `${on ? `“${branchNames.get(on)}” ` : ""}led to ${job.rec.title}`,
-        does: () => onLead(d.id, over),
-      };
+    if (to.lane === 0 && startsAfter(to.rec, own.rec)) {
+      return own.lane === 0 ? { says: `${own.rec.title} started first` } : merge();
     }
-    const isJob = careerKinds.has(from.kind);
+    const isJob = careerKinds.has(own.rec.kind);
     if (row.lane === 3) {
       const branch = row.branch!;
-      if (own.branch === branch) return { says: "already here" };
-      const over = rows.find((r) => r.branch === branch)!.rec.id;
-      const wrong = tryMove(d.id, { sort: "on", id: branch });
-      if (wrong) return { over, says: wrong, wrong: true };
-      const says = `on “${branchNames.get(branch)}”`;
-      return { over, label: "join", says, does: () => onMove(d.id, { sort: "on", id: branch }) };
+      const name = `“${branchNames.get(branch)}”`;
+      if (branch === line) {
+        const next = below.find((r) => r.branch === line && r.rec.parent_id !== d.id);
+        if (!next || !below.includes(row)) return { says: "already here" };
+        const off: Step = { does: "move", id: d.id, to: { sort: "new", off: line } };
+        return place(next, "break off here", `on a new branch off ${name}`, off);
+      }
+      if (line && comesAfter(to)) return merge();
+      const over = rows.find((r) => r.branch === branch && !(line && comesAfter(r)))!;
+      return place(over, "join", `on ${name}`, { does: "move", id: d.id, to: { sort: "on", id: branch } });
     }
     if (row.lane === 2) {
       // A job in nobody's time but its own would be on the career line.
       if (isJob) return null;
       if (own.lane === 2) return { says: "already here" };
-      const over = rows[rows.findLastIndex((r, n) => n <= rows.indexOf(row) && r.lane === 2 && !r.up)].rec.id;
-      return { over, label: "own time", says: "in my own time", does: () => onMove(d.id, { sort: "own" }) };
+      const over = rows[rows.findLastIndex((r, n) => n <= rows.indexOf(row) && r.lane === 2 && !r.up)];
+      return place(over, "own time", "in my own time", { does: "move", id: d.id, to: { sort: "own" } });
     }
-    const over = row.lane === 0 ? row.rec.id : row.rec.parent_id!;
-    if (from.parent_id === over || over === d.id) return { says: "already here" };
-    const wrong = tryMove(d.id, { sort: "under", id: over });
-    if (wrong) return { over, says: wrong, wrong: true };
-    return {
-      over,
-      label: isJob ? "during this" : "built here",
-      says: `${isJob ? "" : "built "}during ${titles.get(over)}`,
-      does: () => onMove(d.id, { sort: "under", id: over }),
-    };
+    const under = row.lane === 0 ? row : rows.find((r) => r.rec.id === row.rec.parent_id)!;
+    if (own.rec.parent_id === under.rec.id || under === own) return { says: "already here" };
+    return place(
+      under,
+      isJob ? "during this" : "built here",
+      `${isJob ? "" : "built "}during ${under.rec.title}`,
+      { does: "move", id: d.id, to: { sort: "under", id: under.rec.id } },
+    );
   }
 
   /** Every place something could go, by the row that stands for it, to light up while it is dragged. */
@@ -939,13 +1000,15 @@ function Canvas({
                       ) : null}
                     </div>
                     <div className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-muted-foreground">
-                      {/* The branch's name keeps some room beside a long one. */}
-                      <span className="max-w-[45%] shrink-0 truncate">{kindNames.get(rec.kind) ?? rec.kind}</span>
+                      {/* A branch's name keeps some room beside a long one. */}
+                      <span className={cn("truncate", (tip || row.merges.length > 0) && "max-w-[45%] shrink-0")}>
+                        {kindNames.get(rec.kind) ?? rec.kind}
+                      </span>
                       {tip ? (
                         <button
                           type="button"
                           data-branch={on.name}
-                          title={still ? undefined : "Drag onto the job it led to"}
+                          title={still ? undefined : "Drag onto what it led to, or the branch it broke off from"}
                           aria-pressed={picked?.sort === "branch" && picked.id === on.id}
                           onClick={() =>
                             onPick(
@@ -988,7 +1051,8 @@ function Canvas({
                 >
                   <span
                     className={cn(
-                      "size-3 rounded-full ring-4 ring-background transition-[scale] duration-150",
+                      "rounded-full ring-background transition-[scale] duration-150",
+                      rail.dot,
                       // It is a handle: under the pointer it shows its ring, as a place to drop does.
                       !still && !drag && "[li:hover_&]:scale-125 [[data-dot]:hover>&]:outline-2 [[data-dot]:hover>&]:outline-offset-2 [[data-dot]:hover>&]:outline-foreground",
                       isPicked && "outline-2 outline-offset-2 outline-foreground",
@@ -1012,7 +1076,7 @@ function Canvas({
               places!.size > 0
                 ? "Drop it on a lit row"
                 : drag.sort === "branch"
-                  ? "No other job on the career line has started since"
+                  ? "There is nothing later it could have led to"
                   : "There is nowhere else to put it"
             }
           />
@@ -1043,8 +1107,8 @@ function RecordPanel({
   after,
   branches,
   on: branch,
-  onMove,
-  onLead,
+  breaksOff,
+  onStep,
   onClose,
 }: {
   record: GraphRecord;
@@ -1052,13 +1116,14 @@ function RecordPanel({
   jobs: GraphRecord[];
   /** What it sits under, which need not be a job. */
   parent?: GraphRecord;
-  /** The jobs it can have led to. */
-  after: GraphRecord[];
+  /** What it can have led to. */
+  after: Later[];
   branches: ExperienceBranch[];
   /** The branch it is on, by itself or through what it sits under. */
   on?: ExperienceBranch;
-  onMove: (to: Place) => void;
-  onLead: (into: string | null) => void;
+  /** Whether it can break off from that one, onto one of its own. */
+  breaksOff: boolean;
+  onStep: (step: Step) => void;
   onClose: () => void;
 }) {
   const kind = kinds.find((k) => k.slug === record.kind);
@@ -1078,11 +1143,16 @@ function RecordPanel({
           <Select
             value={place}
             onValueChange={(next) =>
-              onMove(
-                next === "own" || next === "new"
-                  ? { sort: next }
-                  : { sort: branches.some((b) => b.id === next) ? "on" : "under", id: next },
-              )
+              onStep({
+                does: "move",
+                id: record.id,
+                to:
+                  next === "own" || next === "new"
+                    ? { sort: next }
+                    : next === "off"
+                      ? { sort: "new", off: branch!.id }
+                      : { sort: branches.some((b) => b.id === next) ? "on" : "under", id: next },
+              })
             }
           >
             <SelectTrigger className="w-full" aria-label="Where it sits">
@@ -1107,6 +1177,7 @@ function RecordPanel({
                     {b.name}
                   </SelectItem>
                 ))}
+                {branch && breaksOff ? <SelectItem value="off">A new branch off “{branch.name}”</SelectItem> : null}
                 <SelectItem value="new">A new branch</SelectItem>
               </SelectGroup>
             </SelectContent>
@@ -1115,9 +1186,9 @@ function RecordPanel({
         {onCareerLine ? null : (
           <LedTo
             into={branch?.merged_into ?? null}
-            jobs={after}
+            after={after}
             hint={branch ? `All of “${branch.name}” merges there.` : "It starts a branch that merges there."}
-            onLead={onLead}
+            onLead={(into) => onStep({ does: "lead", id: record.id, into })}
           />
         )}
         <Button asChild variant="outline" size="sm" className="justify-self-start">
@@ -1130,38 +1201,43 @@ function RecordPanel({
   );
 }
 
-/** The job something led to, where its line merges back into the career line. */
+/** What something led to, where its line merges back in. */
 function LedTo({
   into,
-  jobs,
+  after,
   hint,
   onLead,
 }: {
   into: string | null;
-  jobs: GraphRecord[];
+  after: Later[];
   hint?: string;
   onLead: (into: string | null) => void;
 }) {
   return (
     <Field label="Led to">
-      {jobs.length > 0 ? (
+      {after.length > 0 ? (
         <Select value={into ?? "none"} onValueChange={(next) => onLead(next === "none" ? null : next)}>
           <SelectTrigger className="w-full" aria-label="Led to">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">Nothing yet, it just stops</SelectItem>
-            {jobs.map((job) => (
-              <SelectItem key={job.id} value={job.id}>
-                {job.title}
-              </SelectItem>
+            {after.map(({ line, records }) => (
+              <SelectGroup key={line}>
+                <SelectLabel>{line}</SelectLabel>
+                {records.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.title}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             ))}
           </SelectContent>
         </Select>
       ) : null}
-      {hint || jobs.length === 0 ? (
+      {hint || after.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          {jobs.length > 0 ? hint : "Nothing yet. No job on the career line has started since."}
+          {after.length > 0 ? hint : "Nothing yet. No job on the career line has started since."}
         </p>
       ) : null}
     </Field>
@@ -1172,23 +1248,22 @@ function BranchPanel({
   branch,
   records,
   after,
+  others,
   career,
   onRename,
-  onMerge,
-  onAdd,
-  onTakeOff,
+  onStep,
   onRemove,
   onClose,
 }: {
   branch: ExperienceBranch;
   records: GraphRecord[];
-  /** The jobs it can have led to. */
-  after: GraphRecord[];
+  /** What it can have led to. */
+  after: Later[];
+  /** The branches it can have broken off from. */
+  others: ExperienceBranch[];
   career: Set<string>;
   onRename: (name: string) => void;
-  onMerge: (into: string | null) => void;
-  onAdd: (id: string) => void;
-  onTakeOff: (id: string) => void;
+  onStep: (step: Step) => void;
   onRemove: () => void;
   onClose: () => void;
 }) {
@@ -1200,11 +1275,10 @@ function BranchPanel({
     const timer = setTimeout(() => nameBox.current?.select(), 50);
     return () => clearTimeout(timer);
   }, []);
-  const byDate = (a: GraphRecord, b: GraphRecord) => sortKey(b.date).localeCompare(sortKey(a.date));
-  const on = records.filter((r) => r.branch_id === branch.id).sort(byDate);
+  const on = records.filter((r) => r.branch_id === branch.id).sort(newestFirst);
   const free = records
     .filter((r) => !r.parent_id && r.branch_id !== branch.id && !career.has(r.kind) && r.status !== "archived")
-    .sort(byDate);
+    .sort(newestFirst);
   return (
     <div className="pb-5">
       <PanelHead onClose={onClose}>
@@ -1222,7 +1296,33 @@ function BranchPanel({
             onFocus={(e) => (isUnnamed(branch.name) ? e.target.select() : undefined)}
           />
         </Field>
-        <LedTo into={branch.merged_into} jobs={after} onLead={onMerge} />
+        {others.length > 0 ? (
+          <Field label="Broke off from">
+            <Select
+              value={branch.split_from ?? "career"}
+              onValueChange={(next) =>
+                onStep({ does: "split", id: branch.id, from: next === "career" ? null : next })
+              }
+            >
+              <SelectTrigger className="w-full" aria-label="Broke off from">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="career">The career line</SelectItem>
+                {others.map((b) => (
+                  <SelectItem key={b.id} value={b.id}>
+                    {b.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        ) : null}
+        <LedTo
+          into={branch.merged_into}
+          after={after}
+          onLead={(into) => onStep({ does: "merge", id: branch.id, into })}
+        />
         <Field label="On it" aside="dates decide the order">
           <div className="grid grid-cols-1 gap-1.5">
             {on.map((r) => (
@@ -1233,14 +1333,17 @@ function BranchPanel({
                   variant="ghost"
                   size="icon-sm"
                   aria-label={`Take ${r.title} off the branch`}
-                  onClick={() => onTakeOff(r.id)}
+                  onClick={() => onStep({ does: "move", id: r.id, to: { sort: "own" } })}
                 >
                   <X />
                 </Button>
               </span>
             ))}
             {free.length > 0 ? (
-              <Select value="" onValueChange={onAdd}>
+              <Select
+                value=""
+                onValueChange={(id) => onStep({ does: "move", id, to: { sort: "on", id: branch.id } })}
+              >
                 <SelectTrigger className="w-full" aria-label="Add a record">
                   <SelectValue placeholder="Add a record" />
                 </SelectTrigger>

@@ -157,9 +157,10 @@ export const listExperience = defineOp({
           status: rec.status,
           proof: proofOf(rec).links.length > 0 ? "checkable" : "own account",
         })),
-        branches: branches.map(({ id, name, merged_into }) => ({
+        branches: branches.map(({ id, name, split_from, merged_into }) => ({
           id,
           name,
+          broke_off_from: split_from ? { id: split_from, name: names.get(split_from) } : null,
           led_to: merged_into ? { id: merged_into, title: titles.get(merged_into) } : null,
         })),
       },
@@ -301,9 +302,16 @@ export const connectionsSchema = z.object({
       z.object({
         id: idSchema.describe("The branch's id. For a new branch, a new random UUID"),
         name: branchNameSchema.describe("A few words: learning to program"),
+        split_from: idSchema
+          .nullable()
+          .describe(
+            "The id of the branch it broke off from, which must have started before it, or null for the career line",
+          ),
         merged_into: idSchema
           .nullable()
-          .describe("The id of the job or degree it led to, which must have started after everything on it, or null"),
+          .describe(
+            "The id of what it led to, or null: a job or degree on the career line, or a record on another branch, such as the one it broke off from. It must be from after everything on it",
+          ),
       }),
     )
     .max(20)
@@ -326,7 +334,7 @@ export type Connections = z.infer<typeof connectionsSchema>;
 export const connectExperience = defineOp({
   name: "connect_experience",
   about:
-    "Change how experience records connect, all at once or not at all: what each one sits under, which named branch it is on, and which job or degree a branch led to, where its line merges back into the career line. A branch left with no records is removed",
+    "Change how experience records connect, all at once or not at all: what each one sits under, which named branch it is on, what a branch broke off from (the career line or another branch), and what it led to, where its line merges back in. A branch left with no records is removed, and what broke off from it is then on the career line",
   effect: "write",
   permission: "experience:write",
   input: connectionsSchema,
@@ -345,7 +353,8 @@ export const connectExperience = defineOp({
       [...branches.filter((b) => !given.branches.some((g) => g.id === b.id)), ...given.branches],
       kinds,
     );
-    if (problem) throw new OpError(problem);
+    // Something already wrong elsewhere is no reason to refuse this one.
+    if (problem && problem !== connectionProblem(records, branches, kinds)) throw new OpError(problem);
 
     const { error } = await supabase.rpc("connect_experience", {
       p_branches: given.branches,
