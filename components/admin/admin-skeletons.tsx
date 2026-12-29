@@ -885,7 +885,7 @@ function EditorPanes({ shape, isNew }: { shape: EditorShape; isNew: boolean }) {
       // The graph's bar and rows, 52px each, with the panel beside them on a laptop.
       return (
         <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="min-w-0 overflow-hidden bg-background">
+          <div className="min-h-0 min-w-0 flex-1 overflow-hidden bg-background">
             <div className="flex h-12 items-center gap-2 border-b border-border/70 px-4 sm:px-6">
               <Skeleton className="h-8 w-43" />
               <span className="flex-1" />
@@ -910,8 +910,12 @@ function EditorPanes({ shape, isNew }: { shape: EditorShape; isNew: boolean }) {
             </div>
           </div>
           <div className="hidden space-y-8 border-l border-border/70 bg-background px-6 pt-6 lg:block">
-            <TextLines widths={["w-32", "w-full", "w-3/5", "w-full", "w-2/5"]} row="h-5" bar="h-2.5" />
-            <TextLines widths={["w-14", "w-20", "w-24", "w-20"]} row="h-7" bar="h-2.5" />
+            <div>
+              <TextLines widths={["w-32", "w-full", "w-3/5", "w-full", "w-2/5"]} row="h-6" bar="h-2.5" />
+            </div>
+            <div>
+              <TextLines widths={["w-14", "w-20", "w-24", "w-20", "w-32"]} row="h-7" bar="h-2.5" />
+            </div>
           </div>
         </div>
       );
