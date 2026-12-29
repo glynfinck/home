@@ -1,7 +1,7 @@
 import { Maximize2, X } from "lucide-react";
 
 import { Diff, Proof, Tick } from "./bits";
-import { RECORDS, whenOf } from "./records";
+import { RECORDS } from "./records";
 
 export function AskButton() {
   return (
@@ -52,7 +52,7 @@ export function ChatPanel() {
                     <span className="w-3 text-brand group-open:hidden">+</span>
                     <span className="hidden w-3 text-brand group-open:inline">-</span>
                     <span className="min-w-0 flex-1 truncate">{r.title}</span>
-                    <span className="text-muted-foreground">{whenOf(r.date)}</span>
+                    <span className="text-muted-foreground">{r.when}</span>
                     <Tick on={Boolean(r.links)} />
                   </summary>
                   <div className="mb-3 ml-5 text-muted-foreground">
