@@ -75,7 +75,10 @@ insert into public.site_settings (key, value) values
       'description', 'Glyn Finck is a software engineer building and researching in the open. Projects, engineering write-ups, and experiments.',
       'url', 'https://glyn.dev'
     )
-  )
+  ),
+  -- Open here, so it can be tried and tested. Live, it starts with the admin
+  -- alone (chatSettingsSchema), and /admin/settings?tab=chat opens it.
+  ('chat', jsonb_build_object('open', 'everyone'))
 on conflict (key) do update set value = excluded.value;
 
 -- Projects --------------------------------------------------------------------

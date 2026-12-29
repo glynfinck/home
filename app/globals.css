@@ -876,6 +876,286 @@
   user-select: none;
 }
 
+/* ---------------------------------------------------------------------------
+ * The visitor chat (components/site/chat)
+ *
+ * A solid green square that types itself open into "ask glyn.dev". It plays
+ * when the page opens and once more past halfway down; on a phone it folds
+ * back into the square after a few seconds. Pressing it stretches the green
+ * into the window's prompt line, and the window rises out of that. Closing
+ * plays the same backwards.
+ * ------------------------------------------------------------------------- */
+@layer components {
+  .chat-button,
+  .chat-morph {
+    background: var(--brand);
+    color: oklch(0.141 0.005 285.823);
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 48px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .chat-button {
+    --cell: 48px;
+    display: flex;
+    height: var(--cell);
+    transition: filter 0.15s;
+    outline: 2px solid transparent;
+    outline-offset: 3px;
+  }
+  .chat-button:hover {
+    filter: brightness(1.08);
+  }
+  .chat-button:focus-visible {
+    outline-color: var(--ring);
+  }
+  .chat-button b,
+  .chat-morph b {
+    flex: none;
+    display: inline-block;
+    width: 48px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .chat-button span {
+    display: block;
+    width: calc(12ch + 16px);
+    overflow: hidden;
+    text-align: left;
+  }
+  .chat-button[data-play] span {
+    animation: chat-unfold 1s steps(14) 1s backwards;
+  }
+
+  .chat-window {
+    /* How far the button is from the window's right and bottom edges, its
+       size, and how far the prompt line is from the left, right and bottom.
+       Measured as it opens and closes. */
+    --e: 0px;
+    --f: 0px;
+    --w: 165px;
+    --h: 48px;
+    --l: 16px;
+    --r: 16px;
+    --b: 42px;
+    right: 24px;
+    bottom: 24px;
+    width: 548px;
+    height: min(760px, 100dvh - 80px);
+    border: 1px solid color-mix(in oklab, var(--foreground) 20%, transparent);
+    border-radius: 10px;
+    box-shadow: 0 24px 70px -18px oklch(0 0 0 / 0.45);
+    transition:
+      width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+      height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+      right 0.28s,
+      bottom 0.28s,
+      border-radius 0.28s;
+  }
+  .chat-window[data-big] {
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100dvh;
+    border-width: 0;
+    border-radius: 0;
+  }
+  /* The conversation keeps a readable width in full screen. */
+  .chat-window[data-big] .chat-column {
+    width: 100%;
+    max-width: 808px;
+    margin-inline: auto;
+  }
+  .chat-morph {
+    position: absolute;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .chat-window[data-phase="opening"] {
+    animation: chat-open 0.5s backwards;
+  }
+  .chat-window[data-phase="opening"] .chat-morph {
+    animation: chat-bar-open 0.5s backwards;
+  }
+  .chat-window[data-phase="closing"] {
+    pointer-events: none;
+    animation: chat-close 0.34s both;
+  }
+  .chat-window[data-phase="closing"] .chat-morph {
+    animation: chat-bar-close 0.34s both;
+  }
+
+  /* | / - \ turning in one cell. */
+  .chat-spin {
+    display: inline-block;
+    width: 1ch;
+    overflow: hidden;
+    color: var(--brand);
+    vertical-align: bottom;
+  }
+  .chat-spin > span {
+    display: inline-block;
+    animation: chat-spin 0.6s steps(4) infinite;
+  }
+
+  /* Phones, either way up. The same query as SMALL in chat-window.tsx. */
+  @media (max-width: 767px), (max-height: 499px) {
+    .chat-window,
+    .chat-window[data-big] {
+      top: var(--vv-top, 0px);
+      right: 0;
+      bottom: auto;
+      width: 100%;
+      height: var(--vv-height, 100dvh);
+      border-width: 0;
+      border-radius: 0;
+      transition: none;
+    }
+  }
+  @media (max-width: 767px) {
+    .chat-button {
+      --cell: 56px;
+      font-size: 14px;
+      line-height: 56px;
+    }
+    .chat-button b {
+      width: 56px;
+      font-size: 18px;
+    }
+    .chat-button span {
+      width: 0;
+    }
+    .chat-button[data-play] span {
+      animation: chat-unfold-back 4.6s 1s backwards;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chat-button span,
+    .chat-window,
+    .chat-morph,
+    .chat-spin > span {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
+  @keyframes chat-unfold {
+    from {
+      width: 0;
+    }
+  }
+  @keyframes chat-unfold-back {
+    0% {
+      width: 0;
+      animation-timing-function: steps(14);
+    }
+    20% {
+      width: calc(12ch + 16px);
+    }
+    84% {
+      width: calc(12ch + 16px);
+      animation-timing-function: steps(14);
+    }
+    100% {
+      width: 0;
+    }
+  }
+  @keyframes chat-spin {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  /* The button, then the prompt line, then the window. */
+  @keyframes chat-open {
+    0% {
+      border-radius: 0;
+      clip-path: inset(
+        calc(100% - var(--f) - var(--h)) var(--e) var(--f) calc(100% - var(--e) - var(--w))
+      );
+      animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+    }
+    40% {
+      border-radius: 0;
+      clip-path: inset(calc(100% - var(--b) - 48px) var(--r) var(--b) var(--l));
+      animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    100% {
+      clip-path: inset(-60px -24px -24px -60px);
+    }
+  }
+  @keyframes chat-bar-open {
+    0% {
+      opacity: 1;
+      left: calc(100% - var(--e) - var(--w));
+      right: var(--e);
+      bottom: var(--f);
+      height: var(--h);
+      animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+    }
+    40% {
+      opacity: 1;
+      left: var(--l);
+      right: var(--r);
+      bottom: var(--b);
+      height: 48px;
+      animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    100% {
+      opacity: 1;
+      left: var(--l);
+      right: calc(100% - var(--l) - 2px);
+      bottom: var(--b);
+      height: 48px;
+    }
+  }
+  @keyframes chat-close {
+    0% {
+      clip-path: inset(-60px -24px -24px -60px);
+      animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+    }
+    58% {
+      border-radius: 0;
+      clip-path: inset(calc(100% - var(--b) - 48px) var(--r) var(--b) var(--l));
+      animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+    }
+    100% {
+      border-radius: 0;
+      clip-path: inset(
+        calc(100% - var(--f) - var(--h)) var(--e) var(--f) calc(100% - var(--e) - var(--w))
+      );
+    }
+  }
+  @keyframes chat-bar-close {
+    0% {
+      opacity: 1;
+      left: var(--l);
+      right: calc(100% - var(--l) - 2px);
+      bottom: var(--b);
+      height: 48px;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+    }
+    58% {
+      opacity: 1;
+      left: var(--l);
+      right: var(--r);
+      bottom: var(--b);
+      height: 48px;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+    }
+    100% {
+      opacity: 1;
+      left: calc(100% - var(--e) - var(--w));
+      right: var(--e);
+      bottom: var(--f);
+      height: var(--h);
+    }
+  }
+}
+
 /* ------------------------------------------------------------------ admin
    The admin is laid out as the site is (see app/admin/layout.tsx), plus a
    short rise-in on page content. `--i` staggers siblings; motion is dropped

@@ -17,6 +17,7 @@ import * as settings from "@/lib/ops/settings";
 import * as site from "@/lib/ops/site";
 import * as tags from "@/lib/ops/tags";
 import type {
+  chatSettingsSchema,
   profileSettingsSchema,
   seoSettingsSchema,
   socialLinksSchema,
@@ -137,17 +138,19 @@ export async function hardDeleteComment(commentId: string): Promise<ActionResult
 export type SettingsInput =
   | { key: "profile"; value: z.infer<typeof profileSettingsSchema> }
   | { key: "social_links"; value: z.infer<typeof socialLinksSchema> }
-  | { key: "seo"; value: z.infer<typeof seoSettingsSchema> };
+  | { key: "seo"; value: z.infer<typeof seoSettingsSchema> }
+  | { key: "chat"; value: z.infer<typeof chatSettingsSchema> };
 
 export async function saveSettings(input: SettingsInput): Promise<ActionResult> {
   return run(settings.saveSettings, { [input.key]: input.value }, "Could not save settings");
 }
 
-/** The Settings editor saves profile, links and SEO together. */
+/** The Settings editor saves all of them together. */
 export async function saveAllSettings(input: {
   profile: z.infer<typeof profileSettingsSchema>;
   social_links: z.infer<typeof socialLinksSchema>;
   seo: z.infer<typeof seoSettingsSchema>;
+  chat: z.infer<typeof chatSettingsSchema>;
 }): Promise<ActionResult> {
   return run(settings.saveSettings, input, "Could not save settings");
 }

@@ -103,6 +103,57 @@ export type Database = {
         }
         Relationships: []
       }
+      chat_questions: {
+        Row: {
+          answer: string | null
+          answered_at: string | null
+          asked_at: string
+          asker: string
+          conversation_id: string
+          cost: number
+          id: string
+          model: string
+          opened: string[]
+          outcome: string
+          page: string
+          question: string
+          tokens_in: number
+          tokens_out: number
+        }
+        Insert: {
+          answer?: string | null
+          answered_at?: string | null
+          asked_at?: string
+          asker: string
+          conversation_id: string
+          cost: number
+          id?: string
+          model: string
+          opened?: string[]
+          outcome?: string
+          page?: string
+          question: string
+          tokens_in?: number
+          tokens_out?: number
+        }
+        Update: {
+          answer?: string | null
+          answered_at?: string | null
+          asked_at?: string
+          asker?: string
+          conversation_id?: string
+          cost?: number
+          id?: string
+          model?: string
+          opened?: string[]
+          outcome?: string
+          page?: string
+          question?: string
+          tokens_in?: number
+          tokens_out?: number
+        }
+        Relationships: []
+      }
       comments: {
         Row: {
           body: string
@@ -932,6 +983,25 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ask_chat: {
+        Args: {
+          p_asker: string
+          p_conversation: string
+          p_day_spend: number
+          p_model: string
+          p_month_spend: number
+          p_page: string
+          p_per_asker: number
+          p_per_conversation: number
+          p_per_day: number
+          p_question: string
+          p_reserve: number
+        }
+        Returns: {
+          over_limit: string
+          question_id: string
+        }[]
+      }
       connect_experience: {
         Args: { p_branches: Json; p_records: Json }
         Returns: undefined

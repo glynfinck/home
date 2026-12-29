@@ -64,7 +64,7 @@ test("search results scroll by touch, and the page behind stays locked", async (
 
   // With too few results to scroll, a swipe on the list is locked too.
   await page.getByRole("combobox").fill("number 24");
-  await expect(page.locator("[cmdk-item]")).toHaveCount(1);
+  await expect(page.locator("[cmdk-item]", { hasText: "Result number" })).toHaveCount(1);
   expect(await firstMoveCancelled(page, "[cmdk-item]")).toBe(true);
 });
 

@@ -54,6 +54,7 @@ describe("seoSettingsSchema", () => {
 describe("SETTINGS_KEYS", () => {
   it("maps each settings key to its schema", () => {
     expect(Object.keys(SETTINGS_KEYS).sort()).toEqual([
+      "chat",
       "profile",
       "seo",
       "social_links",

@@ -1,0 +1,88 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The visitor chat on a phone, on supabase/seed.sql, which has it open to
+// everyone. With no gateway key a stand-in answers (lib/chat/model.ts).
+
+async function open(page: Page, path = "/") {
+  await page.goto(path);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Ask glyn.dev" }).tap();
+  const chat = page.getByRole("dialog", { name: "Ask glyn.dev" });
+  await expect(chat).toHaveAttribute("data-phase", "open");
+  return chat;
+}
+
+test("a question is answered with a card, and following it closes the window", async ({ page }) => {
+  const chat = await open(page);
+  await chat.getByLabel("Your question").fill("what did he do with robotics");
+  await chat.getByRole("button", { name: "Send" }).tap();
+
+  await expect(chat.getByText("Search")).toBeVisible();
+  const card = chat.getByRole("region", { name: "projects/recycling-robot" });
+  await expect(card).toBeVisible();
+  // The stand-in also names a record that doesn't exist.
+  await expect(chat.getByText("not-a-record")).toHaveCount(0);
+
+  await card.getByRole("link", { name: "/projects/recycling-robot" }).tap();
+  await expect(page).toHaveURL(/\/projects\/recycling-robot$/);
+  await expect(chat).toHaveCount(0);
+
+  // It is still there on the next page.
+  await page.getByRole("button", { name: "Ask glyn.dev" }).tap();
+  await expect(page.getByRole("region", { name: "projects/recycling-robot" })).toBeVisible();
+});
+
+test("it fills the screen, and the page behind it is out of reach", async ({ page }) => {
+  const chat = await open(page);
+  const { width, height } = page.viewportSize()!;
+  expect(await chat.boundingBox()).toEqual({ x: 0, y: 0, width, height });
+  const behind = page.getByRole("link", { name: "View projects" });
+  const reachable = () => behind.evaluate((el) => !el.closest("[inert]"));
+  expect(await reachable()).toBe(false);
+
+  // Smaller text in a field makes iOS zoom the page in.
+  const size = await chat.getByLabel("Your question").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(size).toBeGreaterThanOrEqual(16);
+
+  await chat.getByRole("button", { name: "Close" }).tap();
+  await expect(chat).toHaveCount(0);
+  await expect.poll(reachable).toBe(true);
+});
+
+test("commands work without the AI", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/api/chat", (route) => {
+    asked += 1;
+    return route.fulfill({ status: 429, json: { refused: "day" } });
+  });
+  const chat = await open(page);
+  const input = chat.getByLabel("Your question");
+
+  await input.fill("hello");
+  await input.press("Enter");
+  await expect(chat.getByText("reached its limit for today")).toBeVisible();
+  await expect(chat.getByRole("region", { name: "contact" })).toBeVisible();
+  expect(asked).toBe(1);
+
+  await input.fill("/");
+  await chat.getByRole("button", { name: "/experience" }).tap();
+  await chat.getByRole("button", { name: "Builds in minutes" }).tap();
+  await expect(chat.getByRole("region", { name: "experience/faster-builds" })).toContainText("55 minutes");
+  expect(asked).toBe(1);
+});
+
+test("at the end of a page the button leaves the footer's links clear", async ({ page }) => {
+  await page.goto("/projects");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const button = page.getByRole("button", { name: "Ask glyn.dev" });
+  const footer = (await page.locator("footer").boundingBox())!;
+  await expect
+    .poll(async () => {
+      const { y, height } = (await button.boundingBox())!;
+      return y + height;
+    })
+    .toBeLessThanOrEqual((await page.locator("footer").boundingBox())!.y);
+  expect(footer.height).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});

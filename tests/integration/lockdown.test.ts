@@ -20,6 +20,7 @@ const TABLES = [
   "post_papers",
   "paper_downloads",
   "resume_downloads",
+  "chat_questions",
   "comments",
   "tag_kinds",
   "datasets",
@@ -44,6 +45,22 @@ const RPCS: [string, Record<string, unknown>][] = [
   ["open_share_link", { p_code: "nope" }],
   ["tag_key", { tag: "C++" }],
   ["connect_experience", { p_branches: [], p_records: [] }],
+  [
+    "ask_chat",
+    {
+      p_conversation: "00000000-0000-0000-0000-000000000000",
+      p_asker: "nobody",
+      p_page: "/",
+      p_question: "hello",
+      p_model: "none",
+      p_reserve: 0,
+      p_per_conversation: 1,
+      p_per_asker: 1,
+      p_per_day: 1,
+      p_day_spend: 1,
+      p_month_spend: 1,
+    },
+  ],
 ];
 
 const callers: Record<string, SupabaseClient> = {};

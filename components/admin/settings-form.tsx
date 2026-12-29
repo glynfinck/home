@@ -42,7 +42,10 @@ import { GitHubIcon, LinkedInIcon, XIcon } from "@/components/site/social-icons"
 import { SITE_COMMANDS } from "@/lib/commands";
 import { saveAllSettings } from "@/lib/actions/admin";
 import {
+  CHAT_MODELS,
   profileFacts,
+  type ChatModel,
+  type ChatSettings,
   type ProfileFact,
   type ProfileSettings,
   type SeoSettings,
@@ -55,9 +58,10 @@ type SettingsValues = {
   profile: ProfileSettings;
   social_links: SocialLink[];
   seo: SeoSettings;
+  chat: ChatSettings;
 };
 
-type Tab = "about" | "facts" | "profile" | "links" | "seo";
+type Tab = "about" | "facts" | "profile" | "links" | "seo" | "chat";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "about", label: "About page" },
@@ -65,6 +69,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "profile", label: "Profile" },
   { value: "links", label: "Links" },
   { value: "seo", label: "SEO" },
+  { value: "chat", label: "Chat" },
 ];
 
 const FACTS_MAX = 10;
@@ -72,7 +77,7 @@ const FACTS_MAX = 10;
 /**
  * Site settings, in the same editor as posts and projects: the About page's
  * text in the MDX writer with its preview beside it, then tabs for the
- * whoami facts, the profile, social links and SEO. One Save
+ * whoami facts, the profile, social links, SEO and the visitor chat. One Save
  * writes all of it.
  */
 export function SettingsEditor({
@@ -119,6 +124,7 @@ export function SettingsEditor({
       },
       social_links: values.social_links.filter((l) => l.label.trim() && l.url.trim()),
       seo: values.seo,
+      chat: values.chat,
     };
     startTransition(async () => {
       const result = await saveAllSettings(next);
@@ -378,6 +384,10 @@ export function SettingsEditor({
           />
         </EditorColumns>
       </EditorTab>
+
+      <EditorTab value="chat">
+        <ChatFields chat={values.chat} onChange={(chat) => setValues((v) => ({ ...v, chat }))} />
+      </EditorTab>
     </EditorShell>
   );
 }
@@ -516,6 +526,118 @@ function SeoFields({
           />
         </Field>
     </DetailSection>
+  );
+}
+
+const OPEN_TO: { value: ChatSettings["open"]; label: string; about: string }[] = [
+  { value: "off", label: "Nobody", about: "The button is gone and every question is refused, from the moment you save." },
+  { value: "me", label: "Only me", about: "The button shows when you are signed in here. Visitors see nothing." },
+  { value: "everyone", label: "Everyone", about: "The button is on every public page." },
+];
+
+type ChatNumber = Exclude<keyof ChatSettings, "open" | "model">;
+
+/** Who the chat is open to, what answers, and what stops anyone running up its bill. */
+function ChatFields({ chat, onChange }: { chat: ChatSettings; onChange: (chat: ChatSettings) => void }) {
+  const number = (key: ChatNumber, label: string, aside: string) => (
+    <Field label={label} aside={aside}>
+      <NumberInput
+        value={chat[key]}
+        dollars={key.endsWith("_spend")}
+        onChange={(value) => onChange({ ...chat, [key]: value })}
+      />
+    </Field>
+  );
+  const { read, write } = CHAT_MODELS[chat.model];
+  return (
+    <EditorColumns
+      side={
+        <DetailSection title="Limits" note="checked before the AI is asked">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {number("question_length", "Longest question", "characters")}
+            {number("per_conversation", "One conversation", "questions")}
+            {number("per_person", "One visitor", "questions a day")}
+            {number("per_day", "Everyone together", "questions a day")}
+            {number("day_spend", "Spend in a day", "dollars")}
+            {number("month_spend", "Spend in a month", "dollars")}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            At a limit the chat shows how to reach you, and still lists and opens your records. Days start at
+            midnight UTC. You are not held to the number for one visitor.
+          </p>
+        </DetailSection>
+      }
+    >
+      <DetailSection title="Open to">
+        <Field label="Who can use the chat">
+          <Select
+            value={chat.open}
+            onValueChange={(open) => onChange({ ...chat, open: open as ChatSettings["open"] })}
+          >
+            <SelectTrigger aria-label="Who can use the chat" className="w-full sm:w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {OPEN_TO.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <p className="text-sm text-muted-foreground">{OPEN_TO.find((o) => o.value === chat.open)?.about}</p>
+      </DetailSection>
+      <DetailSection title="Answers">
+        <Field label="Model" aside={`$${read} read, $${write} written, per million tokens`}>
+          <Select value={chat.model} onValueChange={(model) => onChange({ ...chat, model: model as ChatModel })}>
+            <SelectTrigger aria-label="Model" className="w-full sm:w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(CHAT_MODELS).map(([id, model]) => (
+                <SelectItem key={id} value={id}>
+                  {model.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      </DetailSection>
+    </EditorColumns>
+  );
+}
+
+/** A number that can be empty while it is being retyped. Leaving it empty puts the last one back. */
+function NumberInput({
+  id,
+  value,
+  dollars,
+  onChange,
+}: {
+  /** From the Field around it, for its label. */
+  id?: string;
+  value: number;
+  dollars: boolean;
+  onChange: (value: number) => void;
+}) {
+  const [text, setText] = React.useState<string>();
+  return (
+    <Input
+      id={id}
+      type="number"
+      inputMode={dollars ? "decimal" : "numeric"}
+      min={0}
+      step={dollars ? 0.5 : 1}
+      value={text ?? value}
+      onChange={(event) => {
+        setText(event.target.value);
+        const next = event.target.valueAsNumber;
+        if (next >= 0) onChange(dollars ? next : Math.round(next));
+      }}
+      onBlur={() => setText(undefined)}
+      className="font-mono"
+    />
   );
 }
 
