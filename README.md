@@ -277,7 +277,7 @@ One list, `lib/permissions.ts`, says what each kind of visitor may do. Every ope
 | `approvals:write` |  |  |  |  | ✓ | Let an app in, and approve the deletes it asks for |
 
 - **visitor**: anyone, not signed in. **reader**: signed in, to comment. **admin**: Glyn, on glyn.dev.
-- **chat**: the AI visitors will be able to ask questions. It reads what is published and changes nothing, whoever is asking it.
+- **chat**: the AI visitors will be able to ask questions. It reads what is published and changes nothing, whoever is asking it. Its reads are `lib/chat`, built on the readers the public pages use and kept apart from the admin's operations; `tests/integration/chat.test.ts` plants drafts and fails if it can find one.
 - **connector**: Claude, or another app, at `/mcp`. It acts for the admin, so only the admin can connect one, but a delete waits until the admin approves it on glyn.dev.
 
 The database keeps no copy, because it gives a browser nothing at all (API only, above): the app is the only way in.
