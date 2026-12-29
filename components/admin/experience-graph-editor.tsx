@@ -128,6 +128,13 @@ export function ExperienceGraphEditor({
       toast.error(wrong);
       return;
     }
+    // The page shows the name, so it can't be the one a new branch starts with.
+    const unnamed = graph.branches.find((b) => isUnnamed(b.name));
+    if (unnamed) {
+      toast.error("Give the new branch a name first");
+      setPicked({ sort: "branch", id: unnamed.id });
+      return;
+    }
     startTransition(async () => {
       const result = await connectExperience({
         branches: graph.branches.filter((b) => records.some((r) => graph.places[r.id].branch_id === b.id)),
@@ -201,7 +208,41 @@ export function ExperienceGraphEditor({
     else change(next);
   }
 
+  /** Says which job something led to: its branch merges there, or a new one it starts. */
+  function led(id: string, into: string | null): Graph {
+    const on = graph.places[id].branch_id;
+    if (on) return merged(on, into);
+    const next = moved(id, { sort: "new" });
+    const started = next.places[id].branch_id;
+    return {
+      ...next,
+      branches: next.branches.map((b) => (b.id === started ? { ...b, merged_into: into } : b)),
+    };
+  }
+  function lead(id: string, into: string | null) {
+    const next = led(id, into);
+    const wrong = problem(next);
+    if (wrong) {
+      toast.error(wrong);
+      return;
+    }
+    change(next);
+    // A branch it just started needs a name.
+    if (!graph.places[id].branch_id) setPicked({ sort: "branch", id: next.places[id].branch_id! });
+  }
+
   const record = picked?.sort === "record" ? records.find((r) => r.id === picked.id) : undefined;
+  const careerLine = placedIn(graph).filter(
+    (r) => career.has(r.kind) && !r.parent_id && !r.branch_id && r.status !== "archived",
+  );
+  /** The jobs something can have led to: those that started after it, and after all on its branch. */
+  const jobsAfter = (id: string) => {
+    const on = graph.places[id].branch_id;
+    const along = records.filter((r) => r.id === id || (on && graph.places[r.id].branch_id === on));
+    return careerLine
+      .filter((job) => along.every((r) => startsAfter(job, r)))
+      .sort((a, b) => sortKey(b.date).localeCompare(sortKey(a.date)));
+  };
   const branch = picked?.sort === "branch" ? graph.branches.find((b) => b.id === picked.id) : undefined;
   const colored = withColors(drawnBranches(placed, graphBranches(shown.branches)));
 
@@ -265,7 +306,7 @@ export function ExperienceGraphEditor({
           </div>
           {/* The panel says how on a laptop. */}
           <p className="px-4 pt-4 text-xs text-muted-foreground sm:px-6 lg:hidden">
-            Drag a dot onto a job or a branch, or tap a row.
+            Drag a dot onto the job it led to, or tap a row.
           </p>
           <Canvas
             rows={placed}
@@ -278,6 +319,8 @@ export function ExperienceGraphEditor({
             onMerge={merge}
             tryMove={(id, to) => problem(moved(id, to))}
             tryMerge={(id, into) => problem(merged(id, into))}
+            onLead={lead}
+            tryLead={(id, into) => problem(led(id, into))}
           />
         </div>
 
@@ -295,11 +338,11 @@ export function ExperienceGraphEditor({
               <RecordPanel
                 record={{ ...record, ...graph.places[record.id] }}
                 kinds={kinds}
-                jobs={placedIn(graph).filter(
-                  (r) => career.has(r.kind) && !r.parent_id && !r.branch_id && r.status !== "archived",
-                )}
+                jobs={careerLine}
                 branches={graph.branches}
+                after={jobsAfter(record.id)}
                 onMove={(to) => move(record.id, to)}
+                onLead={(into) => lead(record.id, into)}
                 onClose={() => setPicked(null)}
               />
             ) : branch ? (
@@ -307,6 +350,7 @@ export function ExperienceGraphEditor({
                 key={branch.id}
                 branch={branch}
                 records={placedIn(graph)}
+                after={jobsAfter(records.find((r) => graph.places[r.id].branch_id === branch.id)!.id)}
                 career={career}
                 onRename={(name) => {
                   const next = {
@@ -343,8 +387,8 @@ export function ExperienceGraphEditor({
               <div className="max-lg:hidden">
                 <DetailSection title="How to change it">
                   <ul className="grid gap-2 text-sm text-muted-foreground">
-                    <li>Drag a dot onto a job to put it under that job, or onto a branch to join it.</li>
-                    <li>Drag a branch’s name onto the job it led to, and it merges there.</li>
+                    <li>Drag a dot onto a later job to say it led there. Its line merges back in.</li>
+                    <li>Drag it onto the job it was built at to put it there, or onto a branch to join it.</li>
                     <li>Or pick a row and change it here. Dates decide the order.</li>
                   </ul>
                 </DetailSection>
@@ -404,6 +448,11 @@ type Place = { sort: "under" | "on"; id: string } | { sort: "new" } | { sort: "o
 
 const samePlace = (a: Graph["places"][string], b: Graph["places"][string]) =>
   a.parent_id === b.parent_id && a.branch_id === b.branch_id;
+
+const isUnnamed = (name: string) => /^(new branch( \d+)?)?$/.test(name.trim());
+
+/** Whether a job started after something was done, so that it can be what it led to. */
+const startsAfter = (job: GraphRecord, r: GraphRecord) => sortKey(r.date) < sortKey(job.date);
 
 function newBranch(branches: ExperienceBranch[]): ExperienceBranch {
   const taken = new Set(branches.map((b) => b.name.toLowerCase()));
@@ -541,8 +590,10 @@ function Canvas({
   onPick,
   onMove,
   onMerge,
+  onLead,
   tryMove,
   tryMerge,
+  tryLead,
 }: {
   rows: Row[];
   colored: ReturnType<typeof withColors>;
@@ -553,9 +604,12 @@ function Canvas({
   onPick: (picked: Picked) => void;
   onMove: (id: string, to: Place) => void;
   onMerge: (id: string, into: string) => void;
+  /** A record led to a job: its branch merges there, or a new one it starts. */
+  onLead: (id: string, into: string) => void;
   /** What would be wrong with a move or a merge, in words, or null. */
   tryMove: (id: string, to: Place) => string | null;
   tryMerge: (id: string, into: string) => string | null;
+  tryLead: (id: string, into: string) => string | null;
 }) {
   const box = React.useRef<HTMLDivElement>(null);
   const pickedKey = picked ? `${picked.sort} ${picked.id}` : "";
@@ -592,6 +646,18 @@ function Canvas({
         : { over, says: `led to ${row.rec.title}`, does: () => onMerge(d.id, over) };
     }
     if (over === d.id) return null;
+    const own = rows.find((r) => r.rec.id === d.id)!;
+    // Nothing is built at a job that hadn't started, so it must have led there.
+    if (row.lane === 0 && own.lane !== 0 && startsAfter(row.rec, own.rec)) {
+      const wrong = tryLead(d.id, over);
+      if (wrong) return { over, says: wrong, wrong: true };
+      const on = own.rec.branch_id;
+      return {
+        over,
+        says: `${on ? `“${branchNames.get(on)}” ` : ""}led to ${row.rec.title}`,
+        does: () => onLead(d.id, over),
+      };
+    }
     const to: Place =
       row.lane === 0
         ? { sort: "under", id: over }
@@ -600,7 +666,7 @@ function Canvas({
           : row.lane === 3
             ? { sort: "on", id: row.branch! }
             : { sort: "own" };
-    const from = rows.find((r) => r.rec.id === d.id)!.rec;
+    const from = own.rec;
     const same =
       to.sort === "under"
         ? from.parent_id === to.id
@@ -621,7 +687,7 @@ function Canvas({
   }
   const drop = drag ? dropAt(drag) : null;
 
-  const pointIn = (e: React.PointerEvent): Point => {
+  const pointIn = (e: { clientX: number; clientY: number }): Point => {
     const { left, top } = box.current!.getBoundingClientRect();
     return { x: e.clientX - left, y: e.clientY - top };
   };
@@ -637,19 +703,33 @@ function Canvas({
             let moving = false;
             el.setPointerCapture(e.pointerId);
             const scroller = el.closest(".overflow-y-auto");
-            const onMovePointer = (event: PointerEvent) => {
+            let last: PointerEvent | null = null;
+            let frame = 0;
+            const show = (event: PointerEvent) => {
               const { left, top, width } = box.current!.getBoundingClientRect();
-              const to = { x: event.clientX - left, y: event.clientY - top };
-              moving ||= Math.hypot(to.x - began.x, to.y - began.y) > 6;
-              if (!moving) return;
-              setDrag({ sort, id, from, to, width });
-              if (scroller) {
+              setDrag({ sort, id, from, to: { x: event.clientX - left, y: event.clientY - top }, width });
+            };
+            // Held near an edge, the graph keeps scrolling: a job can be a long way up.
+            const roll = () => {
+              if (scroller && last) {
                 const edge = scroller.getBoundingClientRect();
-                if (event.clientY < edge.top + 72) scroller.scrollBy(0, -10);
-                if (event.clientY > edge.bottom - 56) scroller.scrollBy(0, 10);
+                const by = last.clientY < edge.top + 72 ? -8 : last.clientY > edge.bottom - 56 ? 8 : 0;
+                const was = scroller.scrollTop;
+                if (by) scroller.scrollTop += by;
+                if (scroller.scrollTop !== was) show(last);
               }
+              frame = requestAnimationFrame(roll);
+            };
+            const onMovePointer = (event: PointerEvent) => {
+              const to = pointIn(event);
+              if (!moving && Math.hypot(to.x - began.x, to.y - began.y) <= 6) return;
+              if (!moving) frame = requestAnimationFrame(roll);
+              moving = true;
+              last = event;
+              show(event);
             };
             const end = (event: PointerEvent) => {
+              cancelAnimationFrame(frame);
               el.removeEventListener("pointermove", onMovePointer);
               el.removeEventListener("pointerup", end);
               el.removeEventListener("pointercancel", end);
@@ -658,10 +738,9 @@ function Canvas({
                 const to = { x: event.clientX - left, y: event.clientY - top };
                 dropAt({ sort, id, from, to, width })?.does?.();
                 // The click that follows a drag isn't a click.
-                el.addEventListener("click", (c) => (c.preventDefault(), c.stopPropagation()), {
-                  once: true,
-                  capture: true,
-                });
+                const stop = (click: Event) => (click.preventDefault(), click.stopPropagation());
+                el.addEventListener("click", stop, { once: true, capture: true });
+                setTimeout(() => el.removeEventListener("click", stop, { capture: true }), 50);
               }
               setDrag(null);
             };
@@ -746,7 +825,7 @@ function Canvas({
                 <span
                   aria-hidden
                   data-dot={rec.slug}
-                  title={still ? undefined : "Drag onto a job or a branch"}
+                  title={still ? undefined : "Drag onto the job it led to, the job it was built at, or a branch"}
                   onClick={() => onPick(isPicked ? null : { sort: "record", id: rec.id })}
                   {...handle("record", rec.id, { x, y })}
                   className={cn(
@@ -835,19 +914,26 @@ function RecordPanel({
   record,
   kinds,
   jobs,
+  after,
   branches,
   onMove,
+  onLead,
   onClose,
 }: {
   record: GraphRecord;
   kinds: Kind[];
   jobs: GraphRecord[];
+  /** The jobs it can have led to. */
+  after: GraphRecord[];
   branches: ExperienceBranch[];
   onMove: (to: Place) => void;
+  onLead: (into: string | null) => void;
   onClose: () => void;
 }) {
   const kind = kinds.find((k) => k.slug === record.kind);
   const place = record.parent_id ?? record.branch_id ?? "own";
+  const branch = branches.find((b) => b.id === record.branch_id);
+  const onCareerLine = kind?.career && place === "own";
   return (
     <div className="pb-5">
       <PanelHead onClose={onClose}>
@@ -895,6 +981,14 @@ function RecordPanel({
             </SelectContent>
           </Select>
         </Field>
+        {onCareerLine ? null : (
+          <LedTo
+            into={branch?.merged_into ?? null}
+            jobs={after}
+            hint={branch ? `All of “${branch.name}” merges there.` : "It starts a branch that merges there."}
+            onLead={onLead}
+          />
+        )}
         <Button asChild variant="outline" size="sm" className="justify-self-start">
           <Link href={`/admin/experience/${record.id}`}>
             <SquarePen /> Edit the record
@@ -905,9 +999,48 @@ function RecordPanel({
   );
 }
 
+/** The job something led to, where its line merges back into the career line. */
+function LedTo({
+  into,
+  jobs,
+  hint,
+  onLead,
+}: {
+  into: string | null;
+  jobs: GraphRecord[];
+  hint?: string;
+  onLead: (into: string | null) => void;
+}) {
+  return (
+    <Field label="Led to">
+      {jobs.length > 0 ? (
+        <Select value={into ?? "none"} onValueChange={(next) => onLead(next === "none" ? null : next)}>
+          <SelectTrigger className="w-full" aria-label="Led to">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">Nothing yet, it just stops</SelectItem>
+            {jobs.map((job) => (
+              <SelectItem key={job.id} value={job.id}>
+                {job.title}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
+      {hint || jobs.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {jobs.length > 0 ? hint : "Nothing yet. No job on the career line has started since."}
+        </p>
+      ) : null}
+    </Field>
+  );
+}
+
 function BranchPanel({
   branch,
   records,
+  after,
   career,
   onRename,
   onMerge,
@@ -918,6 +1051,8 @@ function BranchPanel({
 }: {
   branch: ExperienceBranch;
   records: GraphRecord[];
+  /** The jobs it can have led to. */
+  after: GraphRecord[];
   career: Set<string>;
   onRename: (name: string) => void;
   onMerge: (into: string | null) => void;
@@ -926,13 +1061,16 @@ function BranchPanel({
   onRemove: () => void;
   onClose: () => void;
 }) {
+  // A new branch is named next. Not on a phone, where the keyboard would cover the graph.
+  const nameBox = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    if (!isUnnamed(nameBox.current?.value ?? "") || !matchMedia("(pointer: fine)").matches) return;
+    // After the menu that made it has given the focus back.
+    const timer = setTimeout(() => nameBox.current?.select(), 50);
+    return () => clearTimeout(timer);
+  }, []);
   const byDate = (a: GraphRecord, b: GraphRecord) => sortKey(b.date).localeCompare(sortKey(a.date));
   const on = records.filter((r) => r.branch_id === branch.id).sort(byDate);
-  const jobs = records
-    .filter((r) => career.has(r.kind) && !r.parent_id && !r.branch_id && r.status !== "archived")
-    .sort(byDate);
-  // Only what started after everything on the branch can be what it led to.
-  const after = jobs.filter((job) => on.every((r) => sortKey(r.date) < sortKey(job.date)));
   const free = records
     .filter((r) => !r.parent_id && r.branch_id !== branch.id && !career.has(r.kind) && r.status !== "archived")
     .sort(byDate);
@@ -946,27 +1084,14 @@ function BranchPanel({
       <div className="mt-4 grid gap-4">
         <Field label="Name">
           <Input
+            ref={nameBox}
             value={branch.name}
             maxLength={40}
             onChange={(e) => onRename(e.target.value)}
-            onFocus={(e) => (branch.name.startsWith("new branch") ? e.target.select() : undefined)}
+            onFocus={(e) => (isUnnamed(branch.name) ? e.target.select() : undefined)}
           />
         </Field>
-        <Field label="Led to">
-          <Select value={branch.merged_into ?? "none"} onValueChange={(next) => onMerge(next === "none" ? null : next)}>
-            <SelectTrigger className="w-full" aria-label="Led to">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Nothing yet, it just stops</SelectItem>
-              {after.map((job) => (
-                <SelectItem key={job.id} value={job.id}>
-                  {job.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        <LedTo into={branch.merged_into} jobs={after} onLead={onMerge} />
         <Field label="On it" aside="dates decide the order">
           <div className="grid gap-1.5">
             {on.map((r) => (
