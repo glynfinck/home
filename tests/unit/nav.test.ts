@@ -81,7 +81,7 @@ describe("navItems", () => {
   const hrefs = (hasExperience: boolean) => navItems(hasExperience).map((item) => item.href);
 
   it("links to Experience only once a record is published", () => {
-    expect(hrefs(true)).toEqual(["/projects", "/blog", "/research", "/experience", "/about"]);
+    expect(hrefs(true)).toEqual(["/experience", "/projects", "/blog", "/research", "/about"]);
     expect(hrefs(false)).toEqual(["/projects", "/blog", "/research", "/about"]);
   });
 

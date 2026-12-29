@@ -5,10 +5,10 @@ export type NavItem = {
 
 /** Every section. What a page links to comes from `navItems`. */
 export const NAV_ITEMS: NavItem[] = [
+  { label: "Experience", href: "/experience" },
   { label: "Projects", href: "/projects" },
   { label: "Blog", href: "/blog" },
   { label: "Research", href: "/research" },
-  { label: "Experience", href: "/experience" },
   { label: "About", href: "/about" },
 ];
 
