@@ -4,6 +4,7 @@ import {
   NEW_RECORD,
   adminOrder,
   cleanStory,
+  branchesOf,
   connectionProblem,
   drawnBranches,
   graphBranches,
@@ -228,6 +229,16 @@ describe("how records connect", () => {
     expect(problem(all, [branch("tool")])).toMatch(/isn't on the career line/);
     expect(problem(having("course", { date: "2022-01" }))).toMatch(/isn't from before/);
     expect(problem(having("course", { date: "2021-12" }))).toBeNull();
+    // What sits under the course is on the branch too.
+    const notes = (date: string) => [...all, record("notes", { date, parent_id: "course" })];
+    expect(problem(notes("2023"))).toMatch(/“notes” .* isn't from before/);
+    expect(problem(notes("2017"))).toBeNull();
+  });
+
+  it("knows the branch of what sits under a record on one", () => {
+    const loop = [record("a", { parent_id: "z" }), record("z", { parent_id: "a" })];
+    const on = branchesOf([...all, record("notes", { parent_id: "course" }), record("lost", { parent_id: "gone" }), ...loop]);
+    expect(Object.fromEntries(on)).toEqual({ job: null, course: "b", tool: null, notes: "b", lost: null, a: null, z: null });
   });
 
   it("draws the branches with a record on the page, the one that started first first", () => {

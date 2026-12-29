@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/select";
 import { connectExperience } from "@/lib/actions/admin";
 import {
+  branchesOf,
   connectionProblem,
   drawnBranches,
   formatWhen,
@@ -121,6 +122,7 @@ export function ExperienceGraphEditor({
   /** The records as a graph has them, for the rules and the drawing. */
   const placedIn = (g: Graph) => records.map((r) => ({ ...r, ...g.places[r.id] }));
   const problem = (g: Graph) => connectionProblem(placedIn(g), g.branches, kinds);
+  const branchOn = branchesOf(placedIn(graph));
 
   function save() {
     const wrong = problem(graph);
@@ -210,7 +212,7 @@ export function ExperienceGraphEditor({
 
   /** Says which job something led to: its branch merges there, or a new one it starts. */
   function led(id: string, into: string | null): Graph {
-    const on = graph.places[id].branch_id;
+    const on = branchOn.get(id);
     if (on) return merged(on, into);
     const next = moved(id, { sort: "new" });
     const started = next.places[id].branch_id;
@@ -228,7 +230,7 @@ export function ExperienceGraphEditor({
     }
     change(next);
     // A branch it just started needs a name.
-    if (!graph.places[id].branch_id) setPicked({ sort: "branch", id: next.places[id].branch_id! });
+    if (!branchOn.get(id)) setPicked({ sort: "branch", id: next.places[id].branch_id! });
   }
 
   const record = picked?.sort === "record" ? records.find((r) => r.id === picked.id) : undefined;
@@ -237,8 +239,8 @@ export function ExperienceGraphEditor({
   );
   /** The jobs something can have led to: those that started after it, and after all on its branch. */
   const jobsAfter = (id: string) => {
-    const on = graph.places[id].branch_id;
-    const along = records.filter((r) => r.id === id || (on && graph.places[r.id].branch_id === on));
+    const on = branchOn.get(id);
+    const along = records.filter((r) => r.id === id || (on && branchOn.get(r.id) === on));
     return careerLine
       .filter((job) => along.every((r) => startsAfter(job, r)))
       .sort((a, b) => sortKey(b.date).localeCompare(sortKey(a.date)));
@@ -339,7 +341,9 @@ export function ExperienceGraphEditor({
                 record={{ ...record, ...graph.places[record.id] }}
                 kinds={kinds}
                 jobs={careerLine}
+                parent={records.find((r) => r.id === graph.places[record.id].parent_id)}
                 branches={graph.branches}
+                on={graph.branches.find((b) => b.id === branchOn.get(record.id))}
                 after={jobsAfter(record.id)}
                 onMove={(to) => move(record.id, to)}
                 onLead={(into) => lead(record.id, into)}
@@ -395,7 +399,7 @@ export function ExperienceGraphEditor({
                 <DetailSection title="Lines">
                   <div className="grid gap-2.5 text-sm">
                     {LANE_NAMES.map((name, lane) => (
-                      <span key={name} className="flex items-center gap-2.5">
+                      <span key={name} className="flex items-baseline gap-2.5">
                         <span
                           aria-hidden
                           className="size-2.5 rounded-full"
@@ -409,10 +413,10 @@ export function ExperienceGraphEditor({
                         key={b.id}
                         type="button"
                         onClick={() => setPicked({ sort: "branch", id: b.id })}
-                        className="flex items-center gap-2.5 text-left hover:text-brand"
+                        className="flex items-baseline gap-2.5 text-left hover:text-brand"
                       >
-                        <span aria-hidden className="size-2.5 rounded-full" style={{ background: b.color }} />
-                        {b.name}
+                        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: b.color }} />
+                        <span className="min-w-0 wrap-break-word">{b.name}</span>
                       </button>
                     ))}
                   </div>
@@ -498,7 +502,27 @@ function changesOf(from: Graph, to: Graph, records: GraphRecord[]): string[] {
 
 type Row = Placed<GraphRecord>;
 type Point = { x: number; y: number };
-type Drag = { sort: "record" | "branch"; id: string; from: Point; to: Point; width: number };
+type Drag = {
+  sort: "record" | "branch";
+  id: string;
+  from: Point;
+  to: Point;
+  width: number;
+  /** Under a finger, which hides what is below it. */
+  touch: boolean;
+};
+/** What letting go somewhere does, or why it can't. */
+type Drop = {
+  /** The row that stands for the place: a job, or a branch's newest record. */
+  over?: string;
+  /** In a word or two, on that row while something is dragged. */
+  label?: string;
+  says: string;
+  does?: () => void;
+  wrong?: boolean;
+};
+/** How far from a place, in rows, letting go still counts. */
+const REACH = 1.6;
 
 /**
  * Moves every point to its new place over a moment, so a change can be
@@ -581,6 +605,57 @@ function pathOf({ stops, merge, x }: Line, at: Map<string, Point>, home: number)
   return `${start}${points.map((p) => `L${p.x} ${p.y}`).join("")}C${last.x} ${last.y + 16} ${home} ${last.y + 12} ${home} ${last.y + ROW / 2}`;
 }
 
+/** The line being drawn: to the pointer, or to the place it has caught, and what letting go would do. */
+function DragLayer({
+  drag,
+  drop,
+  end,
+  hint,
+}: {
+  drag: Drag;
+  drop: Drop | null;
+  end: Point | null;
+  /** For where letting go does nothing. */
+  hint: string;
+}) {
+  const { from, to, width, touch } = drag;
+  const color = drop?.wrong ? "var(--destructive)" : end ? "var(--brand)" : "var(--foreground)";
+  const bow = 28;
+  const wide = Math.min(256, width - 16);
+  return (
+    <>
+      <svg aria-hidden className="pointer-events-none absolute inset-0 z-[3] size-full overflow-visible" fill="none">
+        <path
+          d={
+            end
+              ? `M${from.x} ${from.y}C${from.x + bow} ${from.y} ${end.x + bow} ${end.y} ${end.x} ${end.y}`
+              : `M${from.x} ${from.y}L${to.x} ${to.y}`
+          }
+          stroke={color}
+          strokeWidth="2"
+          strokeDasharray="4 4"
+        />
+        {end ? null : <circle cx={to.x} cy={to.y} r="5" fill={color} />}
+      </svg>
+      <p
+        role="status"
+        className={cn(
+          "pointer-events-none absolute z-[4] w-max rounded-md border bg-popover px-2.5 py-1.5 text-xs shadow-md",
+          drop?.wrong && "text-destructive",
+          touch && "-translate-y-full",
+        )}
+        style={{
+          maxWidth: wide,
+          left: Math.max(0, Math.min(to.x + 16, width - wide)),
+          top: touch ? to.y - 28 : to.y + 14,
+        }}
+      >
+        {drop?.says ?? hint}
+      </p>
+    </>
+  );
+}
+
 function Canvas({
   rows,
   colored,
@@ -632,59 +707,91 @@ function Canvas({
   const kindNames = new Map(kinds.map((k) => [k.slug, k.name.toLowerCase()]));
   const titles = new Map(rows.map((r) => [r.rec.id, r.rec.title]));
   const branchNames = new Map(colored.map((b) => [b.id, b.name]));
+  const careerKinds = new Set(kinds.filter((k) => k.career).map((k) => k.slug));
 
-  /** What letting go here would do, or why it can't. */
-  function dropAt(d: Drag): { over?: string; does?: () => void; says: string; wrong?: boolean } | null {
-    const row = rows[Math.floor(d.to.y / ROW)];
-    if (!row || d.to.y < 0) return null;
-    const over = row.rec.id;
+  /** What letting go on a row would do. */
+  function dropOn(d: Drag, row: Row): Drop | null {
     if (d.sort === "branch") {
       if (row.lane !== 0) return null;
+      const over = row.rec.id;
       const wrong = tryMerge(d.id, over);
-      return wrong
-        ? { over, says: wrong, wrong: true }
-        : { over, says: `led to ${row.rec.title}`, does: () => onMerge(d.id, over) };
+      if (wrong) return { over, says: wrong, wrong: true };
+      if (row.merges.some((l) => l.branch === d.id)) return { says: "already merges here" };
+      return { over, label: "merge here", says: `led to ${row.rec.title}`, does: () => onMerge(d.id, over) };
     }
-    if (over === d.id) return null;
+    if (row.rec.id === d.id) return null;
     const own = rows.find((r) => r.rec.id === d.id)!;
+    const from = own.rec;
+    // What was built at a job stands for the job.
+    let job = row;
+    while (job.lane === 1) job = rows.find((r) => r.rec.id === job.rec.parent_id)!;
     // Nothing is built at a job that hadn't started, so it must have led there.
-    if (row.lane === 0 && own.lane !== 0 && startsAfter(row.rec, own.rec)) {
+    if (job.lane === 0 && startsAfter(job.rec, from)) {
+      if (own.lane === 0) return { says: `${from.title} started first` };
+      const over = job.rec.id;
       const wrong = tryLead(d.id, over);
       if (wrong) return { over, says: wrong, wrong: true };
-      const on = own.rec.branch_id;
+      const on = own.branch;
+      if (on && job.merges.some((l) => l.branch === on)) return { says: "already merges here" };
       return {
         over,
-        says: `${on ? `“${branchNames.get(on)}” ` : ""}led to ${row.rec.title}`,
+        label: "merge here",
+        says: `${on ? `“${branchNames.get(on)}” ` : ""}led to ${job.rec.title}`,
         does: () => onLead(d.id, over),
       };
     }
-    const to: Place =
-      row.lane === 0
-        ? { sort: "under", id: over }
-        : row.lane === 1
-          ? { sort: "under", id: row.rec.parent_id! }
-          : row.lane === 3
-            ? { sort: "on", id: row.branch! }
-            : { sort: "own" };
-    const from = own.rec;
-    const same =
-      to.sort === "under"
-        ? from.parent_id === to.id
-        : to.sort === "on"
-          ? from.branch_id === to.id
-          : !from.parent_id && !from.branch_id;
-    // Its own branch, or what sits under it: nothing would change.
-    if (same || (to.sort === "under" && to.id === d.id)) return { says: "already here" };
-    const wrong = tryMove(d.id, to);
+    const isJob = careerKinds.has(from.kind);
+    if (row.lane === 3) {
+      const branch = row.branch!;
+      if (own.branch === branch) return { says: "already here" };
+      const over = rows.find((r) => r.branch === branch)!.rec.id;
+      const wrong = tryMove(d.id, { sort: "on", id: branch });
+      if (wrong) return { over, says: wrong, wrong: true };
+      const says = `on “${branchNames.get(branch)}”`;
+      return { over, label: "join", says, does: () => onMove(d.id, { sort: "on", id: branch }) };
+    }
+    if (row.lane === 2) {
+      // A job in nobody's time but its own would be on the career line.
+      if (isJob) return null;
+      if (own.lane === 2) return { says: "already here" };
+      const over = rows[rows.findLastIndex((r, n) => n <= rows.indexOf(row) && r.lane === 2 && !r.up)].rec.id;
+      return { over, label: "own time", says: "in my own time", does: () => onMove(d.id, { sort: "own" }) };
+    }
+    const over = row.lane === 0 ? row.rec.id : row.rec.parent_id!;
+    if (from.parent_id === over || over === d.id) return { says: "already here" };
+    const wrong = tryMove(d.id, { sort: "under", id: over });
     if (wrong) return { over, says: wrong, wrong: true };
-    const says =
-      to.sort === "under"
-        ? `under ${titles.get(to.id)}`
-        : to.sort === "on"
-          ? `on ${branchNames.get(to.id)}`
-          : "in my own time";
-    return { over, says, does: () => onMove(d.id, to) };
+    return {
+      over,
+      label: isJob ? "during this" : "built here",
+      says: `${isJob ? "" : "built "}during ${titles.get(over)}`,
+      does: () => onMove(d.id, { sort: "under", id: over }),
+    };
   }
+
+  /** Every place something could go, by the row that stands for it, to light up while it is dragged. */
+  function placesFor(d: Drag): Map<string, Drop> {
+    const places = new Map<string, Drop>();
+    for (const row of rows) {
+      const drop = dropOn(d, row);
+      if (drop?.does && !places.has(drop.over!)) places.set(drop.over!, drop);
+    }
+    return places;
+  }
+
+  /** What letting go here would do: on the row underneath, or else at the nearest place within reach. */
+  function dropAt(d: Drag): Drop | null {
+    const row = d.to.y >= 0 ? rows[Math.floor(d.to.y / ROW)] : undefined;
+    const here = row ? dropOn(d, row) : null;
+    // Still beside where it was: not a move yet.
+    if (here || Math.abs(d.to.y - d.from.y) < ROW / 2) return here;
+    const [nearest] = [...placesFor(d)]
+      .map(([id, drop]) => ({ drop, far: Math.abs(target.get(id)!.y - d.to.y) }))
+      .filter(({ far }) => far <= REACH * ROW)
+      .sort((a, b) => a.far - b.far);
+    return nearest?.drop ?? null;
+  }
+  const places = drag ? placesFor(drag) : null;
   const drop = drag ? dropAt(drag) : null;
 
   const pointIn = (e: { clientX: number; clientY: number }): Point => {
@@ -707,7 +814,8 @@ function Canvas({
             let frame = 0;
             const show = (event: PointerEvent) => {
               const { left, top, width } = box.current!.getBoundingClientRect();
-              setDrag({ sort, id, from, to: { x: event.clientX - left, y: event.clientY - top }, width });
+              const to = { x: event.clientX - left, y: event.clientY - top };
+              setDrag({ sort, id, from, to, width, touch: event.pointerType !== "mouse" });
             };
             // Held near an edge, the graph keeps scrolling: a job can be a long way up.
             const roll = () => {
@@ -736,7 +844,7 @@ function Canvas({
               if (moving && event.type === "pointerup") {
                 const { left, top, width } = box.current!.getBoundingClientRect();
                 const to = { x: event.clientX - left, y: event.clientY - top };
-                dropAt({ sort, id, from, to, width })?.does?.();
+                dropAt({ sort, id, from, to, width, touch: false })?.does?.();
                 // The click that follows a drag isn't a click.
                 const stop = (click: Event) => (click.preventDefault(), click.stopPropagation());
                 el.addEventListener("click", stop, { once: true, capture: true });
@@ -780,6 +888,8 @@ function Canvas({
             const isPicked = picked?.sort === "record" && picked.id === rec.id;
             const lit = isPicked || (picked?.sort === "branch" && picked.id === row.branch);
             const over = drop?.over === rec.id;
+            const place = places?.get(rec.id);
+            const isDragged = drag?.sort === "record" ? drag.id === rec.id : drag?.id === row.branch;
             return (
               <li
                 key={rec.id}
@@ -789,38 +899,80 @@ function Canvas({
               >
                 <button
                   type="button"
+                  aria-label={`${rec.title}, ${formatWhen(rec.date)}`}
                   aria-pressed={isPicked}
                   onClick={() => onPick(isPicked ? null : { sort: "record", id: rec.id })}
                   className={cn(
-                    "absolute inset-y-0.5 right-0 flex items-center gap-3 rounded-md px-2 text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring",
+                    "absolute inset-y-0.5 right-0 rounded-md outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring",
                     lit && "bg-muted/60",
-                    over && (drop.wrong ? "ring-2 ring-destructive/60" : "bg-brand/10 ring-2 ring-brand"),
-                    drag?.id === rec.id && "opacity-50",
+                    place && "bg-brand/5 ring-1 ring-brand/40 ring-inset",
+                    over && (drop.wrong ? "ring-2 ring-destructive/60 ring-inset" : "bg-brand/15 ring-2 ring-brand ring-inset"),
+                  )}
+                  style={{ left: rail.width - 6 }}
+                />
+                {/* Over its row's button, because a branch's name is a button too. */}
+                <div
+                  className={cn(
+                    "pointer-events-none absolute inset-y-0 right-0 z-[1] flex items-center gap-3 px-2 transition-opacity",
+                    isDragged ? "opacity-60" : drag && !place && !over && "opacity-35",
                   )}
                   style={{ left: rail.width - 6 }}
                 >
-                  <span className="min-w-0 flex-1">
-                    <span className={cn("block truncate text-sm", row.lane === 0 ? "font-semibold" : "font-medium")}>
-                      {rec.title}
-                      {rec.organisation ? (
-                        <span className="font-normal text-muted-foreground">, {rec.organisation}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className={cn("min-w-0 truncate text-sm", row.lane === 0 ? "font-semibold" : "font-medium")}>
+                        {rec.title}
+                        {rec.organisation ? (
+                          <span className="font-normal text-muted-foreground">, {rec.organisation}</span>
+                        ) : null}
+                      </p>
+                      {/* By the graph, which is where the eyes are while something is dragged. */}
+                      {place ? (
+                        <span
+                          className={cn(
+                            "-my-0.5 shrink-0 rounded-sm px-1.5 font-mono text-[11px]/5",
+                            over ? "bg-brand text-background" : "bg-brand/15 text-brand",
+                          )}
+                        >
+                          {place.label}
+                        </span>
                       ) : null}
-                    </span>
-                    <span className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-muted-foreground">
-                      <span className="shrink-0">{kindNames.get(rec.kind) ?? rec.kind}</span>
-                      {/* Holds the room its handle, below, is drawn over. */}
-                      {tip ? <span className="invisible min-w-0"><BranchName branch={on} oneLine /></span> : null}
+                    </div>
+                    <div className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                      {/* The branch's name keeps some room beside a long one. */}
+                      <span className="max-w-[45%] shrink-0 truncate">{kindNames.get(rec.kind) ?? rec.kind}</span>
+                      {tip ? (
+                        <button
+                          type="button"
+                          data-branch={on.name}
+                          title={still ? undefined : "Drag onto the job it led to"}
+                          aria-pressed={picked?.sort === "branch" && picked.id === on.id}
+                          onClick={() =>
+                            onPick(
+                              picked?.sort === "branch" && picked.id === on.id ? null : { sort: "branch", id: on.id },
+                            )
+                          }
+                          {...handle("branch", on.id, { x, y })}
+                          className={cn(
+                            // Easier to hit than it is tall.
+                            "pointer-events-auto relative min-w-0 touch-none rounded-sm outline-none before:absolute before:-inset-x-1 before:-inset-y-1.5 hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+                            still ? "" : drag ? "cursor-grabbing" : "cursor-grab",
+                          )}
+                        >
+                          <BranchName branch={on} oneLine />
+                        </button>
+                      ) : null}
                       {row.merges.map((l) => {
                         const from = colored.find((b) => b.id === l.branch);
                         return from ? <BranchName key={l.branch} branch={from} merged oneLine /> : null;
                       })}
-                    </span>
-                  </span>
+                    </div>
+                  </div>
                   {rec.status === "published" ? null : (
                     <StatusBadge status={rec.status} className="shrink-0 max-sm:hidden" />
                   )}
                   <span className="shrink-0 font-mono text-xs text-muted-foreground">{formatWhen(rec.date)}</span>
-                </button>
+                </div>
                 {/* The dot, with a finger's room around it. */}
                 <span
                   aria-hidden
@@ -836,61 +988,34 @@ function Canvas({
                 >
                   <span
                     className={cn(
-                      "size-3 rounded-full ring-4 ring-background transition-[scale] duration-150 [li:hover_&]:scale-125",
+                      "size-3 rounded-full ring-4 ring-background transition-[scale] duration-150",
+                      // It is a handle: under the pointer it shows its ring, as a place to drop does.
+                      !still && !drag && "[li:hover_&]:scale-125 [[data-dot]:hover>&]:outline-2 [[data-dot]:hover>&]:outline-offset-2 [[data-dot]:hover>&]:outline-foreground",
                       isPicked && "outline-2 outline-offset-2 outline-foreground",
+                      place && "outline-2 outline-offset-2 outline-brand/60",
+                      over && !drop.wrong && "scale-125 outline-2 outline-offset-2 outline-brand",
                     )}
                     style={{ background: colors.row(row) }}
                   />
                 </span>
-                {tip ? (
-                  <button
-                    type="button"
-                    data-branch={on.name}
-                    title={still ? undefined : "Drag onto the job it led to"}
-                    aria-pressed={picked?.sort === "branch" && picked.id === on.id}
-                    onClick={() =>
-                      onPick(picked?.sort === "branch" && picked.id === on.id ? null : { sort: "branch", id: on.id })
-                    }
-                    {...handle("branch", on.id, { x, y })}
-                    className={cn(
-                      "absolute bottom-0.5 z-[2] max-w-[55%] touch-none rounded-sm py-1 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
-                      still ? "" : drag ? "cursor-grabbing" : "cursor-grab",
-                    )}
-                    style={{
-                      left: `calc(${rail.width + 10}px + ${(kindNames.get(rec.kind) ?? rec.kind).length} * 6.6px)`,
-                    }}
-                  >
-                    <BranchName branch={on} oneLine />
-                  </button>
-                ) : null}
               </li>
             );
           })}
         </ul>
 
         {drag ? (
-          <>
-            <svg aria-hidden className="pointer-events-none absolute inset-0 z-[3] size-full overflow-visible" fill="none">
-              <path
-                d={`M${drag.from.x} ${drag.from.y}L${drag.to.x} ${drag.to.y}`}
-                stroke={drop?.wrong ? "var(--destructive)" : "var(--foreground)"}
-                strokeWidth="2"
-                strokeDasharray="4 4"
-              />
-              <circle cx={drag.to.x} cy={drag.to.y} r="6" fill={drop?.wrong ? "var(--destructive)" : "var(--foreground)"} />
-            </svg>
-            <p
-              role="status"
-              className={cn(
-                "pointer-events-none absolute z-[4] max-w-64 rounded-md border bg-popover px-2.5 py-1.5 text-xs shadow-md",
-                drop?.wrong && "text-destructive",
-              )}
-              style={{ left: Math.min(drag.to.x + 16, drag.width - 200), top: drag.to.y + 14 }}
-            >
-              {drop?.says ??
-                (drag.sort === "branch" ? "Drop it on the job it led to" : "Drop it on a job or a branch")}
-            </p>
-          </>
+          <DragLayer
+            drag={drag}
+            drop={drop}
+            end={drop?.does ? at.get(drop.over!)! : null}
+            hint={
+              places!.size > 0
+                ? "Drop it on a lit row"
+                : drag.sort === "branch"
+                  ? "No other job on the career line has started since"
+                  : "There is nowhere else to put it"
+            }
+          />
         ) : null}
       </div>
     </div>
@@ -914,8 +1039,10 @@ function RecordPanel({
   record,
   kinds,
   jobs,
+  parent,
   after,
   branches,
+  on: branch,
   onMove,
   onLead,
   onClose,
@@ -923,16 +1050,20 @@ function RecordPanel({
   record: GraphRecord;
   kinds: Kind[];
   jobs: GraphRecord[];
+  /** What it sits under, which need not be a job. */
+  parent?: GraphRecord;
   /** The jobs it can have led to. */
   after: GraphRecord[];
   branches: ExperienceBranch[];
+  /** The branch it is on, by itself or through what it sits under. */
+  on?: ExperienceBranch;
   onMove: (to: Place) => void;
   onLead: (into: string | null) => void;
   onClose: () => void;
 }) {
   const kind = kinds.find((k) => k.slug === record.kind);
   const place = record.parent_id ?? record.branch_id ?? "own";
-  const branch = branches.find((b) => b.id === record.branch_id);
+  const under = parent && !jobs.some((job) => job.id === parent.id) ? [parent, ...jobs] : jobs;
   const onCareerLine = kind?.career && place === "own";
   return (
     <div className="pb-5">
@@ -942,7 +1073,7 @@ function RecordPanel({
           {kind?.name.toLowerCase()} · {kind?.career ? "started" : "finished"} {formatWhen(record.date)}
         </p>
       </PanelHead>
-      <div className="mt-4 grid gap-4">
+      <div className="mt-4 grid grid-cols-1 gap-4">
         <Field label="Where it sits">
           <Select
             value={place}
@@ -961,7 +1092,7 @@ function RecordPanel({
               <SelectItem value="own">{kind?.career ? "On the career line" : "In my own time"}</SelectItem>
               <SelectGroup>
                 <SelectLabel>Under</SelectLabel>
-                {jobs
+                {under
                   .filter((job) => job.id !== record.id)
                   .map((job) => (
                     <SelectItem key={job.id} value={job.id}>
@@ -1081,7 +1212,7 @@ function BranchPanel({
           <GitMerge aria-hidden className="size-4 text-muted-foreground" /> Branch
         </p>
       </PanelHead>
-      <div className="mt-4 grid gap-4">
+      <div className="mt-4 grid grid-cols-1 gap-4">
         <Field label="Name">
           <Input
             ref={nameBox}
@@ -1093,11 +1224,11 @@ function BranchPanel({
         </Field>
         <LedTo into={branch.merged_into} jobs={after} onLead={onMerge} />
         <Field label="On it" aside="dates decide the order">
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             {on.map((r) => (
               <span key={r.id} className="flex items-center gap-2 text-sm">
                 <span className="min-w-0 flex-1 truncate">{r.title}</span>
-                <span className="font-mono text-xs text-muted-foreground">{formatWhen(r.date)}</span>
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">{formatWhen(r.date)}</span>
                 <Button
                   variant="ghost"
                   size="icon-sm"

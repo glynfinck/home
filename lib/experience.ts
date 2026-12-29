@@ -115,6 +115,24 @@ export function drawnBranches(rows: Placed<unknown>[], branches: GraphBranch[]):
 /** What `connectionProblem` needs to know of a record. */
 type Connected = Pick<ExperienceRecord, "id" | "title" | "kind" | "date" | "parent_id" | "branch_id">;
 
+/** The branch each record is on, by itself or through what it sits under. */
+export function branchesOf(
+  records: Pick<ExperienceRecord, "id" | "parent_id" | "branch_id">[],
+): Map<string, string | null> {
+  const byId = new Map(records.map((r) => [r.id, r]));
+  return new Map(
+    records.map((r) => {
+      const seen = new Set<string>();
+      let at = r;
+      while (!at.branch_id && at.parent_id && !seen.has(at.id)) {
+        seen.add(at.id);
+        at = byId.get(at.parent_id) ?? { ...at, parent_id: null };
+      }
+      return [r.id, at.branch_id];
+    }),
+  );
+}
+
 /**
  * What is wrong with how the records connect, in words, or null. The graph
  * would draw any of these somehow, by leaving a record or a merge out, so
@@ -154,6 +172,7 @@ export function connectionProblem(
   const twice = branches.find((b, i) => names.indexOf(b.name.toLowerCase()) !== i);
   if (twice) return `There are two branches called “${twice.name}”`;
 
+  const on = branchesOf(records);
   for (const branch of branches) {
     if (!branch.merged_into) continue;
     const job = byId.get(branch.merged_into);
@@ -161,7 +180,7 @@ export function connectionProblem(
     if (!career.has(job.kind) || job.parent_id || job.branch_id) {
       return `“${job.title}” isn't on the career line, so “${branch.name}” can't merge into it`;
     }
-    const late = records.find((r) => r.branch_id === branch.id && sortKey(r.date) >= sortKey(job.date));
+    const late = records.find((r) => on.get(r.id) === branch.id && sortKey(r.date) >= sortKey(job.date));
     if (late) {
       return `“${late.title}” (${formatWhen(late.date)}) isn't from before “${job.title}” (${formatWhen(job.date)}), so “${branch.name}” can't merge there`;
     }

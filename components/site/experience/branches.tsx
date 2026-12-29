@@ -29,9 +29,9 @@ function Legend({
   return (
     <p className="mb-4 flex flex-wrap gap-x-6 gap-y-2 font-mono text-xs text-muted-foreground">
       {lines.map(({ name, color }) => (
-        <span key={name} className="flex items-center gap-2">
-          <span aria-hidden className="size-2.5 rounded-full" style={{ background: color }} />
-          {name}
+        <span key={name} className="flex min-w-0 items-baseline gap-2">
+          <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: color }} />
+          <span className="min-w-0 wrap-break-word">{name}</span>
         </span>
       ))}
       <span aria-hidden className="flex items-center gap-2 md:ml-auto">

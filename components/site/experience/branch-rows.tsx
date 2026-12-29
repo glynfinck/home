@@ -46,7 +46,7 @@ export const LANE_COLOR: Record<Exclude<Lane, 3>, string> = {
   2: "var(--foreground)",
 };
 /** Named branches take these in turn. Each says its name, so colour isn't all there is. */
-const BRANCH_COLORS = ["var(--series-3)", "var(--series-2)"];
+const BRANCH_COLORS = ["var(--series-3)", "var(--series-2)", "var(--series-4)", "var(--series-5)"];
 
 export type Branch = GraphBranch & { color: string };
 export const withColors = (branches: GraphBranch[]): Branch[] =>
@@ -174,7 +174,8 @@ export function BranchName({
         style={{ color: branch.color }}
       />
       <span className={cn("min-w-0", oneLine ? "truncate" : "wrap-break-word")}>
-        {merged ? "merged " : ""}
+        {/* A narrow row has the room for the name only, and the icon says it. */}
+        {merged ? <span className={cn(oneLine && "max-sm:sr-only")}>merged </span> : null}
         {branch.name}
       </span>
     </span>
@@ -367,7 +368,7 @@ function RecordRow({
           <span className="md:flex md:flex-wrap md:items-baseline md:gap-x-3">
             <span
               className={cn(
-                "block leading-snug group-hover:text-brand",
+                "block leading-snug wrap-anywhere group-hover:text-brand",
                 lane === 0 ? "font-semibold" : "font-medium",
               )}
             >
@@ -383,15 +384,18 @@ function RecordRow({
           </span>
           <span className="hidden text-sm text-muted-foreground md:block">{row.summary}</span>
         </span>
-        <span className={cn("hidden gap-1.5", !preview && "lg:flex")}>
+        {/* Level with the dot, however tall the words make the row. */}
+        <span className={cn("hidden h-11 items-center gap-1.5 self-start", !preview && "lg:flex")}>
           {row.stack.slice(0, ROW_STACK).map((tag) => (
             <StackBadge key={tag} tag={tag} tagIcons={tagIcons} />
           ))}
         </span>
-        <span className="shrink-0 text-right font-mono text-xs text-muted-foreground md:w-20">
+        <span className="flex h-11 shrink-0 items-center justify-end self-start font-mono text-xs text-muted-foreground md:w-20">
           {formatWhen(row.date)}
         </span>
-        <Tick on={row.links.length > 0} />
+        <span className="flex h-11 shrink-0 items-center self-start">
+          <Tick on={row.links.length > 0} />
+        </span>
       </summary>
       <Story row={row} tagIcons={tagIcons} preview={preview} {...around} />
     </details>
