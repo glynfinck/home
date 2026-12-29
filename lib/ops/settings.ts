@@ -5,7 +5,9 @@ import { z } from "zod";
 import { adminGetSettings } from "@/lib/data/admin";
 import { CACHE_TAGS } from "@/lib/data/settings";
 import {
+  chatSettingsSchema,
   profileSettingsSchema,
+  readChatSettings,
   seoSettingsSchema,
   socialLinkSchema,
   socialLinksSchema,
@@ -27,7 +29,7 @@ function patchOf<S extends z.ZodObject>(schema: S) {
 export const getSettings = defineOp({
   name: "get_settings",
   about:
-    "Read the site settings: profile (name, headline, bio, the About page's MDX body, location, time zone, email, resume URL, whoami facts and timeline), social_links and seo",
+    "Read the site settings: profile (name, headline, bio, the About page's MDX body, location, time zone, email, resume URL, whoami facts and timeline), social_links, seo and chat (who the visitor chat is open to, its model and its limits)",
   effect: "read",
   permission: "admin:read",
   input: z.object({}),
@@ -38,6 +40,7 @@ export const getSettings = defineOp({
         profile: profileSettingsSchema.parse(raw.profile ?? {}),
         social_links: socialLinksSchema.parse(raw.social_links ?? []),
         seo: seoSettingsSchema.parse(raw.seo ?? {}),
+        chat: readChatSettings(raw.chat),
       },
     };
   },
@@ -46,7 +49,7 @@ export const getSettings = defineOp({
 export const saveSettings = defineOp({
   name: "save_settings",
   about:
-    "Change site settings. profile and seo take only the fields that change (profile.about is the About page in MDX, whose <Milestone when=\"Sep 2017\">…</Milestone> tags are its timeline; facts are replaced whole; timeline is an older list, shown only when the text has no milestones); social_links replaces the whole list",
+    "Change site settings. profile, seo and chat take only the fields that change (profile.about is the About page in MDX, whose <Milestone when=\"Sep 2017\">…</Milestone> tags are its timeline; facts are replaced whole; timeline is an older list, shown only when the text has no milestones); social_links replaces the whole list; chat.open is off, me (only the admin) or everyone",
   effect: "write",
   permission: "settings:write",
   input: z
@@ -56,8 +59,9 @@ export const saveSettings = defineOp({
       // empty list (socialLinksSchema defaults to []).
       social_links: z.array(socialLinkSchema).optional(),
       seo: patchOf(seoSettingsSchema).optional(),
+      chat: patchOf(chatSettingsSchema).optional(),
     })
-    .refine((v) => v.profile || v.social_links || v.seo, "Give profile, social_links or seo"),
+    .refine((v) => v.profile || v.social_links || v.seo || v.chat, "Give profile, social_links, seo or chat"),
   run: async ({ supabase }, input) => {
     const raw = await adminGetSettings(supabase);
     const rows: { key: string; value: Json }[] = [];
@@ -73,6 +77,10 @@ export const saveSettings = defineOp({
     if (input.seo) {
       const current = (raw.seo ?? {}) as Record<string, unknown>;
       rows.push({ key: "seo", value: check(seoSettingsSchema, { ...current, ...input.seo }) as Json });
+    }
+    if (input.chat) {
+      const current = (raw.chat ?? {}) as Record<string, unknown>;
+      rows.push({ key: "chat", value: check(chatSettingsSchema, { ...current, ...input.chat }) as Json });
     }
     if (input.social_links) {
       rows.push({ key: "social_links", value: check(socialLinksSchema, input.social_links) as Json });

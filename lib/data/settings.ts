@@ -4,8 +4,10 @@ import { contentDb } from "@/lib/supabase/content";
 import { safeRead } from "@/lib/data/util";
 import {
   profileSettingsSchema,
+  readChatSettings,
   seoSettingsSchema,
   socialLinksSchema,
+  type ChatSettings,
   type ProfileSettings,
   type SeoSettings,
   type SocialLink,
@@ -75,4 +77,12 @@ export async function getSeoSettings(): Promise<SeoSettings> {
   const settings = await getRawSettings();
   const parsed = seoSettingsSchema.safeParse(settings.seo ?? {});
   return parsed.success ? parsed.data : seoSettingsSchema.parse({});
+}
+
+/**
+ * For drawing the chat's button. Whether a question is answered is decided on
+ * the setting as it is that moment (lib/chat/limits.ts), not on this copy.
+ */
+export async function getChatSettings(): Promise<ChatSettings> {
+  return readChatSettings((await getRawSettings()).chat);
 }

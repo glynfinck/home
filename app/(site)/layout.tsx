@@ -1,26 +1,37 @@
+import { Chat } from "@/components/site/chat/chat";
 import { CommandPalette } from "@/components/site/command-palette";
 import { Footer } from "@/components/site/footer";
 import { ImageLightbox } from "@/components/site/image-lightbox";
 import { Navbar } from "@/components/site/navbar";
 import { VisitBeacon } from "@/components/site/visit-beacon";
 import { getNavItems } from "@/lib/data/experience";
-import { getProfileSettings, getSocialLinks } from "@/lib/data/settings";
+import { getChatSettings, getProfileSettings, getSocialLinks } from "@/lib/data/settings";
+import { CHAT_MODELS } from "@/lib/settings";
 
 export default async function SiteLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [profile, socialLinks, nav] = await Promise.all([
+  const [profile, socialLinks, nav, chat] = await Promise.all([
     getProfileSettings(),
     getSocialLinks(),
     getNavItems(),
+    getChatSettings(),
   ]);
 
   return (
     <>
       <Navbar items={nav} />
       <main className="flex-1">{children}</main>
+      {chat.open === "off" ? null : (
+        <Chat
+          open={chat.open}
+          model={CHAT_MODELS[chat.model].name}
+          maxLength={chat.question_length}
+          protect={Boolean(process.env.VERCEL)}
+        />
+      )}
       <Footer
         name={profile.name}
         socialLinks={socialLinks}

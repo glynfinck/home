@@ -58,7 +58,7 @@ export function searchLibrary(library: Source[], query: string): Found[] {
     .map((source) => {
       const places: [Set<string>, number][] = [
         [new Set(wordsOf(source.title)), 5],
-        [new Set(source.words.flatMap(wordsOf)), 4],
+        [new Set([...source.stack, ...source.words].flatMap(wordsOf)), 4],
         [new Set(wordsOf(source.line)), 3],
         [new Set(wordsOf(source.text)), 1],
       ];

@@ -4,5 +4,10 @@
     "deploymentEnabled": {
       "main": false
     }
+  },
+  "functions": {
+    "app/api/chat/route.ts": {
+      "supportsCancellation": true
+    }
   }
 }

@@ -66,8 +66,41 @@ export const seoSettingsSchema = z.object({
 });
 export type SeoSettings = z.infer<typeof seoSettingsSchema>;
 
+/** The models the chat can use, with what they cost in dollars per million tokens. */
+export const CHAT_MODELS = {
+  "anthropic/claude-sonnet-5.6": { name: "Sonnet 5.6", read: 2, cacheRead: 0.1, cacheWrite: 2.5, write: 10 },
+  "anthropic/claude-haiku-5.5": { name: "Haiku 5.5", read: 0.1, cacheRead: 0.01, cacheWrite: 0.125, write: 0.5 },
+} as const;
+export type ChatModel = keyof typeof CHAT_MODELS;
+
+const dollars = (name: string, min: number, max: number) =>
+  z.number().min(min, `${name} must be at least ${min}`).max(max, `${name} can be ${max} at most`);
+const limit = (name: string, min: number, max: number) => dollars(name, min, max).int(`${name} must be a whole number`);
+
+/** The visitor chat: who it is open to, and what stops anyone running up its bill. */
+export const chatSettingsSchema = z.object({
+  /** `me` is for trying it: only the admin sees it, or gets an answer. */
+  open: z.enum(["off", "me", "everyone"]).default("me"),
+  model: z.enum(Object.keys(CHAT_MODELS) as [ChatModel, ...ChatModel[]]).default("anthropic/claude-sonnet-5.6"),
+  question_length: limit("The longest question", 100, 2000).default(500),
+  per_conversation: limit("One conversation", 1, 50).default(15),
+  per_person: limit("One visitor's day", 1, 200).default(20),
+  per_day: limit("Everyone's day", 1, 2000).default(100),
+  /** Dollars a day, and over the last 30 days. */
+  day_spend: dollars("Spend in a day", 0.2, 50).default(2),
+  month_spend: dollars("Spend in a month", 0.2, 500).default(20),
+});
+export type ChatSettings = z.infer<typeof chatSettingsSchema>;
+
+/** Settings nobody can read right are not a reason to open the chat. */
+export function readChatSettings(value: unknown): ChatSettings {
+  const parsed = chatSettingsSchema.safeParse(value ?? {});
+  return parsed.success ? parsed.data : chatSettingsSchema.parse({ open: "off" });
+}
+
 export const SETTINGS_KEYS = {
   profile: profileSettingsSchema,
   social_links: socialLinksSchema,
   seo: seoSettingsSchema,
+  chat: chatSettingsSchema,
 } as const;

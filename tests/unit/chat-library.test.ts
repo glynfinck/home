@@ -50,6 +50,7 @@ const source = (id: string, over: Partial<Source> = {}): Source => ({
   kind: "record",
   title: id,
   line: "",
+  stack: [],
   words: [],
   text: "",
   ...over,

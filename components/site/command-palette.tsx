@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Command as CommandPrimitive } from "cmdk";
+import { Command as CommandPrimitive, defaultFilter } from "cmdk";
 import { useTheme } from "next-themes";
 import {
   ArrowUpRight,
@@ -15,8 +15,10 @@ import {
   Newspaper,
   Rss,
   Sun,
+  Terminal,
 } from "lucide-react";
 
+import { openChat, useChatIsHere } from "@/components/site/chat/open-chat";
 import {
   Command,
   CommandDialog,
@@ -38,6 +40,13 @@ const GROUP_ICON = {
   Experience: GitCommitVertical,
   Tags: Hash,
 } as const;
+
+/** The row that takes what was typed to the chat. */
+const ASK = "ask the chat a question ai";
+
+/** cmdk's own ranking, with the chat after everything it finds and there when it finds nothing. */
+const rank = (value: string, search: string, keywords?: string[]) =>
+  Math.max(defaultFilter(value, search, keywords), value === ASK ? 0.0001 : 0);
 
 /**
  * Terminal-styled command palette (⌘K / Ctrl K).
@@ -68,6 +77,7 @@ export function CommandPalette({
   const [copied, setCopied] = useState(false);
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
+  const canAsk = useChatIsHere();
 
   // On phones the keyboard covers the bottom of a dialog sized in viewport
   // units; see the hook. (Touch scrolling of the results under the dialog's
@@ -163,6 +173,7 @@ export function CommandPalette({
         // The site's own scorer would fight cmdk's; let cmdk rank and only
         // filter out the path-mode case, where the query is a URL not a term.
         shouldFilter={!pathMode}
+        filter={rank}
         className="min-h-0 rounded-xl bg-popover"
       >
         {/* 16px on phones: iOS zooms the page into any field set smaller. */}
@@ -285,6 +296,17 @@ export function CommandPalette({
                   RSS feed
                 </CommandItem>
               </CommandGroup>
+
+              {/* After the search is in, or it would be the first thing found and
+                  stay the one picked. */}
+              {canAsk && !loading ? (
+                <CommandGroup heading="Ask">
+                  <CommandItem value={ASK} onSelect={() => run(() => openChat(query))}>
+                    <Terminal className="text-brand" />
+                    <span className="truncate">{query ? `Ask glyn.dev “${query}”` : "Ask glyn.dev"}</span>
+                  </CommandItem>
+                </CommandGroup>
+              ) : null}
             </>
           ) : null}
         </CommandList>

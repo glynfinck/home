@@ -43,6 +43,9 @@ Supabase (Postgres + Auth + Storage) · Vercel
   Both are edited at `/admin/datasets` and `/admin/charts`, so publishing a
   figure needs no redeploy. Articles use `<Chart slug="…" />` and
   `<Table slug="…" />`. See [Figures](#figures) below.
+- **Visitor chat** — an AI that answers questions about Glyn's work from the
+  published pages, with limits on what it can cost. See
+  [The visitor chat](#the-visitor-chat) below.
 
 ## Local development
 
@@ -146,6 +149,44 @@ they use the formatters in `lib/chart.ts`.
 `supabase/seeds/figures.sql` is the initial load for a fresh database (applied
 by `supabase db reset` after `seed.sql`). After that, figures are edited at
 `/admin`, so the database moves ahead of that file.
+
+## The visitor chat
+
+The green button on every public page opens a window that answers questions
+about Glyn's work. `/admin/settings?tab=chat` says who it is open to (nobody,
+only the admin, everyone), which model answers, and every limit below. Closing
+it there works from the next question.
+
+**What it can see.** Only `lib/chat/library.ts`: published records, projects,
+posts, papers and the About page, read with the same readers the pages use. It
+has two lookups, `search` and `read`, and nothing that writes. The model never
+writes a link or a card: it names a record's id on a line of its own
+(`::entry experience/jonz`), `lib/chat/pieces.ts` drops any it hasn't looked
+at, and the window draws the card from published data.
+
+**What stops someone running up the bill.** In order, before the AI is called:
+
+| Check | Where | Default |
+| --- | --- | --- |
+| Requests a minute from one address | Vercel Firewall rule on `/api/chat` | 10 |
+| Size of the request, and it comes from this site | `app/api/chat/route.ts` | 10 kB |
+| Whether the chat is open | settings | only the admin |
+| Length of the question | settings | 500 characters |
+| Captcha nobody sees, on every question | Vercel BotID, `looksLikeABot` | on, in production |
+| Questions in one conversation, from one visitor a day, from everyone a day | `ask_chat` in Postgres | 15, 20, 100 |
+| Dollars a day, and in 30 days | `ask_chat` in Postgres | 2, 20 |
+
+One answer gets 3 lookups, 40,000 tokens to read and 2,000 to write. Its most
+expensive outcome is held back from the day's money before it starts and
+swapped for the real cost after. Any check that can't run is a refusal. A
+budget on the AI Gateway is a second lock on the same door.
+
+`chat_questions` keeps each question and answer for 30 days. An address is
+only kept as a scrambled id that changes every day (`askerId`).
+
+**Without a key.** Off Vercel and with no `AI_GATEWAY_API_KEY`, a stand-in
+answers from the same lookups for free, which is what the tests use. On Vercel
+the gateway signs in by itself.
 
 ## Tests
 
@@ -277,7 +318,7 @@ One list, `lib/permissions.ts`, says what each kind of visitor may do. Every ope
 | `approvals:write` |  |  |  |  | ✓ | Let an app in, and approve the deletes it asks for |
 
 - **visitor**: anyone, not signed in. **reader**: signed in, to comment. **admin**: Glyn, on glyn.dev.
-- **chat**: the AI visitors will be able to ask questions. It reads what is published and changes nothing, whoever is asking it. Its reads are `lib/chat`, built on the readers the public pages use and kept apart from the admin's operations; `tests/integration/chat.test.ts` plants drafts and fails if it can find one.
+- **chat**: the AI visitors ask questions ([The visitor chat](#the-visitor-chat)). It reads what is published and changes nothing, whoever is asking it. Its reads are `lib/chat`, built on the readers the public pages use and kept apart from the admin's operations; `tests/integration/chat.test.ts` plants drafts and fails if it can find one.
 - **connector**: Claude, or another app, at `/mcp`. It acts for the admin, so only the admin can connect one, but a delete waits until the admin approves it on glyn.dev.
 
 The database keeps no copy, because it gives a browser nothing at all (API only, above): the app is the only way in.
@@ -302,6 +343,7 @@ app/admin/           gated dashboard (CRUD, uploads, moderation, settings)
 app/api/download/    signed-URL PDF downloads (+ logging)
 app/api/comments/    a post's comment thread, as the reader may see it
 app/api/views/       post view counter
+app/api/chat/        the visitor chat, and the records its cards are drawn from
 app/api/revalidate/  cache webhook (Studio edits)
 lib/supabase/        server/browser/proxy/service-role clients
 lib/data/            cached data layer (unstable_cache + tags)

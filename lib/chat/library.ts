@@ -1,11 +1,12 @@
 import "server-only";
 
+import { idOf, type Catalogue } from "@/lib/chat/catalogue";
 import { plainText } from "@/lib/chat/plain";
 import { getPublishedExperience } from "@/lib/data/experience";
 import { getPostBySlug, getPublishedPosts } from "@/lib/data/posts";
 import { getPublishedProjects } from "@/lib/data/projects";
 import { getPublishedPapers } from "@/lib/data/research";
-import { getProfileSettings } from "@/lib/data/settings";
+import { getProfileSettings, getSocialLinks } from "@/lib/data/settings";
 import { formatWhen, type ExperienceRow } from "@/lib/experience";
 
 /**
@@ -24,7 +25,9 @@ export type Source = {
   title: string;
   /** One line that says what it is. */
   line: string;
-  /** What else people would call it: technologies, topics, keywords. */
+  /** The technologies in it, by the names the site uses. */
+  stack: string[];
+  /** What else people would call it: topics and keywords. */
   words: string[];
   /** All of it, in plain text. */
   text: string;
@@ -68,12 +71,10 @@ export function recordText(row: ExperienceRow, rows: ExperienceRow[], branch?: s
     proof.length > 0
       ? `Proof: a visitor can check it (${proof.join(", ")})`
       : "Proof: Glyn's own account. Nothing outside the site backs it up",
-    row.pages.length > 0 && `More on the site: ${row.pages.map((p) => sourceId(p.href)).join(", ")}`,
+    row.pages.length > 0 && `More on the site: ${row.pages.map((p) => idOf(p.href)).join(", ")}`,
   );
 }
 
-/** `/projects/jonz` → `projects/jonz`, the id its page is read by. */
-const sourceId = (href: string) => href.replace(/^\//, "");
 
 /** Every published record and page. Empty only when the site itself can't be read. */
 export async function getLibrary(): Promise<Source[]> {
@@ -94,7 +95,8 @@ export async function getLibrary(): Promise<Source[]> {
       kind: "record" as const,
       title: rec.organisation ? `${rec.title}, ${rec.organisation}` : rec.title,
       line: rec.summary,
-      words: unique([...rec.stack, ...(experience.words[rec.slug] ?? [])]),
+      stack: rec.stack,
+      words: unique(experience.words[rec.slug] ?? []),
       text: recordText(rec, rows, branch ? branches.get(branch) : undefined),
     })),
     ...projects.map((p) => ({
@@ -102,7 +104,8 @@ export async function getLibrary(): Promise<Source[]> {
       kind: "project" as const,
       title: p.title,
       line: p.summary ?? "",
-      words: unique([...p.tech_stack, ...p.topics]),
+      stack: p.tech_stack,
+      words: unique(p.topics),
       text: pageText(p.title, p.summary, p.content),
     })),
     ...papers.map((p) => ({
@@ -110,6 +113,7 @@ export async function getLibrary(): Promise<Source[]> {
       kind: "paper" as const,
       title: p.title,
       line: p.abstract ?? "",
+      stack: [],
       words: unique(p.topics),
       text: pageText(p.title, p.abstract, p.content),
     })),
@@ -121,7 +125,8 @@ export async function getLibrary(): Promise<Source[]> {
               kind: "post" as const,
               title: p.title,
               line: p.excerpt ?? "",
-              words: unique([...p.tags, ...p.tech_stack]),
+              stack: p.tech_stack,
+              words: unique(p.tags),
               text: pageText(p.title, p.excerpt, p.content),
             },
           ]
@@ -132,7 +137,7 @@ export async function getLibrary(): Promise<Source[]> {
 
   const about = plainText(profile.about || profile.bio);
   return about
-    ? [...sources, { id: "about", kind: "page", title: `About ${profile.name}`, line: profile.headline, words: [], text: cut(about) }]
+    ? [...sources, { id: "about", kind: "page", title: `About ${profile.name}`, line: profile.headline, stack: [], words: [], text: cut(about) }]
     : sources;
 }
 
@@ -141,6 +146,56 @@ export const libraryIndex = (library: Source[]): string =>
   library
     .map((s) => {
       const line = s.line.length > 220 ? `${s.line.slice(0, 220).trimEnd()}…` : s.line;
-      return `${s.id} | ${s.title} | ${line}${s.words.length > 0 ? ` | ${s.words.join(", ")}` : ""}`;
+      const words = unique([...s.stack, ...s.words]);
+      return `${s.id} | ${s.title} | ${line}${words.length > 0 ? ` | ${words.join(", ")}` : ""}`;
     })
     .join("\n");
+
+/**
+ * What the window draws its cards from, and all that its commands need: the
+ * same rows and pages a visitor can open on the site. It goes to the browser
+ * (app/api/chat/catalogue), so it holds nothing the site doesn't show.
+ */
+export async function getCatalogue(): Promise<Catalogue> {
+  const [experience, posts, projects, papers, profile, social] = await Promise.all([
+    getPublishedExperience(),
+    getPublishedPosts(),
+    getPublishedProjects(),
+    getPublishedPapers(),
+    getProfileSettings(),
+    getSocialLinks(),
+  ]);
+  const page = (href: string, title: string, line: string | null) => ({
+    id: idOf(href),
+    href,
+    title,
+    line: line ?? "",
+    stack: [] as string[],
+    links: [] as { label: string; href: string }[],
+  });
+  return {
+    records: experience.rows.map(({ rec }) => rec),
+    pages: [
+      ...projects.map((p) => ({
+        ...page(`/projects/${p.slug}`, p.title, p.summary),
+        stack: p.tech_stack,
+        links: [
+          ...(p.live_url ? [{ label: "live", href: p.live_url }] : []),
+          ...(p.github_url ? [{ label: "code", href: p.github_url }] : []),
+        ],
+      })),
+      ...papers.map((p) => ({
+        ...page(`/research/${p.slug}`, p.title, p.abstract),
+        links: [{ label: "paper", href: `/research/${p.slug}` }],
+      })),
+      ...posts.map((p) => page(`/blog/${p.slug}`, p.title, p.excerpt)),
+      page("/about", `About ${profile.name}`, profile.headline),
+    ],
+    contact: [
+      ...(profile.email ? [{ label: "email", href: `mailto:${profile.email}` }] : []),
+      ...social
+        .filter((l) => /^https?:/.test(l.url))
+        .map((l) => ({ label: l.label.toLowerCase(), href: l.url })),
+    ],
+  };
+}
