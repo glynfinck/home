@@ -1176,3 +1176,23 @@ body:has([data-editor-shell]) [data-admin-bar] {
     content: none;
   }
 }
+
+/* Prototype: the Branches page's lines draw themselves once, top to bottom.
+   Each row reveals its own piece after the one above it has finished. The
+   text is there from the start; only the lines move. */
+.branch-rail {
+  animation: branch-draw var(--for, 50ms) linear var(--at, 0ms) backwards;
+}
+@keyframes branch-draw {
+  from {
+    clip-path: inset(-6px -6px 100% -6px);
+  }
+  to {
+    clip-path: inset(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .branch-rail {
+    animation: none;
+  }
+}

@@ -101,7 +101,7 @@ export function AdminNavbar({ counts }: { counts: AdminNavCounts }) {
         <ScrollRow
           active={pathname}
           className="mx-auto w-full max-w-5xl"
-          rowClassName="h-10 gap-5 px-6"
+          rowClassName="h-10 gap-4 px-6"
         >
           {groups().map((group, g) => (
             <React.Fragment key={group[0].href}>
