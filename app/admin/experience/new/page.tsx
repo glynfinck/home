@@ -1,5 +1,6 @@
 import { ExperienceEditor } from "@/components/admin/experience-editor";
 import {
+  adminBrokenLinks,
   adminExperiencePages,
   adminListExperience,
   adminListExperienceBranches,
@@ -10,11 +11,12 @@ import { getTagIconMap } from "@/lib/data/tag-kinds";
 import { NEW_RECORD } from "@/lib/experience";
 
 export default async function NewExperiencePage() {
-  const [records, branches, kinds, pages, tagOptions, topicOptions, tagIcons] = await Promise.all([
+  const [records, branches, kinds, pages, broken, tagOptions, topicOptions, tagIcons] = await Promise.all([
     adminListExperience(),
     adminListExperienceBranches(),
     adminListExperienceKinds(),
     adminExperiencePages(),
+    adminBrokenLinks(),
     adminTagOptions("stack"),
     adminTagOptions("topics"),
     getTagIconMap(),
@@ -34,6 +36,7 @@ export default async function NewExperiencePage() {
       branches={branches}
       kinds={kinds}
       pages={pages}
+      broken={broken}
       tagOptions={tagOptions}
       topicOptions={topicOptions}
       tagIcons={tagIcons}

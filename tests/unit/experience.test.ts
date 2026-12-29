@@ -142,6 +142,19 @@ describe("proof", () => {
     expect(pages).toEqual([{ label: "project page", href: "/projects/jonz" }]);
   });
 
+  it("stops counting a link that no longer opens, and says which", () => {
+    const r = record("jonz", { links: [{ label: "store", url: "https://example.com/app" }] });
+    const gone = ["https://example.com/app"];
+    expect(proofOf(r, gone)).toEqual({
+      links: [],
+      pages: [],
+      broken: [{ label: "store", href: "https://example.com/app" }],
+    });
+    // Nothing about it reaches the site.
+    expect(toRow(r, [], gone)).toMatchObject({ links: [], pages: [] });
+    expect(JSON.stringify(toRow(r, [], gone))).not.toContain("example.com");
+  });
+
   it("doesn't count his own post as proof", () => {
     const { links, pages } = proofOf(
       record("tools", { post: { id: "b", slug: "a-post", title: "A post", status: "published" } }),
@@ -156,7 +169,7 @@ describe("proof", () => {
       paper: { id: "a", slug: "secret", title: "Secret", status },
       post: { id: "b", slug: "secret", title: "Secret", status },
     });
-    expect(proofOf(r)).toEqual({ links: [], pages: [] });
+    expect(proofOf(r)).toEqual({ links: [], pages: [], broken: [] });
     expect(stackOf(r)).toEqual([]);
     expect(JSON.stringify(toRow(r, []))).not.toMatch(/secret|jonz/i);
   });
@@ -166,13 +179,14 @@ describe("proof", () => {
       const page = { id: "x", slug: "x", title: "Soon", status: "published" as const, published_at };
       return proofOf({ project: null, paper: page, post: page, links: [] });
     };
-    const none = { links: [], pages: [] };
+    const none = { links: [], pages: [], broken: [] };
     expect(at(new Date(Date.now() + 86_400_000).toISOString())).toEqual(none);
     expect(at(null)).toEqual(none);
     // As Postgres writes it, with an offset rather than a Z.
     expect(at("2026-07-14T09:00:00+00:00")).toEqual({
       links: [{ label: "paper", href: "/research/x" }],
       pages: [{ label: "Soon", href: "/blog/x" }],
+      broken: [],
     });
   });
 

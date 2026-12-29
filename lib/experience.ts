@@ -460,6 +460,9 @@ export const stackOf = (r: Pick<ExperienceRecord, "tech_stack" | "project">) =>
 
 export type ProofLink = { label: string; href: string };
 
+/** Addresses the daily check couldn't open two days running (lib/link-check.ts). */
+export type BrokenLinks = readonly string[];
+
 /**
  * What backs a record up, and where to read more.
  *
@@ -469,24 +472,31 @@ export type ProofLink = { label: string; href: string };
  * `pages` are pages on this site. They add detail but prove nothing.
  *
  * A project, paper or post that isn't published lends nothing: its address
- * would be a dead link, and its title isn't public yet.
+ * would be a dead link, and its title isn't public yet. A `broken` link proves
+ * nothing either, and is handed back apart so the admin can say so.
  */
-export function proofOf(r: Pick<ExperienceRecord, "project" | "paper" | "post" | "links">): {
+export function proofOf(
+  r: Pick<ExperienceRecord, "project" | "paper" | "post" | "links">,
+  broken: BrokenLinks = [],
+): {
   links: ProofLink[];
   pages: ProofLink[];
+  broken: ProofLink[];
 } {
   const project = live(r.project);
   const paper = live(r.paper);
   const post = live(r.post);
-  const links: ProofLink[] = [
+  const all: ProofLink[] = [
     ...(project?.live_url ? [{ label: "live", href: project.live_url }] : []),
     ...(project?.github_url ? [{ label: "code", href: project.github_url }] : []),
     ...(paper ? [{ label: "paper", href: `/research/${paper.slug}` }] : []),
     ...r.links.map(({ label, url }) => ({ label, href: url })),
   ];
+  // The same address twice (typed in by hand and borrowed) is one link.
+  const links = all.filter((l, i) => all.findIndex((x) => x.href === l.href) === i);
   return {
-    // The same address twice (typed in by hand and borrowed) is one link.
-    links: links.filter((l, i) => links.findIndex((x) => x.href === l.href) === i),
+    links: links.filter((l) => !broken.includes(l.href)),
+    broken: links.filter((l) => broken.includes(l.href)),
     pages: [
       ...(project ? [{ label: "project page", href: `/projects/${project.slug}` }] : []),
       ...(post ? [{ label: post.title, href: `/blog/${post.slug}` }] : []),
@@ -523,7 +533,8 @@ export type ExperienceRow = GraphInput & {
 
 type KindForRow = Pick<ExperienceKind, "slug" | "career" | "parts">;
 
-export function toRow(r: ExperienceRecord, kinds: KindForRow[]): ExperienceRow {
+export function toRow(r: ExperienceRecord, kinds: KindForRow[], broken?: BrokenLinks): ExperienceRow {
+  const { links, pages } = proofOf(r, broken);
   const kind = kinds.find((k) => k.slug === r.kind);
   return {
     id: r.id,
@@ -542,7 +553,8 @@ export function toRow(r: ExperienceRecord, kinds: KindForRow[]): ExperienceRow {
     teamSize: r.team_size,
     highlights: r.highlights,
     stack: stackOf(r),
-    ...proofOf(r),
+    links,
+    pages,
   };
 }
 

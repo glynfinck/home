@@ -9,5 +9,12 @@
     "app/api/chat/route.ts": {
       "supportsCancellation": true
     }
+  },
+  "schedules": {
+    "check-links": {
+      "schedule": "0 9 * * *",
+      "path": "/api/check-links",
+      "requestMethod": "GET"
+    }
   }
 }

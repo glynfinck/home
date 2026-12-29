@@ -867,6 +867,36 @@ export type Database = {
         }
         Relationships: []
       }
+      link_check_days: {
+        Row: { day: string }
+        Insert: { day?: string }
+        Update: { day?: string }
+        Relationships: []
+      }
+      link_checks: {
+        Row: {
+          broken: boolean
+          checked_at: string
+          failing_since: string | null
+          status: number | null
+          url: string
+        }
+        Insert: {
+          broken?: never
+          checked_at?: string
+          failing_since?: string | null
+          status?: number | null
+          url: string
+        }
+        Update: {
+          broken?: never
+          checked_at?: string
+          failing_since?: string | null
+          status?: number | null
+          url?: string
+        }
+        Relationships: []
+      }
       page_views: {
         Row: {
           country: string | null

@@ -50,6 +50,7 @@ import {
   storyParts,
   storyWords,
   toRow,
+  type BrokenLinks,
   type ExperienceBranch,
   type ExperienceKind,
   type ExperienceRecord,
@@ -89,6 +90,7 @@ export function ExperienceEditor({
   branches,
   kinds: savedKinds,
   pages,
+  broken,
   tagOptions,
   topicOptions,
   tagIcons,
@@ -99,6 +101,7 @@ export function ExperienceEditor({
   branches: ExperienceBranch[];
   kinds: ExperienceKind[];
   pages: AdminExperiencePages;
+  broken: BrokenLinks;
   tagOptions: TagOption[];
   topicOptions: TagOption[];
   tagIcons: TagIconMap;
@@ -163,13 +166,13 @@ export function ExperienceEditor({
   };
   const others = records.filter((r) => r.id !== live.id);
   const all = arrange(
-    [...others.filter((r) => r.status !== "archived"), live].map((r) => toRow(r, kinds)),
+    [...others.filter((r) => r.status !== "archived"), live].map((r) => toRow(r, kinds, broken)),
     graphBranches(branches),
   );
   const at = all.findIndex((p) => p.rec.id === live.id);
   const near = all.slice(Math.max(0, at - 1), at + 2);
   const parent = others.find((r) => r.id === values.parent_id);
-  const proof = proofOf(live);
+  const proof = proofOf(live, broken);
   const hidden = values.status === "published" ? hiddenBy(live, others) : null;
 
   // What it can sit under: the career line, plus wherever it already is.
@@ -542,6 +545,11 @@ export function ExperienceEditor({
                 onPick={(sort, id) => set(PAGE_FIELDS[sort], id)}
               />
             </div>
+            {proof.broken.map((l) => (
+              <p key={l.href} className="text-xs break-words text-amber-700 dark:text-amber-300">
+                {`${l.href} has stopped opening, so it doesn't count until it does.`}
+              </p>
+            ))}
             <p className="text-xs text-muted-foreground">
               A link counts when anyone can open it and it isn&apos;t on this site. Your own posts add detail but
               aren&apos;t proof.
