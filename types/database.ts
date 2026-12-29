@@ -264,6 +264,7 @@ export type Database = {
       }
       experience: {
         Row: {
+          branch_id: string | null
           created_at: string
           date: string
           ended: string | null
@@ -287,6 +288,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          branch_id?: string | null
           created_at?: string
           date: string
           ended?: string | null
@@ -310,6 +312,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          branch_id?: string | null
           created_at?: string
           date?: string
           ended?: string | null
@@ -333,6 +336,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "experience_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "experience_branches"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "experience_kind_fkey"
             columns: ["kind"]
@@ -366,6 +376,48 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      experience_branches: {
+        Row: {
+          created_at: string
+          id: string
+          merged_into: string | null
+          name: string
+          split_from: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          merged_into?: string | null
+          name: string
+          split_from?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          merged_into?: string | null
+          name?: string
+          split_from?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "experience_branches_merged_into_fkey"
+            columns: ["merged_into"]
+            isOneToOne: false
+            referencedRelation: "experience"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "experience_branches_split_from_fkey"
+            columns: ["split_from"]
+            isOneToOne: false
+            referencedRelation: "experience_branches"
             referencedColumns: ["id"]
           },
         ]
@@ -880,6 +932,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      connect_experience: {
+        Args: { p_branches: Json; p_records: Json }
+        Returns: undefined
+      }
       increment_post_views: { Args: { post_slug: string }; Returns: undefined }
       is_admin: { Args: never; Returns: boolean }
       is_valid_parent: {

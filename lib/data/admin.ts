@@ -3,12 +3,13 @@ import "server-only";
 import { unstable_noStore } from "next/cache";
 
 import { adminDb } from "@/lib/actions/guard";
-import { EXPERIENCE_COLUMNS } from "@/lib/data/experience";
+import { BRANCH_COLUMNS, EXPERIENCE_COLUMNS } from "@/lib/data/experience";
 import type { DbClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/helpers";
 import {
   parseParts,
   readRecord,
+  type ExperienceBranch,
   type ExperienceKind,
   type ExperienceRecord,
 } from "@/lib/experience";
@@ -206,6 +207,18 @@ export async function adminListExperience(client?: DbClient): Promise<Experience
   const { data, error } = await supabase.from("experience").select(EXPERIENCE_COLUMNS);
   if (error) throw error;
   return data.map(readRecord);
+}
+
+/** The named branches records can be on, by name. */
+export async function adminListExperienceBranches(client?: DbClient): Promise<ExperienceBranch[]> {
+  unstable_noStore();
+  const supabase = client ?? (await adminDb());
+  const { data, error } = await supabase
+    .from("experience_branches")
+    .select(BRANCH_COLUMNS)
+    .order("name", { ascending: true });
+  if (error) throw error;
+  return data;
 }
 
 /** The kinds, in order, each with how many records use it. */

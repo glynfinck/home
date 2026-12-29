@@ -62,6 +62,7 @@ const ADMIN_PAGES = [
   "/admin/datasets",
   "/admin/datasets/new",
   "/admin/experience",
+  "/admin/experience/graph",
   "/admin/experience/kinds",
   "/admin/experience/new",
   "/admin/kinds",

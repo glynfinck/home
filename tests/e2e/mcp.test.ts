@@ -336,6 +336,58 @@ describe("experience records", () => {
     expect(await refusal("delete_experience", { id: job.id })).toMatch(/sit under this one/);
   });
 
+  it("puts records on a named branch that merges into the job it led to, all at once or not at all", async () => {
+    const saved = async (title: string, fields: Record<string, unknown>) =>
+      ok(await call(token, "save_experience", { title: `${title} ${stamp}`, summary: "x", ...fields })).id as string;
+    const goal = await saved("Goal", { kind: "role", date: "2030-01" });
+    const course = await saved("Course", { kind: "project", date: "2028" });
+    const later = await saved("Later", { kind: "project", date: "2030-03" });
+    const branch = { id: crypto.randomUUID(), name: `learning ${stamp}`, split_from: null, merged_into: goal };
+    const on = (id: string, to: { id: string } = branch) => ({ id, parent_id: null, branch_id: to.id });
+
+    // The branch can't lead to a job that started before it was over.
+    expect(
+      await refusal("connect_experience", { branches: [branch], records: [on(course), on(later)] }),
+    ).toMatch(/isn't from before/);
+    const listed = async () =>
+      ok(await call(token, "list_experience")) as {
+        branches: { id: string; broke_off_from: { id: string } | null; led_to: { id: string } | null }[];
+      };
+    expect((await listed()).branches.some((b) => b.id === branch.id)).toBe(false);
+
+    ok(await call(token, "connect_experience", { branches: [branch], records: [on(course)] }));
+    expect((await listed()).branches.find((b) => b.id === branch.id)).toMatchObject({
+      broke_off_from: null,
+      led_to: { id: goal },
+    });
+    expect(ok(await call(token, "get_experience", { id: course })).branch_id).toBe(branch.id);
+
+    // Another breaks off from it, and merges back into it.
+    const contest = await saved("Contest", { kind: "project", date: "2028-09" });
+    const site = await saved("Site", { kind: "project", date: "2029-02" });
+    const spinOff = { id: crypto.randomUUID(), name: `contests ${stamp}`, split_from: branch.id, merged_into: site };
+    const away = { branches: [spinOff], records: [on(contest, spinOff), on(site)] };
+    expect(
+      await refusal("connect_experience", { ...away, branches: [{ ...spinOff, merged_into: course }] }),
+    ).toMatch(/isn't from before/);
+    ok(await call(token, "connect_experience", away));
+    expect((await listed()).branches.find((b) => b.id === spinOff.id)).toMatchObject({
+      broke_off_from: { id: branch.id },
+      led_to: { id: site },
+    });
+    // It can't have broken off before the other one started.
+    expect(await refusal("save_experience", { id: contest, date: "2027" })).toMatch(/can't break off from it/);
+    ok(await call(token, "connect_experience", { records: [contest, site].map((id) => ({ id, parent_id: null, branch_id: null })) }));
+    expect((await listed()).branches.some((b) => b.id === spinOff.id)).toBe(false);
+
+    // One record can also be put on it, or taken under a job, by itself.
+    expect(await refusal("save_experience", { id: later, branch_id: branch.id })).toMatch(/isn't from before/);
+    // Moved under the job, it leaves the branch, which goes with its last record.
+    ok(await call(token, "save_experience", { id: course, parent_id: goal }));
+    expect(ok(await call(token, "get_experience", { id: course })).branch_id).toBeNull();
+    expect((await listed()).branches.some((b) => b.id === branch.id)).toBe(false);
+  });
+
   it("refuses what would leave a broken record", async () => {
     const base = { title: `Broken ${stamp}`, kind: "improvement", summary: "x", date: "2026-07" };
     expect(await refusal("save_experience", { ...base, kind: "hobby" })).toMatch(/No kind called .hobby.*improvement/);

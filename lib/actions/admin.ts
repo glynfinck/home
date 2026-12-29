@@ -103,6 +103,10 @@ export async function deleteExperience(id: string): Promise<ActionResult> {
   return run(experience.deleteExperience, { id }, "Could not delete record");
 }
 
+export async function connectExperience(input: experience.Connections): Promise<ActionResult> {
+  return run(experience.connectExperience, input, "Could not save the graph");
+}
+
 export type ExperienceKindInput = Omit<experience.ExperienceKindFields, "slug" | "sort_order"> & {
   id?: string;
 };

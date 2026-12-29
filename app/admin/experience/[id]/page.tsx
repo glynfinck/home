@@ -4,6 +4,7 @@ import { ExperienceEditor } from "@/components/admin/experience-editor";
 import {
   adminExperiencePages,
   adminListExperience,
+  adminListExperienceBranches,
   adminListExperienceKinds,
   adminTagOptions,
 } from "@/lib/data/admin";
@@ -16,8 +17,9 @@ export default async function EditExperiencePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [records, kinds, pages, tagOptions, topicOptions, tagIcons] = await Promise.all([
+  const [records, branches, kinds, pages, tagOptions, topicOptions, tagIcons] = await Promise.all([
     adminListExperience(),
+    adminListExperienceBranches(),
     adminListExperienceKinds(),
     adminExperiencePages(),
     adminTagOptions("stack"),
@@ -31,6 +33,7 @@ export default async function EditExperiencePage({
     <ExperienceEditor
       initial={{ id, ...experienceFields(record) }}
       records={records}
+      branches={branches}
       kinds={kinds}
       pages={pages}
       tagOptions={tagOptions}

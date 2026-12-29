@@ -4,15 +4,35 @@ import { Plus } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
 import { AdminList, AdminListRow } from "@/components/admin/admin-list";
 import { ADMIN_PAGES } from "@/components/admin/admin-pages";
-import { ExperienceRail } from "@/components/admin/experience-rail";
+import { ExperienceRail, adminRailOf } from "@/components/admin/experience-rail";
+import { withColors } from "@/components/site/experience/branch-rows";
 import { Tick } from "@/components/site/experience/proof";
 import { Button } from "@/components/ui/button";
-import { adminListExperience, adminListExperienceKinds } from "@/lib/data/admin";
-import { adminOrder, formatWhen, hiddenBy, proofOf } from "@/lib/experience";
+import {
+  adminListExperience,
+  adminListExperienceBranches,
+  adminListExperienceKinds,
+} from "@/lib/data/admin";
+import {
+  adminOrder,
+  drawnBranches,
+  formatWhen,
+  graphBranches,
+  hiddenBy,
+  proofOf,
+} from "@/lib/experience";
 
 export default async function AdminExperiencePage() {
-  const [records, kinds] = await Promise.all([adminListExperience(), adminListExperienceKinds()]);
-  const rows = adminOrder(records, kinds);
+  const [records, kinds, named] = await Promise.all([
+    adminListExperience(),
+    adminListExperienceKinds(),
+    adminListExperienceBranches(),
+  ]);
+  const rows = adminOrder(records, kinds, named);
+  const placed = rows.filter((row) => row.lane !== null);
+  const rail = adminRailOf(placed);
+  const branches = withColors(drawnBranches(placed, graphBranches(named)));
+  const branchNames = new Map(named.map((b) => [b.id, b.name]));
   const kindNames = new Map(kinds.map((k) => [k.slug, k.name.toLowerCase()]));
   const titles = new Map(records.map((r) => [r.id, r.title]));
   const checkable = records.filter((r) => proofOf(r).links.length > 0).length;
@@ -23,6 +43,9 @@ export default async function AdminExperiencePage() {
         {...ADMIN_PAGES.experience}
         actions={
           <>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/admin/experience/graph">Graph</Link>
+            </Button>
             <Button asChild size="sm" variant="outline">
               <Link href="/admin/experience/kinds">Kinds</Link>
             </Button>
@@ -47,11 +70,22 @@ export default async function AdminExperiencePage() {
               key={rec.id}
               href={`/admin/experience/${rec.id}`}
               status={rec.status}
-              rail={<ExperienceRail row={row} last={(rows[i + 1]?.lane ?? null) === null} />}
+              rail={
+                <ExperienceRail
+                  row={row}
+                  last={(rows[i + 1]?.lane ?? null) === null}
+                  rail={rail}
+                  branches={branches}
+                />
+              }
               title={rec.title}
               meta={[
                 kindNames.get(rec.kind) ?? rec.kind,
-                rec.parent_id ? `under ${titles.get(rec.parent_id)}` : rec.organisation,
+                rec.parent_id
+                  ? `under ${titles.get(rec.parent_id)}`
+                  : rec.branch_id
+                    ? `on ${branchNames.get(rec.branch_id)}`
+                    : rec.organisation,
                 hidden ? (
                   <span className="block whitespace-normal text-amber-700 dark:text-amber-300">
                     hidden until “{hidden.title}” is published

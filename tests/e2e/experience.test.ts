@@ -11,7 +11,7 @@ const SECRETS = ["Secret draft record", "Secret draft job", "Built at the secret
 describe("the experience page", () => {
   it("shows the published records in the graph's order", async () => {
     const html = await text("/experience");
-    const at = ["pairs-paper", "faster-builds", "first-job", "robot", "degree"].map((slug) =>
+    const at = ["pairs-paper", "faster-builds", "first-job", "maths-puzzles", "first-program", "robot", "degree"].map((slug) =>
       html.indexOf(`id="${slug}"`),
     );
     expect(Math.min(...at)).toBeGreaterThan(0);
@@ -19,6 +19,8 @@ describe("the experience page", () => {
     expect(html).toContain("55 minutes");
     expect(html).toContain('href="/projects/calvin"');
     expect(html).toContain('href="/research/ou-pairs-limits-of-arbitrage"');
+    // The side branch, named at its newest record and at the job it led to.
+    expect(html.match(/learning to program/g)!.length).toBeGreaterThan(2);
   });
 
   it("keeps drafts out of the page, the search and the sitemap", async () => {

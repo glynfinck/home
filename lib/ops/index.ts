@@ -37,6 +37,7 @@ export const OPERATIONS: readonly Operation[] = [
   experience.getExperience,
   experience.saveExperience,
   experience.deleteExperience,
+  experience.connectExperience,
   experience.listExperienceKinds,
   experience.saveExperienceKind,
   experience.deleteExperienceKind,
