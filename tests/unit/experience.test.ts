@@ -209,6 +209,8 @@ describe("the admin's list", () => {
       ["old", null],
       ["under-old", null],
     ]);
+    // The list draws the same lines as the page: the tool's branch ends at its job.
+    expect(adminOrder(records, kinds)[0]).toMatchObject({ up: false, down: false, fork: true });
   });
 
   it("says what keeps a published record off the page", () => {

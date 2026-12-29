@@ -52,6 +52,7 @@ export function AdminListRow({
   meta,
   aside,
   lead,
+  rail,
 }: {
   href: string;
   status?: string;
@@ -62,6 +63,12 @@ export function AdminListRow({
   aside?: React.ReactNode;
   /** A thumbnail before the title. */
   lead?: React.ReactNode;
+  /**
+   * Something drawn down the whole list beside the titles, such as a graph's
+   * lines: it gets the row's full height, hairline included. Its middle is
+   * the title's line on a phone and the row's own from `sm`.
+   */
+  rail?: React.ReactNode;
 }) {
   const shown = (meta ?? []).filter(Boolean);
   return (
@@ -70,11 +77,19 @@ export function AdminListRow({
       className="group relative flex gap-3 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:items-center sm:gap-4"
     >
       {status ? (
-        <span className="absolute top-4 right-0 sm:static sm:w-24 sm:shrink-0">
+        <span className="absolute top-4 right-0 flex sm:static sm:w-24 sm:shrink-0">
           <StatusBadge status={status} />
         </span>
       ) : null}
       {lead ? <span className="shrink-0">{lead}</span> : null}
+      {rail ? (
+        <span
+          aria-hidden
+          className="relative -mt-4 -mb-[17px] shrink-0 self-stretch [--middle:27px] sm:[--middle:calc(50%-0.5px)]"
+        >
+          {rail}
+        </span>
+      ) : null}
       <span className="min-w-0 flex-1">
         <span
           className={cn(

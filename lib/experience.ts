@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { arrange, sortKey, type GraphInput, type Lane } from "@/lib/experience-graph";
+import { arrange, sortKey, type GraphInput, type Placed } from "@/lib/experience-graph";
 import { slugify } from "@/lib/format";
 import { parseHighlights, type Highlight } from "@/lib/highlights";
 
@@ -390,12 +390,13 @@ export function toRow(r: ExperienceRecord, kinds: KindForRow[]): ExperienceRow {
 
 /**
  * The admin's order: every record where the page puts it, or will once it is
- * published, then the archived ones (and anything under one), newest first.
+ * published, then the archived ones (and anything under one), newest first,
+ * which have no place in the graph.
  */
 export function adminOrder(
   records: ExperienceRecord[],
   kinds: KindForRow[],
-): { rec: ExperienceRecord; lane: Lane | null }[] {
+): (Placed<ExperienceRecord> | { rec: ExperienceRecord; lane: null })[] {
   const career = new Set(kinds.filter((k) => k.career).map((k) => k.slug));
   const placed = arrange(
     records
@@ -408,7 +409,7 @@ export function adminOrder(
         date: rec.date,
         parent: rec.parent_id,
       })),
-  ).map(({ rec: { rec }, lane }) => ({ rec, lane }));
+  ).map((p) => ({ ...p, rec: p.rec.rec }));
   const there = new Set(placed.map(({ rec }) => rec.id));
   const rest = records
     .filter((r) => !there.has(r.id))

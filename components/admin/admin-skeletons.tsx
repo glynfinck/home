@@ -95,7 +95,7 @@ export function AdminListSkeleton({
   hint = true,
 }: {
   rows?: number;
-  /** Rows open with a thumbnail (projects) or a graph dot (experience). */
+  /** Rows open with a thumbnail (projects) or a graph dot on its line (experience). */
   lead?: boolean | "dot";
   hint?: boolean;
 }) {
@@ -113,8 +113,12 @@ export function AdminListSkeleton({
               <Skeleton className="h-5 w-[4.5rem] rounded-full" />
             </span>
             {lead === "dot" ? (
-              <span className="flex h-6 w-9 shrink-0 items-center">
-                <Skeleton className="size-2.5 rounded-full" />
+              <span className="relative -mt-4 -mb-[17px] w-10 shrink-0 self-stretch [--middle:27px] sm:[--middle:calc(50%-0.5px)]">
+                <span aria-hidden className="absolute inset-y-0 left-1 w-0.5 bg-muted" />
+                <span
+                  aria-hidden
+                  className="absolute top-(--middle) left-[5px] size-2.5 -translate-1/2 rounded-full bg-muted ring-[3px] ring-background"
+                />
               </span>
             ) : lead ? (
               <Skeleton className="h-10 w-16 shrink-0 sm:h-11 sm:w-20" />
@@ -639,20 +643,22 @@ export type EditorShape =
 
 /**
  * What each editor's bar and tab row hold, so the skeleton's pieces sit where
- * the real ones will: the width of each tab's label, the header's buttons
+ * the real ones will: the width of each tab's label (none for an editor on
+ * one page), the header's buttons
  * ("Preview page" and "Update post" for a post, no page link for a dataset or
  * a chart), the width of the save note, and whether the first tab writes MDX
- * and so has the writing tools beside the tabs.
+ * and so has the writing tools beside the tabs. `menu`: the ⋯ menu shows on a
+ * laptop too.
  */
 const EDITOR_SHAPES: Record<
   EditorShape,
-  { tabs: string[]; view?: string; save: string; phoneSave: string; note: string; toolbar?: true }
+  { tabs?: string[]; view?: string; save: string; phoneSave: string; note: string; toolbar?: true; menu?: true }
 > = {
   post: { tabs: ["w-9", "w-23", "w-13"], view: "w-33", save: "w-38", phoneSave: "w-19", note: "w-11", toolbar: true },
   project: { tabs: ["w-8", "w-11", "w-14", "w-13"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
   paper: { tabs: ["w-9", "w-14", "w-24", "w-13"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
-  experience: { tabs: ["w-11", "w-13"], save: "w-26", phoneSave: "w-16", note: "w-11" },
-  newExperience: { tabs: ["w-11", "w-13"], save: "w-26", phoneSave: "w-16", note: "w-21" },
+  experience: { menu: true, save: "w-26", phoneSave: "w-16", note: "w-11" },
+  newExperience: { save: "w-26", phoneSave: "w-16", note: "w-21" },
   dataset: { tabs: ["w-8", "w-10", "w-11"], save: "w-26", phoneSave: "w-16", note: "w-21" },
   chart: { tabs: ["w-8", "w-9", "w-8"], save: "w-26", phoneSave: "w-16", note: "w-11" },
   settings: { tabs: ["w-20", "w-9", "w-13", "w-9", "w-8"], view: "w-38", save: "w-30", phoneSave: "w-11", note: "w-11", toolbar: true },
@@ -711,7 +717,7 @@ function ToolbarSkeleton() {
  * nothing jumps when the editor arrives.
  */
 export function EditorSkeleton({ shape }: { shape: EditorShape }) {
-  const { tabs, view, save, phoneSave, note, toolbar } = EDITOR_SHAPES[shape];
+  const { tabs, view, save, phoneSave, note, toolbar, menu } = EDITOR_SHAPES[shape];
   return (
     <div data-editor-shell="" className="absolute inset-0 z-10 flex flex-col bg-background">
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 bg-background/80 pr-3 pl-4 max-[379px]:gap-1.5 max-[379px]:pl-3 sm:gap-3 sm:pr-4 sm:pl-6">
@@ -726,30 +732,32 @@ export function EditorSkeleton({ shape }: { shape: EditorShape }) {
         <Skeleton className={cn("hidden h-3 shrink-0 sm:block", note)} />
         <span className="hidden flex-1 sm:block" />
         <Skeleton className="hidden h-8 w-30 shrink-0 lg:block" />
-        {view ? <Skeleton className={cn("hidden h-8 shrink-0 sm:block", view)} /> : null}
+        {view ? <Skeleton className={cn("hidden h-8 shrink-0 md:block", view)} /> : null}
         <Skeleton className={cn("h-9 shrink-0 sm:hidden", phoneSave)} />
         <Skeleton className={cn("hidden h-8 shrink-0 sm:block", save)} />
-        <Skeleton className="size-9 shrink-0 lg:hidden" />
+        <Skeleton className={cn("size-9 shrink-0", menu ? "lg:size-8" : "lg:hidden")} />
       </div>
-      <div
-        className={cn(
-          "flex shrink-0 flex-wrap items-stretch border-b border-border/70 bg-card/60",
-          shape === "chart" && "lg:hidden",
-        )}
-      >
-        {/* As tall as the real tab list: 32px on a phone, 40px from `sm`. */}
-        <div className="flex h-8 w-full shrink-0 px-1 sm:h-10 sm:w-auto sm:px-2">
-          {tabs.map((width, i) => (
-            <span
-              key={i}
-              className="flex flex-1 items-center justify-center px-3 sm:flex-none sm:px-3.5"
-            >
-              <Skeleton className={cn("h-3", width)} />
-            </span>
-          ))}
+      {tabs ? (
+        <div
+          className={cn(
+            "flex shrink-0 flex-wrap items-stretch border-b border-border/70 bg-card/60",
+            shape === "chart" && "lg:hidden",
+          )}
+        >
+          {/* As tall as the real tab list: 32px on a phone, 40px from `sm`. */}
+          <div className="flex h-8 w-full shrink-0 px-1 sm:h-10 sm:w-auto sm:px-2">
+            {tabs.map((width, i) => (
+              <span
+                key={i}
+                className="flex flex-1 items-center justify-center px-3 sm:flex-none sm:px-3.5"
+              >
+                <Skeleton className={cn("h-3", width)} />
+              </span>
+            ))}
+          </div>
+          {toolbar ? <ToolbarSkeleton /> : null}
         </div>
-        {toolbar ? <ToolbarSkeleton /> : null}
-      </div>
+      ) : null}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card/40">
         <EditorPanes shape={shape} />
       </div>
@@ -867,8 +875,8 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
       );
     case "experience":
     case "newExperience":
-      // The Record tab: the fields beside three rows of the graph; on a phone
-      // the rows come first. A new record opens with "Start from".
+      // The fields beside three rows of the graph; on a phone the rows come
+      // first. A new record opens with "Start from".
       return (
         <div className="grid flex-1 lg:grid-cols-2">
           <aside className="border-b border-border/70 bg-background px-4 py-5 sm:px-6 lg:order-2 lg:border-b-0 lg:border-l">
@@ -902,6 +910,8 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
             <TitleSkeleton className="h-7 w-1/2" />
             <FieldSkeleton />
             <div className="grid gap-3 sm:grid-cols-2">
+              <FieldSkeleton />
+              <FieldSkeleton />
               <FieldSkeleton />
               <FieldSkeleton />
               <FieldSkeleton />
