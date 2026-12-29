@@ -1176,3 +1176,26 @@ body:has([data-editor-shell]) [data-admin-bar] {
     content: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Experience: the lines draw themselves once, top to bottom            */
+/* (components/site/experience/branch-rows.tsx)                         */
+/* ------------------------------------------------------------------ */
+/* Each row reveals its own piece after the one above has finished. The
+   words are there from the start; only the lines move. */
+.branch-rail {
+  animation: branch-draw var(--for, 50ms) linear var(--at, 0ms) backwards;
+}
+@keyframes branch-draw {
+  from {
+    clip-path: inset(-6px -6px 100% -6px);
+  }
+  to {
+    clip-path: inset(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .branch-rail {
+    animation: none;
+  }
+}

@@ -2,6 +2,7 @@ import { CommandPalette } from "@/components/site/command-palette";
 import { Footer } from "@/components/site/footer";
 import { Navbar } from "@/components/site/navbar";
 import { NotFoundContent } from "@/components/site/not-found-content";
+import { getNavItems } from "@/lib/data/experience";
 import { getProfileSettings, getSocialLinks } from "@/lib/data/settings";
 
 /**
@@ -13,16 +14,17 @@ import { getProfileSettings, getSocialLinks } from "@/lib/data/settings";
  * same page as a missing post.
  */
 export default async function RootNotFound() {
-  const [profile, socialLinks] = await Promise.all([
+  const [profile, socialLinks, nav] = await Promise.all([
     getProfileSettings(),
     getSocialLinks(),
+    getNavItems(),
   ]);
 
   return (
     <>
-      <Navbar />
+      <Navbar items={nav} />
       <main className="flex-1">
-        <NotFoundContent />
+        <NotFoundContent sections={nav} />
       </main>
       <Footer
         name={profile.name}
@@ -30,7 +32,7 @@ export default async function RootNotFound() {
         location={profile.location}
         timezone={profile.timezone}
       />
-      <CommandPalette email={profile.email ?? undefined} />
+      <CommandPalette sections={nav} email={profile.email ?? undefined} />
     </>
   );
 }

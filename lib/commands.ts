@@ -11,6 +11,7 @@
 export const SITE_COMMANDS = {
   about: "whoami",
   blog: "ls blog/",
+  experience: "git log --graph",
   projects: "ls projects/",
   research: "ls research/",
 } as const;

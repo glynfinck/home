@@ -1,17 +1,19 @@
 import type { MetadataRoute } from "next";
 
+import { hasExperience } from "@/lib/data/experience";
 import { getAllTags, getPublishedPosts } from "@/lib/data/posts";
 import { getPublishedProjects } from "@/lib/data/projects";
 import { getPublishedPapers } from "@/lib/data/research";
 import { getSeoSettings } from "@/lib/data/settings";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [seo, posts, projects, papers, tags] = await Promise.all([
+  const [seo, posts, projects, papers, tags, experience] = await Promise.all([
     getSeoSettings(),
     getPublishedPosts(),
     getPublishedProjects(),
     getPublishedPapers(),
     getAllTags(),
+    hasExperience(),
   ]);
 
   const base = (process.env.NEXT_PUBLIC_SITE_URL ?? seo.url).replace(/\/$/, "");
@@ -21,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/projects",
     "/blog",
     "/research",
+    ...(experience ? ["/experience"] : []),
     "/about",
   ].map((path) => ({
     url: `${base}${path}`,

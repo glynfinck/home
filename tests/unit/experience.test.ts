@@ -156,6 +156,21 @@ describe("proof", () => {
     expect(JSON.stringify(toRow(r, []))).not.toMatch(/secret|jonz/i);
   });
 
+  it("lends nothing from a paper or post that waits for its date, or has none", () => {
+    const at = (published_at: string | null) => {
+      const page = { id: "x", slug: "x", title: "Soon", status: "published" as const, published_at };
+      return proofOf({ project: null, paper: page, post: page, links: [] });
+    };
+    const none = { links: [], pages: [] };
+    expect(at(new Date(Date.now() + 86_400_000).toISOString())).toEqual(none);
+    expect(at(null)).toEqual(none);
+    // As Postgres writes it, with an offset rather than a Z.
+    expect(at("2026-07-14T09:00:00+00:00")).toEqual({
+      links: [{ label: "paper", href: "/research/x" }],
+      pages: [{ label: "Soon", href: "/blog/x" }],
+    });
+  });
+
   it("refuses the site's own pages and anything that isn't a web address", () => {
     const ok = (url: string) => evidenceSchema.safeParse({ label: "code", url }).success;
     expect(ok("https://github.com/glynfinck/trashbot")).toBe(true);

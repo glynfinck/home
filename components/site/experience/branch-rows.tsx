@@ -18,8 +18,11 @@ import { cn } from "@/lib/utils";
 type Row = Placed<ExperienceRow>;
 
 /** Each line's distance from the left, and the height of a row's dot. */
-const X = [9, 31, 53];
-const MID = 28;
+export const LANE_X = [9, 31, 53];
+export const ROW_MIDDLE = 28;
+
+/** How many technologies a wide row shows beside its title. */
+const ROW_STACK = 3;
 
 export const LANE_NAMES = ["career", "built there", "own time"] as const;
 export const LANE_COLOR: Record<Lane, string> = {
@@ -28,27 +31,44 @@ export const LANE_COLOR: Record<Lane, string> = {
   2: "var(--foreground)",
 };
 
+/** How long the whole graph takes to draw itself. */
+const DRAW_MS = 640;
+
+/** A row's turn in drawing the graph: where it comes, out of how many. */
+type Turn = { at: number; of: number };
+
 /**
  * The lines beside one row. The career line runs through every row; a branch
- * runs between its own rows and bends back at its oldest.
+ * runs between its own rows and bends back at its oldest. On the page each
+ * row's piece appears downwards after the one above it, once (globals.css).
  */
-function Rail({ placed: p, last }: { placed: Row; last: boolean }) {
+function Rail({ placed: p, last, turn }: { placed: Row; last: boolean; turn?: Turn }) {
   const color = LANE_COLOR[p.lane];
   const line = (lane: Lane, top: string, bottom: string) => (
     <span
       className="absolute w-0.5"
-      style={{ left: X[lane] - 1, top, bottom, background: LANE_COLOR[lane] }}
+      style={{ left: LANE_X[lane] - 1, top, bottom, background: LANE_COLOR[lane] }}
     />
   );
   return (
-    <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[70px]">
-      {line(0, "0", last && p.lane === 0 ? `calc(100% - ${MID}px)` : "0")}
-      {p.lane !== 0 && p.up ? line(p.lane, "0", `calc(100% - ${MID}px)`) : null}
-      {p.lane !== 0 && p.down ? line(p.lane, `${MID}px`, "0") : null}
+    <span
+      aria-hidden
+      className={cn("pointer-events-none absolute inset-y-0 left-0 w-[70px]", turn && "branch-rail")}
+      style={
+        turn &&
+        ({
+          "--at": `${Math.round((turn.at * DRAW_MS) / turn.of)}ms`,
+          "--for": `${Math.ceil(DRAW_MS / turn.of)}ms`,
+        } as React.CSSProperties)
+      }
+    >
+      {line(0, "0", last && p.lane === 0 ? `calc(100% - ${ROW_MIDDLE}px)` : "0")}
+      {p.lane !== 0 && p.up ? line(p.lane, "0", `calc(100% - ${ROW_MIDDLE}px)`) : null}
+      {p.lane !== 0 && p.down ? line(p.lane, `${ROW_MIDDLE}px`, "0") : null}
       {p.fork ? (
         <svg className="absolute top-0 left-0" width="70" height="56" viewBox="0 0 70 56">
           <path
-            d={`M${X[p.lane]} ${MID}C${X[p.lane]} 44 ${X[0]} 40 ${X[0]} 56`}
+            d={`M${LANE_X[p.lane]} ${ROW_MIDDLE}C${LANE_X[p.lane]} 44 ${LANE_X[0]} 40 ${LANE_X[0]} 56`}
             fill="none"
             stroke={color}
             strokeWidth="2"
@@ -57,7 +77,7 @@ function Rail({ placed: p, last }: { placed: Row; last: boolean }) {
       ) : null}
       <span
         className="absolute size-3 rounded-full ring-4 ring-background group-open:outline-2 group-open:outline-offset-2 group-open:outline-foreground"
-        style={{ left: X[p.lane] - 6, top: MID - 6, background: color }}
+        style={{ left: LANE_X[p.lane] - 6, top: ROW_MIDDLE - 6, background: color }}
       />
     </span>
   );
@@ -145,23 +165,46 @@ function Story({
         </dd>
       </dl>
       {row.stack.length > 0 ? (
-        <div className={cn("mt-4 flex flex-wrap gap-1.5", !preview && "lg:hidden")}>
+        <div
+          className={cn(
+            "mt-4 flex flex-wrap gap-1.5",
+            // On a wide page the row above already shows this many.
+            !preview && row.stack.length <= ROW_STACK && "lg:hidden",
+          )}
+        >
           {row.stack.map((tag) => (
             <StackBadge key={tag} tag={tag} tagIcons={tagIcons} />
           ))}
         </div>
       ) : null}
-      <p className="mt-4 flex items-center gap-2 font-mono text-xs text-muted-foreground">
-        <Link2 aria-hidden className="size-3.5 shrink-0" />
-        <span className="min-w-0 break-all">glyn.dev/experience#{row.slug}</span>
-      </p>
+      <Address slug={row.slug} preview={preview} />
     </div>
+  );
+}
+
+/** The record's own address: a link to itself, except in the editor's preview. */
+function Address({ slug, preview }: { slug: string; preview?: boolean }) {
+  const className =
+    "mt-2 inline-flex min-h-11 items-center gap-2 font-mono text-xs text-muted-foreground md:min-h-8";
+  const address = (
+    <>
+      <Link2 aria-hidden className="size-3.5 shrink-0" />
+      <span className="min-w-0 break-all">glyn.dev/experience#{slug}</span>
+    </>
+  );
+  return preview ? (
+    <p className={className}>{address}</p>
+  ) : (
+    <a href={`#${slug}`} className={cn(className, "hover:text-brand")}>
+      {address}
+    </a>
   );
 }
 
 function RecordRow({
   placed,
   last,
+  turn,
   open,
   built,
   tagIcons,
@@ -169,6 +212,7 @@ function RecordRow({
 }: {
   placed: Row;
   last: boolean;
+  turn?: Turn;
   open?: boolean;
   built: ExperienceRow[];
   tagIcons?: TagIconMap;
@@ -183,7 +227,7 @@ function RecordRow({
       className={cn("group relative scroll-mt-20 pl-[70px]", !preview && "md:pl-[84px]")}
     >
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-md py-1.5 outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring md:-mx-2 md:gap-6 md:px-2 [&::-webkit-details-marker]:hidden">
-        <Rail placed={placed} last={last} />
+        <Rail placed={placed} last={last} turn={turn} />
         <span className="min-w-0 flex-1">
           <span
             className={cn(
@@ -199,7 +243,7 @@ function RecordRow({
           <span className="hidden text-sm text-muted-foreground md:block">{row.summary}</span>
         </span>
         <span className={cn("hidden gap-1.5", !preview && "lg:flex")}>
-          {row.stack.slice(0, 3).map((tag) => (
+          {row.stack.slice(0, ROW_STACK).map((tag) => (
             <StackBadge key={tag} tag={tag} tagIcons={tagIcons} />
           ))}
         </span>
@@ -216,15 +260,17 @@ function RecordRow({
 }
 
 /**
- * Some of the placed rows: a few around one record in the admin's preview,
- * where `preview` keeps each row to its pane's width and its links from
- * leaving the editor.
+ * The placed rows: all of them on the page, where `draw` has the lines draw
+ * themselves once, or a few around one record in the admin's preview, where
+ * `preview` keeps each row to its pane's width and its links from leaving the
+ * editor.
  */
 export function BranchRows({
   rows,
   all = rows,
   open,
   tagIcons,
+  draw,
   preview,
 }: {
   rows: Row[];
@@ -233,6 +279,7 @@ export function BranchRows({
   /** The id of the row that starts open. */
   open?: string;
   tagIcons?: TagIconMap;
+  draw?: boolean;
   preview?: boolean;
 }) {
   return rows.map((placed, i) => (
@@ -240,6 +287,7 @@ export function BranchRows({
       key={placed.rec.id}
       placed={placed}
       last={i === rows.length - 1 && placed === all.at(-1)}
+      turn={draw ? { at: i, of: rows.length } : undefined}
       open={placed.rec.id === open}
       built={
         placed.lane === 0

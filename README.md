@@ -297,7 +297,7 @@ Production needs Supabase's OAuth server on once: Authentication → OAuth Serve
 ## Project layout
 
 ```
-app/(site)/          public pages (home, projects, blog, research, about)
+app/(site)/          public pages (home, projects, blog, research, experience, about)
 app/admin/           gated dashboard (CRUD, uploads, moderation, settings)
 app/api/download/    signed-URL PDF downloads (+ logging)
 app/api/comments/    a post's comment thread, as the reader may see it

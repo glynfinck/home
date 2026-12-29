@@ -3,12 +3,18 @@ export type NavItem = {
   href: string;
 };
 
+/** Every section. What a page links to comes from `navItems`. */
 export const NAV_ITEMS: NavItem[] = [
+  { label: "Experience", href: "/experience" },
   { label: "Projects", href: "/projects" },
   { label: "Blog", href: "/blog" },
   { label: "Research", href: "/research" },
   { label: "About", href: "/about" },
 ];
+
+/** The sections to link to. Experience joins once a record is published. */
+export const navItems = (hasExperience: boolean): NavItem[] =>
+  hasExperience ? NAV_ITEMS : NAV_ITEMS.filter((item) => item.href !== "/experience");
 
 export type Crumb = {
   /** The segment as shown, decoded: `quant`, not `quant%20research`. */
@@ -91,17 +97,20 @@ function editDistance(a: string, b: string): number {
  * name (`/blgo`, `/reserch`), which is close enough to be a typo and far
  * enough from everything else that `/pricing` suggests nothing.
  */
-export function nearestSection(pathname: string): NavItem | null {
+export function nearestSection(
+  pathname: string,
+  items: NavItem[] = NAV_ITEMS,
+): NavItem | null {
   const segments = pathname.split("/").filter(Boolean);
   const first = segments[0]?.toLowerCase();
   if (!first) return null;
 
-  const exact = NAV_ITEMS.find((item) => item.href === `/${first}`);
+  const exact = items.find((item) => item.href === `/${first}`);
   if (exact) return segments.length > 1 ? exact : null;
 
   let best: NavItem | null = null;
   let bestDistance = 3;
-  for (const item of NAV_ITEMS) {
+  for (const item of items) {
     const distance = editDistance(first, item.href.slice(1));
     if (distance < bestDistance) {
       best = item;
