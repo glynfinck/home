@@ -32,6 +32,7 @@ const TABLES = [
   "experience_kinds",
   "experience",
   "experience_evidence",
+  "experience_branches",
 ] as const;
 
 const RPCS: [string, Record<string, unknown>][] = [
@@ -42,6 +43,7 @@ const RPCS: [string, Record<string, unknown>][] = [
   ["is_admin", {}],
   ["open_share_link", { p_code: "nope" }],
   ["tag_key", { tag: "C++" }],
+  ["connect_experience", { p_branches: [], p_records: [] }],
 ];
 
 const callers: Record<string, SupabaseClient> = {};

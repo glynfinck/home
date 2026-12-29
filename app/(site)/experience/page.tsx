@@ -28,10 +28,10 @@ export default function ExperiencePage() {
 }
 
 async function Records() {
-  const [{ rows }, tagIcons] = await Promise.all([getPublishedExperience(), getTagIconMap()]);
+  const [{ rows, branches }, tagIcons] = await Promise.all([getPublishedExperience(), getTagIconMap()]);
 
   return rows.length > 0 ? (
-    <Branches rows={rows} tagIcons={tagIcons} />
+    <Branches rows={rows} branches={branches} tagIcons={tagIcons} />
   ) : (
     <p className="mt-10 text-muted-foreground">Nothing here yet.</p>
   );

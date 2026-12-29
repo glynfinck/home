@@ -41,18 +41,21 @@ import { deleteExperience, upsertExperience, type ExperienceInput } from "@/lib/
 import type { AdminExperiencePages } from "@/lib/data/admin";
 import {
   STORY_WORDS,
+  drawnBranches,
   experienceDateSchema,
+  graphBranches,
   hiddenBy,
   isExternal,
   proofOf,
   storyParts,
   storyWords,
   toRow,
+  type ExperienceBranch,
   type ExperienceKind,
   type ExperienceRecord,
   type StoryPart,
 } from "@/lib/experience";
-import { arrange } from "@/lib/experience-graph";
+import { arrange, type Lane } from "@/lib/experience-graph";
 import { slugify } from "@/lib/format";
 import type { TagIconMap } from "@/lib/tag-icons";
 import { cn } from "@/lib/utils";
@@ -83,6 +86,7 @@ const PAGE_SORTS = Object.keys(PAGE_FIELDS) as PageSort[];
 export function ExperienceEditor({
   initial,
   records,
+  branches,
   kinds: savedKinds,
   pages,
   tagOptions,
@@ -92,6 +96,7 @@ export function ExperienceEditor({
   initial: FormValues;
   /** Every record, this one included. */
   records: ExperienceRecord[];
+  branches: ExperienceBranch[];
   kinds: ExperienceKind[];
   pages: AdminExperiencePages;
   tagOptions: TagOption[];
@@ -159,6 +164,7 @@ export function ExperienceEditor({
   const others = records.filter((r) => r.id !== live.id);
   const all = arrange(
     [...others.filter((r) => r.status !== "archived"), live].map((r) => toRow(r, kinds)),
+    graphBranches(branches),
   );
   const at = all.findIndex((p) => p.rec.id === live.id);
   const near = all.slice(Math.max(0, at - 1), at + 2);
@@ -171,6 +177,7 @@ export function ExperienceEditor({
     others
       .filter((r) => r.status !== "archived" || r.id === values.parent_id)
       .map((r) => toRow(r, kinds)),
+    graphBranches(branches),
   )
     .filter((p) => p.lane === 0 || p.rec.id === values.parent_id)
     .map((p) => p.rec);
@@ -228,7 +235,13 @@ export function ExperienceEditor({
           side={
             <LivePreview
               label="Live row"
-              note={whereItSits(all[at]?.lane, parent?.title, all, at)}
+              note={whereItSits(
+                all[at]?.lane,
+                parent?.title,
+                branches.find((b) => b.id === all[at]?.branch)?.name,
+                all,
+                at,
+              )}
               className="max-w-2xl"
             >
               {hidden ? (
@@ -236,7 +249,13 @@ export function ExperienceEditor({
                   It stays off the site until “{hidden.title}”, which it sits under, is published too.
                 </p>
               ) : null}
-              <PreviewRows rows={near} all={all} open={live.id} tagIcons={tagIcons} />
+              <PreviewRows
+                rows={near}
+                all={all}
+                branches={drawnBranches(all, graphBranches(branches))}
+                open={live.id}
+                tagIcons={tagIcons}
+              />
             </LivePreview>
           }
         >
@@ -306,8 +325,15 @@ export function ExperienceEditor({
               </Field>
               <Field label="Under">
                 <Select
-                  value={values.parent_id ?? "none"}
-                  onValueChange={(next) => set("parent_id", next === "none" ? null : next)}
+                  value={values.parent_id ?? values.branch_id ?? "none"}
+                  onValueChange={(next) => {
+                    const onBranch = branches.some((b) => b.id === next);
+                    setValues((v) => ({
+                      ...v,
+                      parent_id: next === "none" || onBranch ? null : next,
+                      branch_id: onBranch ? next : null,
+                    }));
+                  }}
                 >
                   <SelectTrigger className="w-full" aria-label="Under">
                     <SelectValue />
@@ -322,6 +348,16 @@ export function ExperienceEditor({
                         {job.organisation ? `, ${job.organisation}` : ""}
                       </SelectItem>
                     ))}
+                    {branches.length > 0 ? (
+                      <SelectGroup>
+                        <SelectLabel>On a branch</SelectLabel>
+                        {branches.map((b) => (
+                          <SelectItem key={b.id} value={b.id}>
+                            {b.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    ) : null}
                   </SelectContent>
                 </Select>
               </Field>
@@ -562,14 +598,16 @@ export function ExperienceEditor({
 
 /** Where the row lands, in words, beside the preview's label. */
 function whereItSits(
-  lane: 0 | 1 | 2 | undefined,
+  lane: Lane | undefined,
   parent: string | undefined,
+  branch: string | undefined,
   all: { rec: { title: string }; lane: number }[],
   at: number,
 ) {
   if (lane === undefined) return "hidden, because what it sits under is archived";
   if (lane === 0) return "on the career line";
   if (lane === 1) return `built there, above ${parent}`;
+  if (lane === 3) return `on the branch “${branch}”`;
   const job = all.slice(at + 1).find((p) => p.lane === 0)?.rec.title;
   return job ? `own time, above ${job}` : "own time, before the first job or degree";
 }
@@ -581,7 +619,7 @@ function whereItSits(
 function PreviewRows({
   open,
   ...rows
-}: Pick<React.ComponentProps<typeof BranchRows>, "rows" | "all" | "tagIcons"> & { open: string }) {
+}: Pick<React.ComponentProps<typeof BranchRows>, "rows" | "all" | "branches" | "tagIcons"> & { open: string }) {
   const wide = React.useSyncExternalStore(
     (notify) => {
       const query = window.matchMedia("(min-width: 1024px)");

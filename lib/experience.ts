@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-import { arrange, sortKey, type GraphInput, type Placed } from "@/lib/experience-graph";
+import {
+  arrange,
+  sortKey,
+  type GraphBranch,
+  type GraphInput,
+  type Placed,
+} from "@/lib/experience-graph";
 import { slugify } from "@/lib/format";
 import { parseHighlights, type Highlight } from "@/lib/highlights";
 
@@ -80,6 +86,87 @@ export function keyedParts(
     used.add(key);
     return { ...part, key };
   });
+}
+
+/* ------------------------------- branches ------------------------------- */
+
+/** Records that belong together over the years, and the job or degree they led to. */
+export type ExperienceBranch = { id: string; name: string; merged_into: string | null };
+
+export const branchNameSchema = z.string().trim().min(1, "Give the branch a name").max(40);
+
+export const graphBranches = (branches: ExperienceBranch[]): GraphBranch[] =>
+  branches.map(({ id, name, merged_into }) => ({ id, name, into: merged_into }));
+
+/**
+ * The branches the placed rows draw, the one that started first first, so a
+ * new one doesn't take an older one's colour. One that merges nowhere on the
+ * page says so: what it led to may still be a draft.
+ */
+export function drawnBranches(rows: Placed<unknown>[], branches: GraphBranch[]): GraphBranch[] {
+  const at = (id: string) => rows.findLastIndex((row) => row.branch === id);
+  const merged = new Set(rows.flatMap((row) => row.merges.map((l) => l.branch)));
+  return branches
+    .filter((b) => at(b.id) >= 0)
+    .sort((a, b) => at(b.id) - at(a.id))
+    .map((b) => (merged.has(b.id) ? b : { ...b, into: null }));
+}
+
+/** What `connectionProblem` needs to know of a record. */
+type Connected = Pick<ExperienceRecord, "id" | "title" | "kind" | "date" | "parent_id" | "branch_id">;
+
+/**
+ * What is wrong with how the records connect, in words, or null. The graph
+ * would draw any of these somehow, by leaving a record or a merge out, so
+ * they are refused before they are saved.
+ */
+export function connectionProblem(
+  records: Connected[],
+  branches: ExperienceBranch[],
+  kinds: Pick<ExperienceKind, "slug" | "career">[],
+): string | null {
+  const byId = new Map(records.map((r) => [r.id, r]));
+  const career = new Set(kinds.filter((k) => k.career).map((k) => k.slug));
+
+  for (const r of records) {
+    if (r.branch_id && !branches.some((b) => b.id === r.branch_id)) {
+      return `The branch “${r.title}” is on no longer exists`;
+    }
+    if (r.parent_id && r.branch_id) {
+      return `“${r.title}” can sit under something or be on a branch, not both`;
+    }
+    if (r.parent_id && !byId.has(r.parent_id)) {
+      return "The record it sits under no longer exists";
+    }
+    const seen = new Set([r.id]);
+    for (let at = r.parent_id; at; at = byId.get(at)?.parent_id ?? null) {
+      if (at === r.id) {
+        return r.parent_id === r.id
+          ? "A record can't sit under itself"
+          : `“${byId.get(r.parent_id!)!.title}” already sits under “${r.title}”, so it can't go above it`;
+      }
+      if (seen.has(at)) break;
+      seen.add(at);
+    }
+  }
+
+  const names = branches.map((b) => b.name.toLowerCase());
+  const twice = branches.find((b, i) => names.indexOf(b.name.toLowerCase()) !== i);
+  if (twice) return `There are two branches called “${twice.name}”`;
+
+  for (const branch of branches) {
+    if (!branch.merged_into) continue;
+    const job = byId.get(branch.merged_into);
+    if (!job) return `What “${branch.name}” led to no longer exists`;
+    if (!career.has(job.kind) || job.parent_id || job.branch_id) {
+      return `“${job.title}” isn't on the career line, so “${branch.name}” can't merge into it`;
+    }
+    const late = records.find((r) => r.branch_id === branch.id && sortKey(r.date) >= sortKey(job.date));
+    if (late) {
+      return `“${late.title}” (${formatWhen(late.date)}) isn't from before “${job.title}” (${formatWhen(job.date)}), so “${branch.name}” can't merge there`;
+    }
+  }
+  return null;
 }
 
 /* -------------------------------- story --------------------------------- */
@@ -195,6 +282,7 @@ export type ExperienceRecord = {
   date: string;
   ended: string | null;
   parent_id: string | null;
+  branch_id: string | null;
   story: StoryPart[];
   team_size: number | null;
   highlights: Highlight[];
@@ -237,6 +325,7 @@ export type ExperienceFields = {
   date: string;
   ended: string | null;
   parent_id: string | null;
+  branch_id: string | null;
   story: StoryPart[];
   team_size: number | null;
   highlights: Highlight[];
@@ -255,6 +344,7 @@ export const NEW_RECORD: Omit<ExperienceFields, "title" | "slug" | "kind" | "sum
   organisation: "",
   ended: null,
   parent_id: null,
+  branch_id: null,
   story: [],
   team_size: null,
   highlights: [],
@@ -277,6 +367,7 @@ export const experienceFields = (r: ExperienceRecord): ExperienceFields => ({
   date: r.date,
   ended: r.ended,
   parent_id: r.parent_id,
+  branch_id: r.branch_id,
   story: r.story,
   team_size: r.team_size,
   highlights: r.highlights,
@@ -374,6 +465,7 @@ export function toRow(r: ExperienceRecord, kinds: KindForRow[]): ExperienceRow {
     career: kind?.career ?? false,
     date: r.date,
     parent: r.parent_id,
+    branch: r.branch_id,
     title: r.title,
     summary: r.summary,
     organisation: r.organisation,
@@ -396,6 +488,7 @@ export function toRow(r: ExperienceRecord, kinds: KindForRow[]): ExperienceRow {
 export function adminOrder(
   records: ExperienceRecord[],
   kinds: KindForRow[],
+  branches: ExperienceBranch[] = [],
 ): (Placed<ExperienceRecord> | { rec: ExperienceRecord; lane: null })[] {
   const career = new Set(kinds.filter((k) => k.career).map((k) => k.slug));
   const placed = arrange(
@@ -408,7 +501,9 @@ export function adminOrder(
         career: career.has(rec.kind),
         date: rec.date,
         parent: rec.parent_id,
+        branch: rec.branch_id,
       })),
+    graphBranches(branches),
   ).map((p) => ({ ...p, rec: p.rec.rec }));
   const there = new Set(placed.map(({ rec }) => rec.id));
   const rest = records

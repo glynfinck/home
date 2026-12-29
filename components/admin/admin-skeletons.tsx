@@ -636,6 +636,7 @@ export type EditorShape =
   | "project"
   | "paper"
   | "experience"
+  | "graph"
   | "dataset"
   | "chart"
   | "settings";
@@ -656,6 +657,7 @@ const EDITOR_SHAPES: Record<
   project: { tabs: ["w-8", "w-11", "w-14"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
   paper: { tabs: ["w-9", "w-14", "w-24"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
   experience: { save: "w-26", phoneSave: "w-16", note: "w-11" },
+  graph: { view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
   dataset: { tabs: ["w-8", "w-10"], save: "w-26", phoneSave: "w-16", note: "w-21" },
   chart: { tabs: ["w-8", "w-9", "w-8"], save: "w-26", phoneSave: "w-16", note: "w-11" },
   settings: { tabs: ["w-20", "w-9", "w-13", "w-9", "w-8"], view: "w-38", save: "w-30", phoneSave: "w-11", note: "w-11", toolbar: true },
@@ -720,7 +722,7 @@ export function EditorSkeleton({ shape, isNew = false }: { shape: EditorShape; i
   const { view, save, phoneSave, note, toolbar, ...shaped } = EDITOR_SHAPES[shape];
   // A new dataset is one page. Its tabs come with its data.
   const tabs = isNew && shape === "dataset" ? undefined : shaped.tabs;
-  const menu = !isNew && shape !== "settings";
+  const menu = !isNew && shape !== "settings" && shape !== "graph";
   return (
     <div data-editor-shell="" className="absolute inset-0 z-10 flex flex-col bg-background">
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 bg-background/80 pr-3 pl-4 max-[379px]:gap-1.5 max-[379px]:pl-3 sm:gap-3 sm:pr-4 sm:pl-6">
@@ -730,7 +732,9 @@ export function EditorSkeleton({ shape, isNew = false }: { shape: EditorShape; i
         <div className="min-w-0 flex-1 sm:flex-initial">
           <Skeleton className="h-3.5 w-52 max-w-full sm:w-80" />
         </div>
-        <Skeleton className="hidden h-5 w-19 shrink-0 rounded-full sm:block" />
+        {shape === "graph" ? null : (
+          <Skeleton className="hidden h-5 w-19 shrink-0 rounded-full sm:block" />
+        )}
         <Skeleton className="size-2 shrink-0 rounded-full sm:hidden" />
         <Skeleton className={cn("hidden h-3 shrink-0 sm:block", isNew ? "w-21" : note)} />
         <span className="hidden flex-1 sm:block" />
@@ -875,6 +879,37 @@ function EditorPanes({ shape, isNew }: { shape: EditorShape; isNew: boolean }) {
           </div>
           <Skeleton className="mb-5 h-48 w-full" />
           <FieldSkeleton />
+        </div>
+      );
+    case "graph":
+      // The graph's bar and rows, 52px each, with the panel beside them on a laptop.
+      return (
+        <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 overflow-hidden bg-background">
+            <div className="flex h-12 items-center gap-2 border-b border-border/70 px-4 sm:px-6">
+              <Skeleton className="h-8 w-43" />
+              <span className="flex-1" />
+              <Skeleton className="mx-1.5 size-4" />
+              <Skeleton className="mx-1.5 size-4" />
+            </div>
+            <div className="relative px-2 py-4 sm:px-4">
+              {["w-16", "w-24", "w-56", "w-20", "w-64", "w-52", "w-60", "w-48", "w-32", "w-24", "w-40", "w-28"].map(
+                (width, i) => (
+                  <div key={i} className="flex h-13 items-center gap-3 pr-2 pl-20">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <Skeleton className={cn("h-3.5 max-w-full", width)} />
+                      <Skeleton className="h-2.5 w-14" />
+                    </div>
+                    <Skeleton className="h-3 w-14 shrink-0" />
+                  </div>
+                ),
+              )}
+            </div>
+          </div>
+          <div className="hidden space-y-8 border-l border-border/70 bg-background px-6 pt-6 lg:block">
+            <TextLines widths={["w-32", "w-full", "w-3/5", "w-full", "w-2/5"]} row="h-5" bar="h-2.5" />
+            <TextLines widths={["w-14", "w-20", "w-24", "w-20"]} row="h-7" bar="h-2.5" />
+          </div>
         </div>
       );
     case "experience":

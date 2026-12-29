@@ -2,14 +2,21 @@ import { unstable_cache } from "next/cache";
 
 import { safeRead } from "@/lib/data/util";
 import { CACHE_TAGS } from "@/lib/data/settings";
-import { parseParts, readRecord, toRow, type ExperienceRow } from "@/lib/experience";
-import { arrange, type Placed } from "@/lib/experience-graph";
+import {
+  drawnBranches,
+  graphBranches,
+  parseParts,
+  readRecord,
+  toRow,
+  type ExperienceRow,
+} from "@/lib/experience";
+import { arrange, type GraphBranch, type Placed } from "@/lib/experience-graph";
 import { navItems, type NavItem } from "@/lib/nav";
 import { contentDb } from "@/lib/supabase/content";
 
 /** A whole record: its own fields, the pages it points at and its proof links. */
 export const EXPERIENCE_COLUMNS = `
-  id, slug, kind, title, summary, organisation, date, ended, parent_id, story,
+  id, slug, kind, title, summary, organisation, date, ended, parent_id, branch_id, story,
   team_size, highlights, tech_stack, topics, keywords, status, updated_at,
   project:projects(id, slug, title, status, github_url, live_url, tech_stack),
   paper:research_papers(id, slug, title, status, published_at),
@@ -20,6 +27,8 @@ export const EXPERIENCE_COLUMNS = `
 type PublishedExperience = {
   /** In page order, each with its place in the graph. */
   rows: Placed<ExperienceRow>[];
+  /** The named branches those rows draw. */
+  branches: GraphBranch[];
   /** Search words by slug. Apart from the rows, so the page doesn't carry them. */
   words: Record<string, string[]>;
 };
@@ -31,18 +40,25 @@ type PublishedExperience = {
  */
 const readPublished = unstable_cache(
   async (): Promise<PublishedExperience> => {
-    const [records, kinds] = await Promise.all([
+    const [records, kinds, named] = await Promise.all([
       contentDb.from("experience").select(EXPERIENCE_COLUMNS).eq("status", "published"),
       contentDb.from("experience_kinds").select("slug, career, parts"),
+      contentDb.from("experience_branches").select("id, name, merged_into"),
     ]);
     if (records.error) throw records.error;
     if (kinds.error) throw kinds.error;
+    if (named.error) throw named.error;
 
     const parts = kinds.data.map((kind) => ({ ...kind, parts: parseParts(kind.parts) }));
-    const rows = arrange(records.data.map((row) => toRow(readRecord(row), parts)));
+    const branches = graphBranches(named.data);
+    const rows = arrange(
+      records.data.map((row) => toRow(readRecord(row), parts)),
+      branches,
+    );
     const shown = new Set(rows.map(({ rec }) => rec.slug));
     return {
       rows,
+      branches: drawnBranches(rows, branches),
       words: Object.fromEntries(
         records.data
           .filter((r) => shown.has(r.slug))
@@ -58,7 +74,7 @@ const readPublished = unstable_cache(
 );
 
 export const getPublishedExperience = (): Promise<PublishedExperience> =>
-  safeRead("experience", readPublished, { rows: [], words: {} });
+  safeRead("experience", readPublished, { rows: [], branches: [], words: {} });
 
 /**
  * Whether the page has anything on it. Every page asks, through the navbar,

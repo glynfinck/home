@@ -582,7 +582,11 @@ from (values
   ('draft-job', 'role', 'Secret draft job', 'Not ready to show', 'Example Ltd', '2026-09', null,
     '[]', null, '[]', '{}', '{}', null, null, null, 'draft'),
   ('under-a-draft', 'project', 'Built at the secret job', 'Published, but its job is not', null, '2026-10', null,
-    '[]', null, '[]', '{}', '{}', null, null, null, 'published')
+    '[]', null, '[]', '{}', '{}', null, null, null, 'published'),
+  ('first-program', 'project', 'First program', 'It printed the prime numbers', null, '2017-03', null,
+    '[]', 1, '[]', '{C}', '{}', null, null, null, 'published'),
+  ('maths-puzzles', 'project', 'Maths puzzles in code', 'A few every week, for fun', null, '2019-05', null,
+    '[]', 1, '[]', '{Python}', '{}', null, null, null, 'published')
 ) as r(slug, kind, title, summary, organisation, date, ended, story, team_size, highlights, tech_stack, keywords, project, paper, post, status)
 on conflict (slug) do update set
   kind = excluded.kind,
@@ -609,3 +613,12 @@ from public.experience p, (values
   ('under-a-draft', 'draft-job')
 ) as v(slug, parent)
 where e.slug = v.slug and p.slug = v.parent;
+
+-- A named branch, which passes the robot and merges into the first job.
+insert into public.experience_branches (name, merged_into)
+select 'learning to program', id from public.experience where slug = 'first-job'
+on conflict (name) do update set merged_into = excluded.merged_into;
+
+update public.experience
+set branch_id = (select id from public.experience_branches where name = 'learning to program')
+where slug in ('first-program', 'maths-puzzles');

@@ -2,13 +2,19 @@ import "server-only";
 
 import { z } from "zod";
 
-import { adminListExperience, adminListExperienceKinds } from "@/lib/data/admin";
+import {
+  adminListExperience,
+  adminListExperienceBranches,
+  adminListExperienceKinds,
+} from "@/lib/data/admin";
 import { CACHE_TAGS } from "@/lib/data/settings";
 import {
   MAX_PARTS,
   NEW_RECORD,
   adminOrder,
+  branchNameSchema,
   cleanStory,
+  connectionProblem,
   endsAfter,
   evidenceSchema,
   experienceDateSchema,
@@ -35,6 +41,7 @@ import {
   slugSchema,
   statusSchema,
 } from "@/lib/ops/define";
+import type { DbClient } from "@/lib/supabase/server";
 
 // Experience records: one per thing Glyn could be asked about in an
 // interview. Everything in a record is written to be public, so there is no
@@ -64,6 +71,11 @@ export const experienceSchema = z.object({
   parent_id: idSchema
     .nullable()
     .describe("The id of the job or degree it happened at, or null for his own time"),
+  branch_id: idSchema
+    .nullable()
+    .describe(
+      "The id of a named branch from list_experience, for own-time records that belong together over the years. Not together with parent_id",
+    ),
   story: storySchema.describe(
     "What the row says when opened, one entry per part of the kind, about 150 words in all. Empty parts are skipped",
   ),
@@ -94,25 +106,6 @@ export const experienceSchema = z.object({
   status: statusSchema,
 });
 
-/** Refuses a parent that isn't there, or that already sits under this record. */
-function checkParent(records: ExperienceRecord[], id: string | undefined, parentId: string) {
-  const byId = new Map(records.map((r) => [r.id, r]));
-  const parent = byId.get(parentId);
-  if (!parent) throw new OpError("The record it sits under no longer exists");
-  const seen = new Set<string>();
-  for (let at: ExperienceRecord | undefined = parent; at && !seen.has(at.id); ) {
-    if (at.id === id) {
-      throw new OpError(
-        parent.id === id
-          ? "A record can't sit under itself"
-          : `“${parent.title}” already sits under this record, so it can't go above it`,
-      );
-    }
-    seen.add(at.id);
-    at = at.parent_id ? byId.get(at.parent_id) : undefined;
-  }
-}
-
 /** Refuses a kind that doesn't exist, and a story part no kind has (a typo in its key). */
 function checkKind(kinds: ExperienceKind[], fields: ExperienceFields, current?: ExperienceRecord) {
   const kind = kinds.find((k) => k.slug === fields.kind);
@@ -136,19 +129,21 @@ function checkKind(kinds: ExperienceKind[], fields: ExperienceFields, current?: 
 export const listExperience = defineOp({
   name: "list_experience",
   about:
-    "List every experience record, drafts too, in the order the page shows them, archived ones last: id, slug, kind, title, one line, dates, what it sits under, status and whether a visitor can check it",
+    "List every experience record, drafts too, in the order the page shows them, archived ones last: id, slug, kind, title, one line, dates, what it sits under or which named branch it is on, status and whether a visitor can check it. Then the branches, each with the job or degree it led to",
   effect: "read",
   permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => {
-    const [records, kinds] = await Promise.all([
+    const [records, kinds, branches] = await Promise.all([
       adminListExperience(supabase),
       adminListExperienceKinds(supabase),
+      adminListExperienceBranches(supabase),
     ]);
     const titles = new Map(records.map((r) => [r.id, r.title]));
+    const names = new Map(branches.map((b) => [b.id, b.name]));
     return {
       data: {
-        records: adminOrder(records, kinds).map(({ rec }) => ({
+        records: adminOrder(records, kinds, branches).map(({ rec }) => ({
           id: rec.id,
           slug: rec.slug,
           kind: rec.kind,
@@ -158,8 +153,14 @@ export const listExperience = defineOp({
           date: rec.date,
           ended: rec.ended,
           under: rec.parent_id ? { id: rec.parent_id, title: titles.get(rec.parent_id) } : null,
+          branch: rec.branch_id ? { id: rec.branch_id, name: names.get(rec.branch_id) } : null,
           status: rec.status,
           proof: proofOf(rec).links.length > 0 ? "checkable" : "own account",
+        })),
+        branches: branches.map(({ id, name, merged_into }) => ({
+          id,
+          name,
+          led_to: merged_into ? { id: merged_into, title: titles.get(merged_into) } : null,
         })),
       },
     };
@@ -181,6 +182,12 @@ export const getExperience = defineOp({
   },
 });
 
+/** A branch is its records, so one that lost its last goes. Connecting nothing does only that. */
+async function dropEmptyBranches(supabase: DbClient) {
+  const { error } = await supabase.rpc("connect_experience", { p_branches: [], p_records: [] });
+  if (error) throw dbError(error);
+}
+
 export const saveExperience = defineOp({
   name: "save_experience",
   about:
@@ -189,9 +196,10 @@ export const saveExperience = defineOp({
   permission: "experience:write",
   input: saveInput(experienceSchema),
   run: async ({ supabase }, { id, ...given }) => {
-    const [records, kinds] = await Promise.all([
+    const [records, kinds, branches] = await Promise.all([
       adminListExperience(supabase),
       adminListExperienceKinds(supabase),
+      adminListExperienceBranches(supabase),
     ]);
     const current = id ? records.find((r) => r.id === id) : undefined;
     if (id && !current) throw new OpError("No such experience record");
@@ -200,11 +208,22 @@ export const saveExperience = defineOp({
       ...(current ? experienceFields(current) : NEW_RECORD),
       ...defined(given),
     };
+    // Putting it somewhere new takes it from where it was.
+    if (given.parent_id && given.branch_id === undefined) merged.branch_id = null;
+    if (given.branch_id && given.parent_id === undefined) merged.parent_id = null;
     if (!merged.slug && merged.title) merged.slug = slugify(merged.title);
     const { links, ...fields } = parseOr(experienceSchema, merged);
 
     const kind = checkKind(kinds, { ...fields, links }, current);
-    if (fields.parent_id) checkParent(records, id, fields.parent_id);
+    // A new record has no id yet, and nothing can sit under it.
+    const self = { ...fields, id: id ?? "new" };
+    const problem = connectionProblem(
+      [...records.filter((r) => r.id !== id), self],
+      branches,
+      kinds,
+    );
+    // Something already wrong elsewhere is no reason to refuse this one.
+    if (problem && problem !== connectionProblem(records, branches, kinds)) throw new OpError(problem);
     if (kind.career && fields.ended && !endsAfter(fields.date, fields.ended)) {
       throw new OpError("It can't have ended before it started");
     }
@@ -226,6 +245,8 @@ export const saveExperience = defineOp({
         "23503": "The project, paper or post it links to no longer exists",
       });
     }
+
+    if (current?.branch_id && fields.branch_id !== current.branch_id) await dropEmptyBranches(supabase);
 
     // Links are matched by address, so one that stays keeps its row. New and
     // reworded ones go in before old ones come out: if this stops half-way,
@@ -267,7 +288,74 @@ export const deleteExperience = defineOp({
         "23503": "Other records sit under this one. Move or delete those first",
       });
     }
+    await dropEmptyBranches(supabase);
     return { data: { id }, revalidate: REVALIDATE };
+  },
+});
+
+/* ------------------------------ connections ----------------------------- */
+
+export const connectionsSchema = z.object({
+  branches: z
+    .array(
+      z.object({
+        id: idSchema.describe("The branch's id. For a new branch, a new random UUID"),
+        name: branchNameSchema.describe("A few words: learning to program"),
+        merged_into: idSchema
+          .nullable()
+          .describe("The id of the job or degree it led to, which must have started after everything on it, or null"),
+      }),
+    )
+    .max(20)
+    .default([])
+    .describe("Branches to add or change. The ones left out stay as they are"),
+  records: z
+    .array(
+      z.object({
+        id: idSchema,
+        parent_id: idSchema.nullable().describe("The job or degree it happened at"),
+        branch_id: idSchema.nullable().describe("Or the branch it is on. Neither: his own time"),
+      }),
+    )
+    .max(200)
+    .default([])
+    .describe("Records to move. The ones left out stay where they are"),
+});
+export type Connections = z.infer<typeof connectionsSchema>;
+
+export const connectExperience = defineOp({
+  name: "connect_experience",
+  about:
+    "Change how experience records connect, all at once or not at all: what each one sits under, which named branch it is on, and which job or degree a branch led to, where its line merges back into the career line. A branch left with no records is removed",
+  effect: "write",
+  permission: "experience:write",
+  input: connectionsSchema,
+  run: async ({ supabase }, given) => {
+    const [records, kinds, branches] = await Promise.all([
+      adminListExperience(supabase),
+      adminListExperienceKinds(supabase),
+      adminListExperienceBranches(supabase),
+    ]);
+    const moves = new Map(given.records.map((r) => [r.id, r]));
+    if (given.records.some((r) => !records.some((x) => x.id === r.id))) {
+      throw new OpError("One of the records no longer exists. Reload to see what changed");
+    }
+    const problem = connectionProblem(
+      records.map((r) => ({ ...r, ...moves.get(r.id) })),
+      [...branches.filter((b) => !given.branches.some((g) => g.id === b.id)), ...given.branches],
+      kinds,
+    );
+    if (problem) throw new OpError(problem);
+
+    const { error } = await supabase.rpc("connect_experience", {
+      p_branches: given.branches,
+      p_records: given.records,
+    });
+    if (error) throw dbError(error, { "23505": "There is already a branch with that name" });
+    return {
+      data: { branches: await adminListExperienceBranches(supabase) },
+      revalidate: REVALIDATE,
+    };
   },
 });
 

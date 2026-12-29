@@ -9,6 +9,7 @@ import type { Tables } from "@/types/helpers";
 import {
   parseParts,
   readRecord,
+  type ExperienceBranch,
   type ExperienceKind,
   type ExperienceRecord,
 } from "@/lib/experience";
@@ -206,6 +207,18 @@ export async function adminListExperience(client?: DbClient): Promise<Experience
   const { data, error } = await supabase.from("experience").select(EXPERIENCE_COLUMNS);
   if (error) throw error;
   return data.map(readRecord);
+}
+
+/** The named branches records can be on, by name. */
+export async function adminListExperienceBranches(client?: DbClient): Promise<ExperienceBranch[]> {
+  unstable_noStore();
+  const supabase = client ?? (await adminDb());
+  const { data, error } = await supabase
+    .from("experience_branches")
+    .select("id, name, merged_into")
+    .order("name", { ascending: true });
+  if (error) throw error;
+  return data;
 }
 
 /** The kinds, in order, each with how many records use it. */

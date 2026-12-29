@@ -4,6 +4,9 @@ import {
   NEW_RECORD,
   adminOrder,
   cleanStory,
+  connectionProblem,
+  drawnBranches,
+  graphBranches,
   endsAfter,
   evidenceSchema,
   experienceDateSchema,
@@ -28,6 +31,7 @@ const record = (id: string, change: Partial<ExperienceRecord> = {}): ExperienceR
   date: "2026-07",
   ended: null,
   parent_id: null,
+  branch_id: null,
   story: [],
   team_size: null,
   highlights: NEW_RECORD.highlights,
@@ -187,6 +191,50 @@ describe("a row", () => {
   it("uses its own stack before the project's", () => {
     expect(stackOf(record("x", { project: project() }))).toEqual(["Expo"]);
     expect(stackOf(record("x", { project: project(), tech_stack: ["q"] }))).toEqual(["q"]);
+  });
+});
+
+describe("how records connect", () => {
+  const kinds = [
+    { slug: "role", career: true },
+    { slug: "project", career: false },
+  ];
+  const branch = (merged_into: string | null = null) => ({ id: "b", name: "learning", merged_into });
+  const all = [
+    record("job", { kind: "role", date: "2022-01" }),
+    record("course", { date: "2016", branch_id: "b" }),
+    record("tool", { date: "2023", parent_id: "job" }),
+  ];
+  const having = (id: string, change: Partial<ExperienceRecord>) =>
+    all.map((r) => (r.id === id ? { ...r, ...change } : r));
+  const problem = (records = all, branches = [branch("job")]) => connectionProblem(records, branches, kinds);
+
+  it("has nothing to say when they do", () => {
+    expect(problem()).toBeNull();
+    expect(problem(all, [branch()])).toBeNull();
+  });
+
+  it("refuses a loop, two places at once, and what isn't there", () => {
+    expect(problem(having("job", { parent_id: "job" }))).toMatch(/under itself/);
+    expect(problem(having("job", { parent_id: "tool" }))).toMatch(/already sits under/);
+    expect(problem(having("course", { parent_id: "job" }))).toMatch(/not both/);
+    expect(problem(having("tool", { parent_id: "gone" }))).toMatch(/no longer exists/);
+    expect(problem(all, [])).toMatch(/no longer exists/);
+    expect(problem(all, [branch(), { id: "c", name: "Learning", merged_into: null }])).toMatch(/two branches called/);
+  });
+
+  it("only merges into a job or degree from after everything on the branch", () => {
+    expect(problem(all, [branch("gone")])).toMatch(/no longer exists/);
+    expect(problem(all, [branch("tool")])).toMatch(/isn't on the career line/);
+    expect(problem(having("course", { date: "2022-01" }))).toMatch(/isn't from before/);
+    expect(problem(having("course", { date: "2021-12" }))).toBeNull();
+  });
+
+  it("draws the branches with a record on the page, the one that started first first", () => {
+    const branches = [branch("job"), { id: "c", name: "robots", merged_into: null }, { id: "d", name: "empty", merged_into: null }];
+    const placed = adminOrder([...all, record("arm", { date: "2015", branch_id: "c" })], kinds.map((k) => ({ ...k, parts: [] })), branches);
+    const rows = placed.filter((p) => p.lane !== null) as Parameters<typeof drawnBranches>[0];
+    expect(drawnBranches(rows, graphBranches(branches)).map((b) => b.name)).toEqual(["robots", "learning"]);
   });
 });
 
