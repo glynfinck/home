@@ -11,7 +11,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { DeleteButton } from "@/components/admin/delete-button";
 import {
   CharCount,
   DetailSection,
@@ -22,7 +21,7 @@ import {
   EditorTab,
   Field,
   LivePreview,
-  Segmented,
+  SlugField,
   useLocalDraft,
   useShortcuts,
   useTabParam,
@@ -50,13 +49,12 @@ import { slugify } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type ProjectFormValues = Omit<ProjectInput, "id"> & { id?: string };
-type Tab = "card" | "banner" | "writeup" | "settings";
+type Tab = "card" | "banner" | "writeup";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "card", label: "Card" },
   { value: "banner", label: "Banner" },
   { value: "writeup", label: "Write-up" },
-  { value: "settings", label: "Settings" },
 ];
 
 const SUMMARY_MAX = 200;
@@ -64,8 +62,8 @@ const SUMMARY_MAX = 200;
 /**
  * A project shows up on the site as a card (lists and the home page) and as
  * its own page, which opens with a banner and goes on to the write-up. The
- * editor has a tab for each of those, plus one for publishing, and each tab
- * shows what you're editing as the site draws it.
+ * editor has a tab for each of those, and each tab shows what you're editing
+ * as the site draws it. The status is in the top bar.
  */
 export function ProjectEditor({
   initial,
@@ -138,7 +136,6 @@ export function ProjectEditor({
   } as unknown as Project;
 
   const published = saved.status === "published";
-  const slugChanged = published && values.slug !== saved.slug;
   const words = wordCount(values.content);
 
   return (
@@ -152,12 +149,23 @@ export function ProjectEditor({
           backHref="/admin/projects"
           backLabel="projects"
           address={values.slug || "new"}
-          status={saved.id ? saved.status : "draft"}
+          status={values.status}
+          onStatusChange={(status) => set("status", status)}
           dirty={dirty}
           savedNote={saved.id ? "saved" : "not saved yet"}
           viewHref={saved.id && published ? `/projects/${saved.slug}` : undefined}
           onSave={save}
           saving={pending}
+          remove={
+            values.id
+              ? {
+                  label: "Project",
+                  description: "The project will be permanently deleted.",
+                  action: () => deleteProject(values.id!),
+                  redirectTo: "/admin/projects",
+                }
+              : null
+          }
         />
       }
       toolbar={
@@ -282,6 +290,47 @@ export function ProjectEditor({
               </Field>
             </div>
           </DetailSection>
+
+          <DetailSection title="Listing" note="the home page and /projects">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_7rem]">
+              <div className="col-span-2 sm:col-span-1">
+                <SlugField
+                  prefix="/projects/"
+                  value={values.slug}
+                  saved={saved.slug}
+                  live={published && "project"}
+                  onChange={(slug) => {
+                    setSlugTouched(true);
+                    set("slug", slug);
+                  }}
+                />
+              </div>
+              <Field label="Year">
+                <Input
+                  type="number"
+                  value={values.year ?? ""}
+                  placeholder="none"
+                  onChange={(e) => set("year", e.target.value ? Number(e.target.value) : null)}
+                  className="font-mono"
+                />
+              </Field>
+              <Field label="Sort order">
+                <Input
+                  type="number"
+                  value={values.sort_order}
+                  onChange={(e) => set("sort_order", Number(e.target.value) || 0)}
+                  className="font-mono"
+                />
+              </Field>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <Switch
+                checked={values.featured}
+                onCheckedChange={(checked) => set("featured", checked)}
+              />
+              Featured on home page
+            </label>
+          </DetailSection>
         </EditorColumns>
       </EditorTab>
 
@@ -352,87 +401,6 @@ export function ProjectEditor({
         />
       </EditorTab>
 
-      <EditorTab value="settings">
-        <EditorColumns
-          side={
-            <>
-              <DetailSection title="Listing" note="the home page and /projects">
-                <label className="flex items-center gap-2 text-sm">
-                  <Switch
-                    checked={values.featured}
-                    onCheckedChange={(checked) => set("featured", checked)}
-                  />
-                  Featured on home page
-                </label>
-                <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
-                  <Field label="Year">
-                    <Input
-                      type="number"
-                      value={values.year ?? ""}
-                      placeholder="none"
-                      onChange={(e) =>
-                        set("year", e.target.value ? Number(e.target.value) : null)
-                      }
-                      className="font-mono"
-                    />
-                  </Field>
-                  <Field label="Sort order">
-                    <Input
-                      type="number"
-                      value={values.sort_order}
-                      onChange={(e) => set("sort_order", Number(e.target.value) || 0)}
-                      className="font-mono"
-                    />
-                  </Field>
-                </div>
-              </DetailSection>
-              {values.id ? (
-                <DetailSection title="Danger zone">
-                  <div className="self-start">
-                    <DeleteButton
-                      label="Project"
-                      description="The project will be permanently deleted."
-                      action={() => deleteProject(values.id!)}
-                      redirectTo="/admin/projects"
-                    />
-                  </div>
-                </DetailSection>
-              ) : null}
-            </>
-          }
-        >
-          <DetailSection title="Publish">
-            <Segmented
-              className="flex w-full [&>button]:flex-1 sm:max-w-sm"
-              value={values.status}
-              onChange={(status) => set("status", status)}
-              options={[
-                { value: "draft", label: "Draft" },
-                { value: "published", label: "Published" },
-                { value: "archived", label: "Archived" },
-              ]}
-            />
-            <Field label="URL">
-              <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-base md:text-sm">
-                <span className="shrink-0 pl-3 text-muted-foreground">/projects/</span>
-                <input
-                  value={values.slug}
-                  onChange={(e) => {
-                    setSlugTouched(true);
-                    set("slug", slugify(e.target.value) || e.target.value);
-                  }}
-                  className="min-w-0 flex-1 bg-transparent py-2 pr-3 outline-none"
-                />
-              </div>
-              {slugChanged ? (
-                <span className="text-xs text-amber-700 dark:text-amber-300">
-                  This project is live. Links to the old URL will stop working after you save.
-                </span>
-              ) : null}
-            </Field>
-          </DetailSection>
-        </EditorColumns>
-      </EditorTab>
     </EditorShell>
   );
 }

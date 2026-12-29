@@ -26,7 +26,7 @@ export default async function NewProjectPage() {
         featured: false,
         sort_order: 0,
         year: new Date().getFullYear(),
-        status: "published",
+        status: "draft",
       }}
     />
   );

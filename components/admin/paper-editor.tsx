@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Textarea } from "@/components/ui/textarea";
-import { DeleteButton } from "@/components/admin/delete-button";
 import {
   DetailSection,
   EditorColumns,
@@ -13,8 +12,7 @@ import {
   EditorHeader,
   EditorShell,
   EditorTab,
-  Field,
-  Segmented,
+  SlugField,
   useLocalDraft,
   useShortcuts,
   useTabParam,
@@ -40,18 +38,18 @@ import { slugify } from "@/lib/format";
 import { MAX_HIGHLIGHTS } from "@/lib/highlights";
 
 type PaperFormValues = Omit<PaperInput, "id"> & { id?: string };
-type Tab = "paper" | "writeup" | "numbers" | "settings";
+type Tab = "paper" | "writeup" | "numbers";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "paper", label: "Paper" },
   { value: "writeup", label: "Write-up" },
   { value: "numbers", label: "Numbers & PDF" },
-  { value: "settings", label: "Settings" },
 ];
 
 /**
- * A paper's tabs: the title and abstract, the optional web write-up, the
- * headline numbers and PDF it carries, and publishing.
+ * A paper's tabs: the title, abstract and address, the optional web
+ * write-up, and the headline numbers and PDF it carries. The status is in the
+ * top bar.
  */
 export function PaperEditor({
   initial,
@@ -118,12 +116,24 @@ export function PaperEditor({
           backHref="/admin/research"
           backLabel="research"
           address={values.slug || "new"}
-          status={saved.id ? saved.status : "draft"}
+          status={values.status}
+          onStatusChange={(status) => set("status", status)}
           dirty={dirty}
           savedNote={saved.id ? "saved" : "not saved yet"}
           viewHref={saved.id && saved.status === "published" ? `/research/${saved.slug}` : undefined}
           onSave={save}
           saving={pending}
+          remove={
+            values.id
+              ? {
+                  label: "Paper",
+                  description:
+                    "The paper metadata will be permanently deleted (the PDF stays in storage).",
+                  action: () => deletePaper(values.id!),
+                  redirectTo: "/admin/research",
+                }
+              : null
+          }
         />
       }
       toolbar={
@@ -159,7 +169,20 @@ export function PaperEditor({
             value={values.abstract}
             placeholder="Shown on the research card and at the top of the paper page."
             onChange={(e) => set("abstract", e.target.value)}
-            className="min-h-32 resize-none font-serif text-base leading-relaxed md:text-[15px]"
+            className="mb-5 min-h-32 resize-none font-serif text-base leading-relaxed md:text-[15px]"
+          />
+          <SlugField
+            prefix="/research/"
+            aside={
+              values.published_at ? `live since ${values.published_at.slice(0, 10)}` : "not published yet"
+            }
+            value={values.slug}
+            saved={saved.slug}
+            live={saved.status === "published" && "paper"}
+            onChange={(slug) => {
+              setSlugTouched(true);
+              set("slug", slug);
+            }}
           />
         </div>
       </EditorTab>
@@ -216,53 +239,6 @@ export function PaperEditor({
         </EditorColumns>
       </EditorTab>
 
-      <EditorTab value="settings">
-        <EditorColumns
-          side={
-            values.id ? (
-              <DetailSection title="Danger zone">
-                <div className="self-start">
-                  <DeleteButton
-                    label="Paper"
-                    description="The paper metadata will be permanently deleted (the PDF stays in storage)."
-                    action={() => deletePaper(values.id!)}
-                    redirectTo="/admin/research"
-                  />
-                </div>
-              </DetailSection>
-            ) : null
-          }
-        >
-          <DetailSection
-            title="Publish"
-            note={values.published_at ? `live since ${values.published_at.slice(0, 10)}` : "not published yet"}
-          >
-            <Segmented
-              className="flex w-full [&>button]:flex-1 sm:max-w-sm"
-              value={values.status}
-              onChange={(status) => set("status", status)}
-              options={[
-                { value: "draft", label: "Draft" },
-                { value: "published", label: "Published" },
-                { value: "archived", label: "Archived" },
-              ]}
-            />
-            <Field label="URL">
-              <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-base md:text-sm">
-                <span className="shrink-0 pl-3 text-muted-foreground">/research/</span>
-                <input
-                  value={values.slug}
-                  onChange={(e) => {
-                    setSlugTouched(true);
-                    set("slug", slugify(e.target.value) || e.target.value);
-                  }}
-                  className="min-w-0 flex-1 bg-transparent py-2 pr-3 outline-none"
-                />
-              </div>
-            </Field>
-          </DetailSection>
-        </EditorColumns>
-      </EditorTab>
     </EditorShell>
   );
 }

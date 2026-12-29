@@ -12,6 +12,7 @@ import {
   History,
   MoreHorizontal,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -27,12 +28,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Field as ShadField, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DeleteDialog, type DeleteProps } from "@/components/admin/delete-button";
 import { RefreshSiteButton, useRefreshSite } from "@/components/admin/refresh-site-button";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { Wordmark } from "@/components/site/wordmark";
+import { slugify } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /*
@@ -338,8 +343,8 @@ export function EditorTab({
  * use the editor's whole width from `lg`, the way the writer puts the source
  * beside its preview. The main pane (`children`) usually holds the fields;
  * `side` holds what they look like on the site (a card, a share preview) or
- * the sections you need less often (papers, the danger zone). A line runs
- * between the panes to the bottom of the tab.
+ * the sections you need less often (a PDF, versions). A line runs between the
+ * panes to the bottom of the tab.
  *
  * `split="half"` gives each pane half the width. `split="rail"` keeps `side`
  * to 400px, for a preview the site draws at a fixed size (a project card) or
@@ -459,7 +464,8 @@ function StatusItems({ status, onChange }: { status: string; onChange: (status: 
  * the address, the save dot and Save, with everything else in a menu.
  *
  * With `onStatusChange` the status is a menu of its own (inside the ⋯ menu on
- * a phone). Like any field, a new status waits for Save.
+ * a phone). Like any field, a new status waits for Save. With `remove` the ⋯
+ * menu ends in Delete, so no editor needs a tab for either.
  */
 export function EditorHeader({
   backHref,
@@ -471,7 +477,7 @@ export function EditorHeader({
   savedNote,
   viewHref,
   viewLabel = "View page",
-  menu,
+  remove,
   onSave,
   saving = false,
   saveLabel = "Save",
@@ -488,8 +494,8 @@ export function EditorHeader({
   savedNote?: string;
   viewHref?: string;
   viewLabel?: string;
-  /** More items for the end of the ⋯ menu, which then shows on a laptop too. */
-  menu?: React.ReactNode;
+  /** Deletes what is being edited, once asked. The ⋯ menu then shows on a laptop too. */
+  remove?: DeleteProps | null;
   onSave: () => void;
   saving?: boolean;
   saveLabel?: string;
@@ -497,6 +503,7 @@ export function EditorHeader({
   saveShortLabel?: string;
 }) {
   const refresh = useRefreshSite();
+  const [removing, setRemoving] = React.useState(false);
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 bg-background/80 pr-3 pl-4 backdrop-blur-md max-[379px]:gap-1.5 max-[379px]:pl-3 sm:gap-3 sm:pr-4 sm:pl-6">
       {/* The address, as on every other page of the site: each segment
@@ -550,7 +557,7 @@ export function EditorHeader({
       </Button>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon-lg" aria-label="More" className={cn("bg-card", menu ? "lg:size-8" : "lg:hidden")}>
+          <Button variant="outline" size="icon-lg" aria-label="More" className={cn("bg-card", remove ? "lg:size-8" : "lg:hidden")}>
             <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>
@@ -583,14 +590,17 @@ export function EditorHeader({
               <ArrowLeft /> All {backLabel}
             </Link>
           </DropdownMenuItem>
-          {menu ? (
+          {remove ? (
             <>
               <DropdownMenuSeparator />
-              {menu}
+              <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}>
+                <Trash2 /> Delete {remove.label.toLowerCase()}
+              </DropdownMenuItem>
             </>
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+      {remove ? <DeleteDialog {...remove} open={removing} onOpenChange={setRemoving} /> : null}
     </header>
   );
 }
@@ -760,6 +770,83 @@ export function DetailSection({
       </h2>
       {children}
     </section>
+  );
+}
+
+/**
+ * The last part of a page's address, which every editor fills in from the
+ * title until it is touched. It tidies what is typed as it goes.
+ */
+export function SlugField({
+  label = "Address",
+  prefix,
+  aside,
+  value,
+  saved,
+  live,
+  breaks = "Links to the old address",
+  onChange,
+}: {
+  label?: string;
+  /** What comes before it, such as `/blog/`. */
+  prefix?: string;
+  aside?: React.ReactNode;
+  value: string;
+  /** The saved one. With `live`, changing it says what that breaks. */
+  saved?: string;
+  /** What is on the site at the saved address, such as "post"; empty when nothing is. */
+  live?: string | false;
+  /** What stops working when a live one changes. */
+  breaks?: string;
+  onChange: (slug: string) => void;
+}) {
+  return (
+    <div className="grid min-w-0 content-start gap-1.5">
+      <Field label={label} aside={aside}>
+        <SlugInput prefix={prefix} value={value} onChange={onChange} />
+      </Field>
+      {live && value !== saved ? (
+        <p className="text-xs text-amber-700 dark:text-amber-300">
+          This {live} is live. {breaks} will stop working after you save.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function SlugInput({
+  id,
+  prefix,
+  value,
+  onChange,
+}: {
+  /** From `Field`, for its label. */
+  id?: string;
+  prefix?: string;
+  value: string;
+  onChange: (slug: string) => void;
+}) {
+  const input = {
+    id,
+    value,
+    spellCheck: false,
+    autoCapitalize: "none",
+    className: "font-mono",
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      const typed = e.target.value;
+      // A hyphen at the end is one being typed. It goes on leaving the field.
+      onChange(slugify(typed) + (/[a-z0-9][\s_-]$/i.test(typed) ? "-" : ""));
+    },
+    onBlur: () => onChange(slugify(value)),
+  };
+  if (!prefix) return <Input {...input} />;
+  return (
+    <InputGroup>
+      <InputGroupAddon className="pl-2.5 font-mono text-base font-normal md:text-sm">
+        {prefix}
+      </InputGroupAddon>
+      <InputGroupInput {...input} className="pl-0! font-mono" />
+    </InputGroup>
   );
 }
 

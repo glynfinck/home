@@ -6,15 +6,15 @@ import { useRouter } from "next/navigation";
 import { RotateCcw, Upload } from "lucide-react";
 import { toast } from "sonner";
 
-import { DeleteButton } from "@/components/admin/delete-button";
 import {
   DetailSection,
   EditorColumns,
   EditorHeader,
+  EditorPage,
   EditorShell,
   EditorTab,
   Field,
-  Segmented,
+  SlugField,
   useShortcuts,
   useTabParam,
   useUnsavedGuard,
@@ -47,7 +47,7 @@ import {
 } from "@/lib/actions/charts";
 import { formatDate, slugify } from "@/lib/format";
 
-type Tab = "data" | "import" | "details";
+type Tab = "data" | "import";
 
 type VersionRow = {
   id: string;
@@ -60,8 +60,8 @@ type VersionRow = {
 };
 
 /**
- * Dataset editor: metadata, a file import with a column mapping step, and the
- * version history.
+ * Dataset editor: the data being served with its details and version history
+ * beside it, and a file import with a column mapping step.
  *
  * Parsing happens here in the browser rather than on the server, so the
  * mapping grid can be corrected before anything is written. Nothing is stored
@@ -81,7 +81,7 @@ export function DatasetEditor({
   const router = useRouter();
   const [values, setValues] = React.useState<DatasetInput>(initial);
   const [saved, setSaved] = React.useState<DatasetInput>(initial);
-  const [tab, setTab] = useTabParam<Tab>(["data", "import", "details"], initial.id ? "data" : "details");
+  const [tab, setTab] = useTabParam<Tab>(["data", "import"], "data");
   const [slugTouched, setSlugTouched] = React.useState(Boolean(initial.slug));
   const [pending, startTransition] = React.useTransition();
   const [draft, setDraft] = React.useState<ImportDraft | null>(null);
@@ -163,7 +163,6 @@ export function DatasetEditor({
   const tabs = [
     { value: "data" as const, label: "Data" },
     { value: "import" as const, label: draft ? "Import ●" : "Import" },
-    { value: "details" as const, label: "Details" },
   ];
 
   const fileButton = (
@@ -204,337 +203,327 @@ export function DatasetEditor({
     </div>
   );
 
-  return (
-    <EditorShell
-      label="Dataset editor"
-      tabs={values.id ? tabs : [{ value: "details" as const, label: "Details" }]}
-      tab={values.id ? tab : "details"}
-      onTabChange={setTab}
-      header={
-        <EditorHeader
-          backHref="/admin/datasets"
-          backLabel="datasets"
-          address={values.slug || "new"}
-          status={saved.id ? saved.status : "draft"}
-          dirty={dirty}
-          savedNote={
-            current ? `v${current.version} · ${currentRows.toLocaleString("en-US")} rows` : saved.id ? "no data yet" : "not saved yet"
-          }
-          onSave={save}
-          saving={pending}
+  const details = (
+    <DetailSection title="Details" note="only published data is public">
+      <SlugField
+        label="Slug"
+        value={values.slug}
+        saved={saved.slug}
+        live={saved.status === "published" && "dataset"}
+        breaks="Charts that use the old slug"
+        onChange={(slug) => {
+          setSlugTouched(true);
+          set("slug", slug);
+        }}
+      />
+      <Field label="Description">
+        <Textarea
+          rows={2}
+          value={values.description}
+          onChange={(event) => set("description", event.target.value)}
+          className="min-h-16 resize-none"
         />
+      </Field>
+      <Field label="Source" aside="printed under every figure">
+        <Input
+          value={values.source}
+          onChange={(event) => set("source", event.target.value)}
+          placeholder="Kraken spot, 1-min bars"
+        />
+      </Field>
+    </DetailSection>
+  );
+
+  const header = (
+    <EditorHeader
+      backHref="/admin/datasets"
+      backLabel="datasets"
+      address={values.slug || "new"}
+      status={values.status}
+      onStatusChange={(status) => set("status", status)}
+      dirty={dirty}
+      savedNote={
+        current ? `v${current.version} · ${currentRows.toLocaleString("en-US")} rows` : saved.id ? "no data yet" : "not saved yet"
       }
-    >
-      {values.id ? (
-        <EditorTab value="data">
-          {nameBlock}
-          <EditorColumns
-            split="rail"
-            mainClassName="py-5"
-            side={
-              <>
-                <DetailSection title="Versions" note={`${versions.length}`}>
-                  {versions.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">None yet.</p>
-                  ) : (
-                    <ol className="grid gap-2">
-                      {versions.map((version) => {
-                        const isCurrent = version.id === current?.id;
-                        return (
-                          <li
-                            key={version.id}
-                            className="grid gap-0.5 border-l-2 pl-3 text-sm"
-                            style={{ borderColor: isCurrent ? "var(--brand)" : "var(--border)" }}
-                          >
-                            <span className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-xs">
-                                v{version.version} · {version.row_count.toLocaleString("en-US")} rows
-                              </span>
-                              {isCurrent ? (
-                                <span className="font-mono text-[11px] text-brand">serving</span>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 px-2 text-xs"
-                                  disabled={pending}
-                                  onClick={() =>
-                                    startTransition(async () => {
-                                      const result = await rollbackDataset(values.id!, version.id);
-                                      if (!result.ok) toast.error(result.error);
-                                      else {
-                                        toast.success(result.message ?? "Switched");
-                                        router.refresh();
-                                      }
-                                    })
-                                  }
-                                >
-                                  <RotateCcw className="size-3.5" /> Serve
-                                </Button>
-                              )}
-                            </span>
-                            <span className="font-mono text-[11px] text-muted-foreground">
-                              {formatDate(version.created_at)}
-                              {version.source_name ? ` · ${version.source_name}` : ""}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  )}
-                </DetailSection>
-                <DetailSection title="Used by" note={`${usedBy.length} charts`}>
-                  {usedBy.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No chart binds this dataset yet.</p>
-                  ) : (
-                    <ul className="grid gap-1 text-sm">
-                      {usedBy.map((chart) => (
-                        <li key={chart.id} className="flex min-w-0 items-baseline justify-between gap-2">
-                          <Link href={`/admin/charts/${chart.id}`} className="truncate hover:text-brand">
-                            {chart.title}
-                          </Link>
-                          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{chart.slug}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </DetailSection>
-              </>
+      onSave={save}
+      saving={pending}
+      remove={
+        values.id
+          ? {
+              label: "Dataset",
+              description: "Charts bound to this dataset will refuse the delete.",
+              action: () => deleteDataset(values.id!),
+              redirectTo: "/admin/datasets",
             }
-          >
-            {current && currentColumns.length > 0 ? (
-              <>
-                <p className="mb-3 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-                  Serving v{current.version}{" "}
-                  <span className="tracking-normal normal-case">
-                    · first rows of {currentRows.toLocaleString("en-US")}, as the site formats them
-                  </span>
-                </p>
-                <PreviewGrid columns={currentColumns} data={current.payload.data} />
-              </>
-            ) : (
-              <div className="grid place-items-center gap-3 rounded-lg border border-dashed border-border py-12 text-center">
-                <p className="text-sm text-muted-foreground">No data yet. Import a file to create version 1.</p>
-                {fileButton}
-              </div>
-            )}
-          </EditorColumns>
-        </EditorTab>
-      ) : null}
+          : null
+      }
+    />
+  );
 
-      {values.id ? (
-        <EditorTab value="import">
-          {nameBlock}
-          <div className="px-4 py-5 sm:px-6">
-            {!draft ? (
-              <div className="grid place-items-center gap-3 rounded-lg border border-dashed border-border px-4 py-12 text-center">
-                <p className="font-mono text-xs text-muted-foreground">
-                  CSV, TSV, JSON rows, JSON columns or NDJSON
-                </p>
-                {fileButton}
-                <p className="max-w-sm text-xs text-muted-foreground">
-                  Parsed here in the browser. You check the columns and the change before anything is saved, and identical data isn&apos;t imported twice.
-                </p>
-              </div>
-            ) : (
-              <div className="grid gap-5">
-                <div className="grid gap-px overflow-hidden rounded-lg border border-border/70 bg-border/70 sm:grid-cols-4">
-                  <DiffTile label="file" value={fileName} mono />
-                  <DiffTile
-                    label="rows"
-                    value={
-                      current
-                        ? `${currentRows.toLocaleString("en-US")} → ${draft.rowCount.toLocaleString("en-US")}`
-                        : draft.rowCount.toLocaleString("en-US")
-                    }
-                    tone={current && draft.rowCount < currentRows ? "warn" : undefined}
-                  />
-                  <DiffTile
-                    label="columns"
-                    value={`${diff!.added.length ? `+${diff!.added.length} ` : ""}${diff!.removed.length ? `−${diff!.removed.length} ` : ""}${diff!.changed.length ? `~${diff!.changed.length}` : ""}`.trim() || "same"}
-                    tone={diff!.removed.length ? "warn" : undefined}
-                  />
-                  <DiffTile label="becomes" value={`v${(current?.version ?? 0) + 1}`} />
-                </div>
-                {diff!.removed.length > 0 ? (
-                  <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-                    Dropped from the current version: <span className="font-mono">{diff!.removed.join(", ")}</span>. Charts that use them will break.
-                  </p>
-                ) : null}
-
-                <div className="overflow-x-auto rounded-lg border border-border/70 bg-background">
-                  <table className="w-full min-w-[560px] text-left text-xs">
-                    <thead className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
-                      <tr className="border-b border-border/70">
-                        <th className="px-3 py-2 font-medium">column</th>
-                        <th className="px-3 py-2 font-medium">label</th>
-                        <th className="px-3 py-2 font-medium">type</th>
-                        <th className="px-3 py-2 font-medium">format</th>
-                        <th className="px-3 py-2" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {draftColumns.map((column, index) => {
-                        const state = diff!.added.includes(column.key)
-                          ? "new"
-                          : diff!.changed.includes(column.key)
-                            ? "changed"
-                            : null;
-                        const update = (patch: Partial<ColumnDef>) =>
-                          setDraftColumns((columns) =>
-                            columns.map((c, i) => (i === index ? { ...c, ...patch } : c)),
-                          );
-                        return (
-                          <tr key={column.key} className="border-b border-border/40 last:border-0">
-                            <td className="px-3 py-1.5 font-mono">
-                              {column.key}
-                              {state ? (
-                                <span className={"ml-2 text-[10px] " + (state === "new" ? "text-brand" : "text-amber-600 dark:text-amber-400")}>
-                                  {state}
-                                </span>
-                              ) : null}
-                            </td>
-                            <td className="px-3 py-1.5">
-                              <Input
-                                aria-label={`Label for ${column.key}`}
-                                value={column.label}
-                                onChange={(event) => update({ label: event.target.value })}
-                                className="h-8 min-w-36"
-                              />
-                            </td>
-                            <td className="px-3 py-1.5">
-                              <Select value={column.type} onValueChange={(value) => update({ type: value as ColumnDef["type"] })}>
-                                <SelectTrigger className="h-8 w-28">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {COLUMN_TYPES.map((type) => (
-                                    <SelectItem key={type} value={type}>
-                                      {type}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </td>
-                            <td className="px-3 py-1.5">
-                              <Select
-                                value={column.format ?? "plain"}
-                                onValueChange={(value) => update({ format: value as ColumnDef["format"] })}
-                              >
-                                <SelectTrigger className="h-8 w-32">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {COLUMN_FORMATS.map((format) => (
-                                    <SelectItem key={format} value={format}>
-                                      {format}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </td>
-                            <td className="px-3 py-1.5 text-right">
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setDraftColumns((columns) => columns.filter((_, i) => i !== index))}
-                              >
-                                Drop
-                              </Button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                {draftColumns.length > 0 ? (
-                  <div>
-                    <p className="mb-2 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-                      Preview <span className="tracking-normal normal-case">· first rows</span>
-                    </p>
-                    <PreviewGrid columns={draftColumns} data={draft.data} />
-                  </div>
-                ) : null}
-
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" onClick={confirmImport} disabled={pending}>
-                    {pending ? <Spinner /> : null} Import as v{(current?.version ?? 0) + 1}
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        </EditorTab>
-      ) : null}
-
-      <EditorTab value="details">
+  // A new dataset is its name and details. Its data needs it saved first.
+  if (!values.id) {
+    return (
+      <EditorPage label="Dataset editor" header={header}>
         {nameBlock}
         <EditorColumns
           side={
+            <p className="py-5 text-sm text-muted-foreground">
+              Save the dataset first, then import its data.
+            </p>
+          }
+        >
+          {details}
+        </EditorColumns>
+      </EditorPage>
+    );
+  }
+
+  return (
+    <EditorShell label="Dataset editor" tabs={tabs} tab={tab} onTabChange={setTab} header={header}>
+      <EditorTab value="data">
+        {nameBlock}
+        <EditorColumns
+          split="rail"
+          mainClassName="py-5"
+          side={
             <>
-              <DetailSection title="Publish" note="only published data is public">
-                <Segmented
-                  className="flex w-full [&>button]:flex-1 sm:max-w-sm"
-                  value={values.status}
-                  onChange={(status) => set("status", status)}
-                  options={[
-                    { value: "draft", label: "Draft" },
-                    { value: "published", label: "Published" },
-                    { value: "archived", label: "Archived" },
-                  ]}
-                />
+              {details}
+              <DetailSection title="Versions" note={`${versions.length}`}>
+                {versions.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">None yet.</p>
+                ) : (
+                  <ol className="grid gap-2">
+                    {versions.map((version) => {
+                      const isCurrent = version.id === current?.id;
+                      return (
+                        <li
+                          key={version.id}
+                          className="grid gap-0.5 border-l-2 pl-3 text-sm"
+                          style={{ borderColor: isCurrent ? "var(--brand)" : "var(--border)" }}
+                        >
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs">
+                              v{version.version} · {version.row_count.toLocaleString("en-US")} rows
+                            </span>
+                            {isCurrent ? (
+                              <span className="font-mono text-[11px] text-brand">serving</span>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-xs"
+                                disabled={pending}
+                                onClick={() =>
+                                  startTransition(async () => {
+                                    const result = await rollbackDataset(values.id!, version.id);
+                                    if (!result.ok) toast.error(result.error);
+                                    else {
+                                      toast.success(result.message ?? "Switched");
+                                      router.refresh();
+                                    }
+                                  })
+                                }
+                              >
+                                <RotateCcw className="size-3.5" /> Serve
+                              </Button>
+                            )}
+                          </span>
+                          <span className="font-mono text-[11px] text-muted-foreground">
+                            {formatDate(version.created_at)}
+                            {version.source_name ? ` · ${version.source_name}` : ""}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
               </DetailSection>
-              {values.id ? (
-                <DetailSection title="Danger zone">
-                  <div className="self-start">
-                    <DeleteButton
-                      label="Dataset"
-                      description="Charts bound to this dataset will refuse the delete."
-                      action={() => deleteDataset(values.id!)}
-                      redirectTo="/admin/datasets"
-                    />
-                  </div>
-                </DetailSection>
-              ) : (
-                <p className="py-4 text-sm text-muted-foreground">Save the dataset first, then import its data.</p>
-              )}
+              <DetailSection title="Used by" note={usedBy.length === 1 ? "1 chart" : `${usedBy.length} charts`}>
+                {usedBy.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No chart binds this dataset yet.</p>
+                ) : (
+                  <ul className="grid gap-1 text-sm">
+                    {usedBy.map((chart) => (
+                      <li key={chart.id} className="flex min-w-0 items-baseline justify-between gap-2">
+                        <Link href={`/admin/charts/${chart.id}`} className="truncate hover:text-brand">
+                          {chart.title}
+                        </Link>
+                        <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{chart.slug}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </DetailSection>
             </>
           }
         >
-          <DetailSection title="Details">
-            <Field label="Slug">
-              <Input
-                value={values.slug}
-                onChange={(event) => {
-                  setSlugTouched(true);
-                  set("slug", event.target.value);
-                }}
-                className="font-mono"
-              />
-            </Field>
-            <Field label="Description">
-              <Textarea
-                rows={2}
-                value={values.description}
-                onChange={(event) => set("description", event.target.value)}
-                className="min-h-16 resize-none"
-              />
-            </Field>
-            <Field label="Source" aside="printed under every figure">
-              <Input
-                value={values.source}
-                onChange={(event) => set("source", event.target.value)}
-                placeholder="Kraken spot, 1-min bars"
-              />
-            </Field>
-          </DetailSection>
+          {current && currentColumns.length > 0 ? (
+            <>
+              <p className="mb-3 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+                Serving v{current.version}{" "}
+                <span className="tracking-normal normal-case">
+                  · first rows of {currentRows.toLocaleString("en-US")}, as the site formats them
+                </span>
+              </p>
+              <PreviewGrid columns={currentColumns} data={current.payload.data} />
+            </>
+          ) : (
+            <div className="grid place-items-center gap-3 rounded-lg border border-dashed border-border py-12 text-center">
+              <p className="text-sm text-muted-foreground">No data yet. Import a file to create version 1.</p>
+              {fileButton}
+            </div>
+          )}
         </EditorColumns>
       </EditorTab>
+
+      <EditorTab value="import">
+        {nameBlock}
+        <div className="px-4 py-5 sm:px-6">
+          {!draft ? (
+            <div className="grid place-items-center gap-3 rounded-lg border border-dashed border-border px-4 py-12 text-center">
+              <p className="font-mono text-xs text-muted-foreground">
+                CSV, TSV, JSON rows, JSON columns or NDJSON
+              </p>
+              {fileButton}
+              <p className="max-w-sm text-xs text-muted-foreground">
+                Parsed here in the browser. You check the columns and the change before anything is saved, and identical data isn&apos;t imported twice.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-5">
+              <div className="grid gap-px overflow-hidden rounded-lg border border-border/70 bg-border/70 sm:grid-cols-4">
+                <DiffTile label="file" value={fileName} mono />
+                <DiffTile
+                  label="rows"
+                  value={
+                    current
+                      ? `${currentRows.toLocaleString("en-US")} → ${draft.rowCount.toLocaleString("en-US")}`
+                      : draft.rowCount.toLocaleString("en-US")
+                  }
+                  tone={current && draft.rowCount < currentRows ? "warn" : undefined}
+                />
+                <DiffTile
+                  label="columns"
+                  value={`${diff!.added.length ? `+${diff!.added.length} ` : ""}${diff!.removed.length ? `−${diff!.removed.length} ` : ""}${diff!.changed.length ? `~${diff!.changed.length}` : ""}`.trim() || "same"}
+                  tone={diff!.removed.length ? "warn" : undefined}
+                />
+                <DiffTile label="becomes" value={`v${(current?.version ?? 0) + 1}`} />
+              </div>
+              {diff!.removed.length > 0 ? (
+                <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                  Dropped from the current version: <span className="font-mono">{diff!.removed.join(", ")}</span>. Charts that use them will break.
+                </p>
+              ) : null}
+
+              <div className="overflow-x-auto rounded-lg border border-border/70 bg-background">
+                <table className="w-full min-w-[560px] text-left text-xs">
+                  <thead className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
+                    <tr className="border-b border-border/70">
+                      <th className="px-3 py-2 font-medium">column</th>
+                      <th className="px-3 py-2 font-medium">label</th>
+                      <th className="px-3 py-2 font-medium">type</th>
+                      <th className="px-3 py-2 font-medium">format</th>
+                      <th className="px-3 py-2" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {draftColumns.map((column, index) => {
+                      const state = diff!.added.includes(column.key)
+                        ? "new"
+                        : diff!.changed.includes(column.key)
+                          ? "changed"
+                          : null;
+                      const update = (patch: Partial<ColumnDef>) =>
+                        setDraftColumns((columns) =>
+                          columns.map((c, i) => (i === index ? { ...c, ...patch } : c)),
+                        );
+                      return (
+                        <tr key={column.key} className="border-b border-border/40 last:border-0">
+                          <td className="px-3 py-1.5 font-mono">
+                            {column.key}
+                            {state ? (
+                              <span className={"ml-2 text-[10px] " + (state === "new" ? "text-brand" : "text-amber-600 dark:text-amber-400")}>
+                                {state}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="px-3 py-1.5">
+                            <Input
+                              aria-label={`Label for ${column.key}`}
+                              value={column.label}
+                              onChange={(event) => update({ label: event.target.value })}
+                              className="h-8 min-w-36"
+                            />
+                          </td>
+                          <td className="px-3 py-1.5">
+                            <Select value={column.type} onValueChange={(value) => update({ type: value as ColumnDef["type"] })}>
+                              <SelectTrigger className="h-8 w-28">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {COLUMN_TYPES.map((type) => (
+                                  <SelectItem key={type} value={type}>
+                                    {type}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </td>
+                          <td className="px-3 py-1.5">
+                            <Select
+                              value={column.format ?? "plain"}
+                              onValueChange={(value) => update({ format: value as ColumnDef["format"] })}
+                            >
+                              <SelectTrigger className="h-8 w-32">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {COLUMN_FORMATS.map((format) => (
+                                  <SelectItem key={format} value={format}>
+                                    {format}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </td>
+                          <td className="px-3 py-1.5 text-right">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setDraftColumns((columns) => columns.filter((_, i) => i !== index))}
+                            >
+                              Drop
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {draftColumns.length > 0 ? (
+                <div>
+                  <p className="mb-2 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+                    Preview <span className="tracking-normal normal-case">· first rows</span>
+                  </p>
+                  <PreviewGrid columns={draftColumns} data={draft.data} />
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={confirmImport} disabled={pending}>
+                  {pending ? <Spinner /> : null} Import as v{(current?.version ?? 0) + 1}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </EditorTab>
+
     </EditorShell>
   );
 }

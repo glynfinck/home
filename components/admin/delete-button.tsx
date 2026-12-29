@@ -20,7 +20,8 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { ActionResult } from "@/lib/actions/admin";
 
-type DeleteProps = {
+export type DeleteProps = {
+  /** What it is, with a capital: "Post". */
   label: string;
   description: string;
   action: () => Promise<ActionResult>;
