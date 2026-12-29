@@ -2,8 +2,20 @@ import type { Highlight } from "@/lib/highlights";
 import { cn } from "@/lib/utils";
 
 /**
- * A paper's headline numbers, set in mono. The figure that went against the
- * hypothesis is amber: the honest number is the one that should stand out.
+ * Columns for one to four numbers, so they always fill the strip and no cell
+ * is left empty. In a narrow strip three become a pair with the last across.
+ */
+const COLUMNS = [
+  "grid-cols-1",
+  "grid-cols-2",
+  "grid-cols-2 @sm:grid-cols-3",
+  "grid-cols-2 @sm:grid-cols-4",
+];
+
+/**
+ * The headline numbers of a paper or an experience record, set in mono. The
+ * figure that went against the hypothesis is amber: the honest number is the
+ * one that should stand out.
  *
  * `-` in a value is typeset as a true minus so it aligns with the digits.
  */
@@ -26,8 +38,8 @@ export function Highlights({
     <div className={cn("@container", className)}>
       <dl
         className={cn(
-          "grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border/60 bg-border/60",
-          items.length >= 4 ? "@sm:grid-cols-4" : "@sm:grid-cols-3",
+          "grid gap-px overflow-hidden rounded-md border border-border/60 bg-border/60",
+          COLUMNS[Math.min(items.length, COLUMNS.length) - 1],
         )}
       >
         {items.map((item) => (
@@ -36,6 +48,7 @@ export function Highlights({
             className={cn(
               "flex flex-col justify-between gap-1 bg-background",
               size === "page" ? "px-4 py-3" : "px-3 py-2.5",
+              items.length === 3 && "last:col-span-2 @sm:last:col-span-1",
             )}
           >
             <dt className="font-mono text-[10px] leading-tight tracking-wider text-muted-foreground uppercase">
