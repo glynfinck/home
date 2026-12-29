@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { DeleteButton } from "@/components/admin/delete-button";
 import {
   DetailSection,
   DraftBanner,
@@ -13,6 +12,7 @@ import {
   EditorShell,
   Field,
   Segmented,
+  SlugField,
   useLocalDraft,
   useShortcuts,
   useTabParam,
@@ -389,43 +389,22 @@ export function ChartEditor({
           className="min-h-14 resize-none font-serif italic"
         />
       </Field>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Slug">
-          <Input
-            value={values.slug}
-            onChange={(event) => {
-              setSlugTouched(true);
-              set("slug", event.target.value);
-            }}
-            className="font-mono"
-          />
-        </Field>
-        <Field label="Status">
-          <Segmented
-            className="flex w-full [&>button]:flex-1"
-            value={values.status}
-            onChange={(status) => set("status", status)}
-            options={[
-              { value: "draft", label: "Draft" },
-              { value: "published", label: "Live" },
-              { value: "archived", label: "Archived" },
-            ]}
-          />
-        </Field>
-      </div>
-      <p className="font-mono text-[11px] text-muted-foreground">
-        In MDX: <code className="text-foreground">&lt;Chart slug=&quot;{values.slug || "…"}&quot; /&gt;</code>
-      </p>
-      {values.id ? (
-        <div className="self-start">
-          <DeleteButton
-            label="Chart"
-            description="Any article still referencing this slug will show a placeholder."
-            action={() => deleteChart(values.id!)}
-            redirectTo="/admin/charts"
-          />
-        </div>
-      ) : null}
+      <SlugField
+        label="Slug"
+        aside={
+          <>
+            in MDX: <code className="text-foreground">&lt;Chart slug=&quot;{values.slug || "…"}&quot; /&gt;</code>
+          </>
+        }
+        value={values.slug}
+        saved={saved.slug}
+        live={saved.status === "published" && "chart"}
+        breaks="Articles that use the old slug"
+        onChange={(slug) => {
+          setSlugTouched(true);
+          set("slug", slug);
+        }}
+      />
     </div>
   );
 
@@ -523,11 +502,22 @@ export function ChartEditor({
           backHref="/admin/charts"
           backLabel="charts"
           address={values.slug || "new"}
-          status={saved.id ? saved.status : "draft"}
+          status={values.status}
+          onStatusChange={(status) => set("status", status)}
           dirty={dirty}
           savedNote={saved.id ? "saved" : "not saved yet"}
           onSave={save}
           saving={pending}
+          remove={
+            values.id
+              ? {
+                  label: "Chart",
+                  description: "Any article still referencing this slug will show a placeholder.",
+                  action: () => deleteChart(values.id!),
+                  redirectTo: "/admin/charts",
+                }
+              : null
+          }
         />
       }
       notice={<DraftBanner draft={draft} onRestore={setValues} />}

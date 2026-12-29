@@ -1,5 +1,5 @@
 import { EditorSkeleton } from "@/components/admin/admin-skeletons";
 
 export default function Loading() {
-  return <EditorSkeleton shape="chart" />;
+  return <EditorSkeleton shape="chart" isNew />;
 }

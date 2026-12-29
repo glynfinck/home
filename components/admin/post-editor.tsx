@@ -6,7 +6,6 @@ import { toast } from "sonner";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { DeleteButton } from "@/components/admin/delete-button";
 import {
   CharCount,
   DetailSection,
@@ -16,7 +15,7 @@ import {
   EditorShell,
   EditorTab,
   Field,
-  Segmented,
+  SlugField,
   LivePreview,
   useLocalDraft,
   useShortcuts,
@@ -51,12 +50,11 @@ type PostFormValues = {
   paperIds: string[];
 };
 
-type Tab = "write" | "card" | "settings";
+type Tab = "write" | "card";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "write", label: "Write" },
   { value: "card", label: "Card & sharing" },
-  { value: "settings", label: "Settings" },
 ];
 
 const EXCERPT_MAX = 280;
@@ -64,8 +62,9 @@ const EXCERPT_MAX = 280;
 /**
  * The post editor is a writing screen. Title and excerpt sit at the top of
  * the source and scroll away with it, with the rendered preview beside it on
- * a laptop. What isn't the words lives on two more tabs: how the post looks
- * as a card and a shared link, and publishing.
+ * a laptop. What isn't the words lives on one more tab: how the post looks as
+ * a card and a shared link, its date and its address. The status is in the
+ * top bar.
  */
 export function PostEditor({
   initial,
@@ -130,7 +129,6 @@ export function PostEditor({
   const words = wordCount(values.content);
   const minutes = Math.max(1, Math.round(words / 230));
   const published = saved.status === "published";
-  const slugChanged = published && values.slug !== saved.slug;
   const primary = published ? "Update post" : values.status === "published" ? "Publish" : "Save draft";
   const primaryShort = published ? "Update" : values.status === "published" ? "Publish" : "Save";
 
@@ -175,7 +173,8 @@ export function PostEditor({
           backHref="/admin/posts"
           backLabel="posts"
           address={values.slug || "new"}
-          status={saved.id ? saved.status : "draft"}
+          status={values.status}
+          onStatusChange={(status) => set("status", status)}
           dirty={dirty}
           savedNote={saved.id ? "saved" : "not saved yet"}
           viewHref={saved.id ? `/admin/posts/${saved.id}/preview` : undefined}
@@ -184,6 +183,16 @@ export function PostEditor({
           saving={pending}
           saveLabel={primary}
           saveShortLabel={primaryShort}
+          remove={
+            values.id
+              ? {
+                  label: "Post",
+                  description: "The post and its comments will be permanently deleted.",
+                  action: () => deletePost(values.id!),
+                  redirectTo: "/admin/posts",
+                }
+              : null
+          }
         />
       }
       toolbar={
@@ -257,126 +266,89 @@ export function PostEditor({
             tagOptions={tagOptions}
             stackOptions={stackOptions}
           />
+          <PostPageFields
+            values={values}
+            saved={saved}
+            set={set}
+            onSlugChange={(slug) => {
+              setSlugTouched(true);
+              set("slug", slug);
+            }}
+            papers={papers}
+          />
         </EditorColumns>
       </EditorTab>
 
-      <EditorTab value="settings">
-        <PostSettings
-          values={values}
-          set={set}
-          setSlugTouched={setSlugTouched}
-          slugChanged={slugChanged}
-          papers={papers}
-        />
-      </EditorTab>
     </EditorShell>
   );
 }
 
 type SetField = <K extends keyof PostFormValues>(key: K, value: PostFormValues[K]) => void;
 
-function PostSettings({
+
+/** When it went out and where, and the papers it ends with. */
+function PostPageFields({
   values,
+  saved,
   set,
-  setSlugTouched,
-  slugChanged,
+  onSlugChange,
   papers,
 }: {
   values: PostFormValues;
+  saved: PostFormValues;
   set: SetField;
-  setSlugTouched: (touched: boolean) => void;
-  slugChanged: boolean;
+  onSlugChange: (slug: string) => void;
   papers: Option[];
 }) {
   const date = values.published_at ? values.published_at.slice(0, 10) : "";
-  const side =
-    papers.length > 0 || values.id ? (
-      <>
-        {papers.length > 0 ? (
-          <DetailSection title="Research" note="paper cards at the end">
-            {papers.map((paper) => (
-              <label key={paper.id} className="flex items-start gap-2.5 text-sm">
-                <Checkbox
-                  className="mt-0.5"
-                  checked={values.paperIds.includes(paper.id)}
-                  onCheckedChange={(checked) =>
-                    set(
-                      "paperIds",
-                      checked
-                        ? [...values.paperIds, paper.id]
-                        : values.paperIds.filter((id) => id !== paper.id),
-                    )
-                  }
-                />
-                {paper.title}
-              </label>
-            ))}
-          </DetailSection>
-        ) : null}
-        {values.id ? (
-          <DetailSection title="Danger zone">
-            <div className="self-start">
-              <DeleteButton
-                label="Post"
-                description="The post and its comments will be permanently deleted."
-                action={() => deletePost(values.id!)}
-                redirectTo="/admin/posts"
-              />
-            </div>
-          </DetailSection>
-        ) : null}
-      </>
-    ) : null;
-
   return (
-    <EditorColumns side={side}>
-      <DetailSection
-        title="Publish"
-        note={values.published_at ? `live since ${date}` : "not published yet"}
-      >
-        <Segmented
-          className="flex w-full [&>button]:flex-1 sm:max-w-sm"
-          value={values.status}
-          onChange={(status) => set("status", status)}
-          options={[
-            { value: "draft", label: "Draft" },
-            { value: "published", label: "Published" },
-            { value: "archived", label: "Archived" },
-          ]}
-        />
-        <Field label="Date">
-          <Input
-            type="date"
-            value={date}
-            onChange={(e) =>
-              set("published_at", e.target.value ? new Date(`${e.target.value}T09:00:00Z`).toISOString() : null)
-            }
-            className="font-mono sm:max-w-sm"
+    <>
+      <DetailSection title="Page" note={date ? `live since ${date}` : "not published yet"}>
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
+          <SlugField
+            prefix="/blog/"
+            value={values.slug}
+            saved={saved.slug}
+            live={saved.status === "published" && "post"}
+            onChange={onSlugChange}
           />
-        </Field>
-        <p className="-mt-1.5 text-xs text-muted-foreground">
-          Empty takes today&apos;s date the first time you publish.
-        </p>
-        <Field label="URL">
-          <div className="flex items-center overflow-hidden rounded-md border border-input bg-background font-mono text-base md:text-sm">
-            <span className="shrink-0 pl-3 text-muted-foreground">/blog/</span>
-            <input
-              value={values.slug}
-              onChange={(e) => {
-                setSlugTouched(true);
-                set("slug", slugify(e.target.value) || e.target.value);
-              }}
-              className="min-w-0 flex-1 bg-transparent py-2 pr-3 outline-none"
+          <Field label="Date">
+            <Input
+              type="date"
+              value={date}
+              onChange={(e) =>
+                set("published_at", e.target.value ? new Date(`${e.target.value}T09:00:00Z`).toISOString() : null)
+              }
+              className="font-mono"
             />
-          </div>
-        </Field>
-        {slugChanged ? (
-          <p className="-mt-1.5 text-xs text-amber-700 dark:text-amber-300">
-            This post is live. Links to the old URL will stop working after you save.
-          </p>
-        ) : null}
+          </Field>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          An empty date takes today&apos;s the first time you publish.
+        </p>
       </DetailSection>
-    </EditorColumns>
+      {papers.length > 0 ? (
+        <DetailSection title="Research" note="paper cards at the end">
+          {papers.map((paper) => (
+            <label key={paper.id} className="flex items-start gap-2.5 text-sm">
+              <Checkbox
+                className="mt-0.5"
+                checked={values.paperIds.includes(paper.id)}
+                onCheckedChange={(checked) =>
+                  set(
+                    "paperIds",
+                    checked
+                      ? [...values.paperIds, paper.id]
+                      : values.paperIds.filter((id) => id !== paper.id),
+                  )
+                }
+              />
+              {paper.title}
+            </label>
+          ))}
+        </DetailSection>
+      ) : null}
+    </>
   );
 }
 

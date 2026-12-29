@@ -636,7 +636,6 @@ export type EditorShape =
   | "project"
   | "paper"
   | "experience"
-  | "newExperience"
   | "dataset"
   | "chart"
   | "settings";
@@ -644,22 +643,20 @@ export type EditorShape =
 /**
  * What each editor's bar and tab row hold, so the skeleton's pieces sit where
  * the real ones will: the width of each tab's label (none for an editor on
- * one page), the header's buttons
- * ("Preview page" and "Update post" for a post, no page link for a dataset or
- * a chart), the width of the save note, and whether the first tab writes MDX
- * and so has the writing tools beside the tabs. `menu`: the ⋯ menu shows on a
- * laptop too.
+ * one page), the header's buttons ("Preview page" and "Update post" for a
+ * post, no page link for a dataset or a chart), the width of the save note,
+ * and whether the first tab writes MDX and so has the writing tools beside
+ * the tabs.
  */
 const EDITOR_SHAPES: Record<
   EditorShape,
-  { tabs?: string[]; view?: string; save: string; phoneSave: string; note: string; toolbar?: true; menu?: true }
+  { tabs?: string[]; view?: string; save: string; phoneSave: string; note: string; toolbar?: true }
 > = {
-  post: { tabs: ["w-9", "w-23", "w-13"], view: "w-33", save: "w-38", phoneSave: "w-19", note: "w-11", toolbar: true },
-  project: { tabs: ["w-8", "w-11", "w-14", "w-13"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
-  paper: { tabs: ["w-9", "w-14", "w-24", "w-13"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
-  experience: { menu: true, save: "w-26", phoneSave: "w-16", note: "w-11" },
-  newExperience: { save: "w-26", phoneSave: "w-16", note: "w-21" },
-  dataset: { tabs: ["w-8", "w-10", "w-11"], save: "w-26", phoneSave: "w-16", note: "w-21" },
+  post: { tabs: ["w-9", "w-23"], view: "w-33", save: "w-38", phoneSave: "w-19", note: "w-11", toolbar: true },
+  project: { tabs: ["w-8", "w-11", "w-14"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
+  paper: { tabs: ["w-9", "w-14", "w-24"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
+  experience: { save: "w-26", phoneSave: "w-16", note: "w-11" },
+  dataset: { tabs: ["w-8", "w-10"], save: "w-26", phoneSave: "w-16", note: "w-21" },
   chart: { tabs: ["w-8", "w-9", "w-8"], save: "w-26", phoneSave: "w-16", note: "w-11" },
   settings: { tabs: ["w-20", "w-9", "w-13", "w-9", "w-8"], view: "w-38", save: "w-30", phoneSave: "w-11", note: "w-11", toolbar: true },
 };
@@ -715,9 +712,15 @@ function ToolbarSkeleton() {
  * writing tools when the first tab has them, then the first tab's panes. It
  * carries `data-editor-shell` too, so the admin bar is already hidden and
  * nothing jumps when the editor arrives.
+ *
+ * With `isNew` there is nothing to view or delete yet, so the bar has neither
+ * a view button nor, on a laptop, the ⋯ menu.
  */
-export function EditorSkeleton({ shape }: { shape: EditorShape }) {
-  const { tabs, view, save, phoneSave, note, toolbar, menu } = EDITOR_SHAPES[shape];
+export function EditorSkeleton({ shape, isNew = false }: { shape: EditorShape; isNew?: boolean }) {
+  const { view, save, phoneSave, note, toolbar, ...shaped } = EDITOR_SHAPES[shape];
+  // A new dataset is one page. Its tabs come with its data.
+  const tabs = isNew && shape === "dataset" ? undefined : shaped.tabs;
+  const menu = !isNew && shape !== "settings";
   return (
     <div data-editor-shell="" className="absolute inset-0 z-10 flex flex-col bg-background">
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 bg-background/80 pr-3 pl-4 max-[379px]:gap-1.5 max-[379px]:pl-3 sm:gap-3 sm:pr-4 sm:pl-6">
@@ -729,10 +732,10 @@ export function EditorSkeleton({ shape }: { shape: EditorShape }) {
         </div>
         <Skeleton className="hidden h-5 w-19 shrink-0 rounded-full sm:block" />
         <Skeleton className="size-2 shrink-0 rounded-full sm:hidden" />
-        <Skeleton className={cn("hidden h-3 shrink-0 sm:block", note)} />
+        <Skeleton className={cn("hidden h-3 shrink-0 sm:block", isNew ? "w-21" : note)} />
         <span className="hidden flex-1 sm:block" />
         <Skeleton className="hidden h-8 w-30 shrink-0 lg:block" />
-        {view ? <Skeleton className={cn("hidden h-8 shrink-0 md:block", view)} /> : null}
+        {view && !isNew ? <Skeleton className={cn("hidden h-8 shrink-0 md:block", view)} /> : null}
         <Skeleton className={cn("h-9 shrink-0 sm:hidden", phoneSave)} />
         <Skeleton className={cn("hidden h-8 shrink-0 sm:block", save)} />
         <Skeleton className={cn("size-9 shrink-0", menu ? "lg:size-8" : "lg:hidden")} />
@@ -759,7 +762,7 @@ export function EditorSkeleton({ shape }: { shape: EditorShape }) {
         </div>
       ) : null}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card/40">
-        <EditorPanes shape={shape} />
+        <EditorPanes shape={shape} isNew={isNew} />
       </div>
     </div>
   );
@@ -783,7 +786,7 @@ const SOURCE_LINES = [
   "w-full", "w-11/12", "w-full", "w-4/5", "w-full", "w-1/2",
 ];
 
-function EditorPanes({ shape }: { shape: EditorShape }) {
+function EditorPanes({ shape, isNew }: { shape: EditorShape; isNew: boolean }) {
   switch (shape) {
     case "post":
       // `MdxWriter` split in two, as a laptop opens it: the source pane with
@@ -849,7 +852,7 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
       );
     case "paper":
       // The Paper tab: the title, the headline numbers in the site's strip
-      // (four across, two by two on a phone), then the abstract.
+      // (four across, two by two on a phone), then the abstract and address.
       return (
         <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-10 sm:px-6">
           <TextLines
@@ -870,11 +873,11 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
           <div className="mt-5 mb-1.5 flex h-4 items-center">
             <Skeleton className="h-2.5 w-16" />
           </div>
-          <Skeleton className="h-48 w-full" />
+          <Skeleton className="mb-5 h-48 w-full" />
+          <FieldSkeleton />
         </div>
       );
     case "experience":
-    case "newExperience":
       // The fields beside three rows of the graph; on a phone the rows come
       // first. A new record opens with "Start from".
       return (
@@ -899,7 +902,7 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
             </div>
           </aside>
           <div className="grid content-start gap-5 px-4 py-5 sm:px-6 lg:order-1">
-            {shape === "newExperience" ? (
+            {isNew ? (
               <div className="grid gap-3 border-b border-border/70 pb-5">
                 <Skeleton className="h-3 w-20" />
                 <Skeleton className="h-8 w-full" />
@@ -928,16 +931,22 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
         </div>
       );
     case "dataset":
-      // Name and source, then the table with versions in a rail that, as in
-      // the editor, reaches the bottom on a laptop.
+      // Name and source, then the table with the details and versions in a
+      // rail that, as in the editor, reaches the bottom on a laptop. A new one
+      // has the details alone.
       return (
         <>
           <div className="border-b border-border/70 px-4 pt-6 pb-4 sm:px-6">
             <TitleSkeleton className="h-7 w-1/3" />
             <Skeleton className="mt-2 h-3 w-2/3" />
           </div>
-          <div className="grid lg:flex-1 lg:grid-cols-[minmax(0,1fr)_400px]">
-            <div className="min-w-0 px-4 py-5 sm:px-6">
+          <div
+            className={cn(
+              "grid lg:flex-1",
+              isNew ? "lg:grid-cols-2" : "lg:grid-cols-[minmax(0,1fr)_400px]",
+            )}
+          >
+            <div className={cn("min-w-0 px-4 py-5 sm:px-6", isNew && "hidden")}>
               <Skeleton className="mb-3 h-3 w-48" />
               <div className="divide-y divide-border/60 rounded-lg border border-border/60">
                 {Array.from({ length: 6 }, (_, i) => (
@@ -949,12 +958,27 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
                 ))}
               </div>
             </div>
-            <div className="space-y-3 border-t border-border/70 px-4 py-5 sm:px-6 lg:border-t-0 lg:border-l">
+            <div
+              className={cn(
+                "grid content-start gap-4 px-4 py-5 sm:px-6",
+                !isNew && "border-t border-border/70 lg:border-t-0 lg:border-l",
+              )}
+            >
               <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="mt-4 h-3 w-16" />
-              <Skeleton className="h-4 w-3/4" />
+              <FieldSkeleton />
+              <div className="grid gap-1.5">
+                <TextLines widths={["w-20"]} row="h-4.5" bar="h-2.5" />
+                <Skeleton className="h-16 w-full" />
+              </div>
+              <FieldSkeleton />
+              {isNew ? null : (
+                <>
+                  <Skeleton className="mt-4 h-3 w-16" />
+                  <Skeleton className="h-10 w-full" />
+                </>
+              )}
             </div>
+            {isNew ? <div className="hidden border-l border-border/70 lg:block" /> : null}
           </div>
         </>
       );
@@ -972,10 +996,7 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
             <TitleSkeleton className="h-7 w-2/3" />
             <Skeleton className="h-64 w-full" />
             <Skeleton className="h-14 w-full" />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FieldSkeleton />
-              <FieldSkeleton />
-            </div>
+            <FieldSkeleton />
           </div>
           <div className="hidden space-y-4 px-4 py-5 lg:block lg:border-l lg:border-border/70 sm:px-5">
             <Skeleton className="h-3 w-36" />

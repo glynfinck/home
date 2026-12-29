@@ -2,10 +2,9 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, FileText, Plus, Trash2, X } from "lucide-react";
+import { ExternalLink, FileText, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
-import { DeleteDialog } from "@/components/admin/delete-button";
 import {
   CharCount,
   DetailSection,
@@ -15,6 +14,7 @@ import {
   EditorPage,
   Field,
   LivePreview,
+  SlugField,
   useLocalDraft,
   useShortcuts,
   useUnsavedGuard,
@@ -25,7 +25,6 @@ import { TagPicker, type TagOption } from "@/components/admin/tag-picker";
 import { BranchRows } from "@/components/site/experience/branch-rows";
 import { Tick } from "@/components/site/experience/proof";
 import { Button } from "@/components/ui/button";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -105,7 +104,6 @@ export function ExperienceEditor({
   const [slugTouched, setSlugTouched] = React.useState(Boolean(initial.id));
   const [pending, startTransition] = React.useTransition();
   const [newKind, setNewKind] = React.useState(false);
-  const [deleting, setDeleting] = React.useState(false);
   // A kind added from here is usable at once, before the page's own list has it.
   const [added, setAdded] = React.useState<ExperienceKind[]>([]);
   const kinds = [...savedKinds, ...added.filter((a) => !savedKinds.some((k) => k.slug === a.slug))];
@@ -210,12 +208,15 @@ export function ExperienceEditor({
           savedNote={saved.id ? "saved" : "not saved yet"}
           onSave={save}
           saving={pending}
-          menu={
-            values.id ? (
-              <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
-                <Trash2 /> Delete record
-              </DropdownMenuItem>
-            ) : null
+          remove={
+            values.id
+              ? {
+                  label: "Record",
+                  description: "The record and its proof links will be permanently deleted.",
+                  action: () => deleteExperience(values.id!),
+                  redirectTo: "/admin/experience",
+                }
+              : null
           }
         />
       }
@@ -360,27 +361,18 @@ export function ExperienceEditor({
                   />
                 </Field>
               )}
-              <Field label="Address" aside="on /experience">
-                <Input
-                  value={`#${values.slug}`}
-                  spellCheck={false}
-                  autoCapitalize="none"
-                  onChange={(e) => {
-                    setSlugTouched(true);
-                    // A hyphen at the end is one being typed: the save would drop it.
-                    const typed = e.target.value.replace(/^#/, "");
-                    set("slug", slugify(typed) + (/[a-z0-9][\s_-]$/i.test(typed) ? "-" : ""));
-                  }}
-                  onBlur={() => set("slug", slugify(values.slug))}
-                  className="font-mono"
-                />
-              </Field>
+              <SlugField
+                prefix="#"
+                aside="on /experience"
+                value={values.slug}
+                saved={saved.slug}
+                live={saved.status === "published" && "record"}
+                onChange={(slug) => {
+                  setSlugTouched(true);
+                  set("slug", slug);
+                }}
+              />
             </div>
-            {saved.status === "published" && values.slug !== saved.slug ? (
-              <p className="text-xs text-amber-700 dark:text-amber-300">
-                This record is live. Links to the old address will stop working after you save.
-              </p>
-            ) : null}
           </DetailSection>
 
           <DetailSection
@@ -564,16 +556,6 @@ export function ExperienceEditor({
           router.refresh();
         }}
       />
-      {values.id ? (
-        <DeleteDialog
-          open={deleting}
-          onOpenChange={setDeleting}
-          label="Record"
-          description="The record and its proof links will be permanently deleted."
-          action={() => deleteExperience(values.id!)}
-          redirectTo="/admin/experience"
-        />
-      ) : null}
     </EditorPage>
   );
 }

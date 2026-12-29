@@ -1,5 +1,5 @@
 import { EditorSkeleton } from "@/components/admin/admin-skeletons";
 
 export default function Loading() {
-  return <EditorSkeleton shape="project" />;
+  return <EditorSkeleton shape="project" isNew />;
 }
