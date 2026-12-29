@@ -30,6 +30,9 @@ const TABLE_TAGS: Record<string, string[]> = {
   posts: [CACHE_TAGS.posts],
   research_papers: [CACHE_TAGS.research],
   post_papers: [CACHE_TAGS.posts, CACHE_TAGS.research],
+  experience: [CACHE_TAGS.experience],
+  experience_kinds: [CACHE_TAGS.experience],
+  experience_evidence: [CACHE_TAGS.experience],
   tag_kinds: [CACHE_TAGS.tagKinds],
   // A dataset edit changes what every chart drawing it renders, so both
   // families are swept; the per-slug tags below narrow the common case.

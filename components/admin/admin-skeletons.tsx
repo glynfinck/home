@@ -95,8 +95,8 @@ export function AdminListSkeleton({
   hint = true,
 }: {
   rows?: number;
-  /** Rows open with a thumbnail (projects). */
-  lead?: boolean;
+  /** Rows open with a thumbnail (projects) or a graph dot (experience). */
+  lead?: boolean | "dot";
   hint?: boolean;
 }) {
   const titles = ["w-3/5", "w-2/5", "w-1/2", "w-3/4", "w-2/5", "w-1/2"];
@@ -112,7 +112,11 @@ export function AdminListSkeleton({
             <span className="absolute top-4 right-0 sm:static sm:w-24 sm:shrink-0">
               <Skeleton className="h-5 w-[4.5rem] rounded-full" />
             </span>
-            {lead ? (
+            {lead === "dot" ? (
+              <span className="flex h-6 w-9 shrink-0 items-center">
+                <Skeleton className="size-2.5 rounded-full" />
+              </span>
+            ) : lead ? (
               <Skeleton className="h-10 w-16 shrink-0 sm:h-11 sm:w-20" />
             ) : null}
             <span className="min-w-0 flex-1 pr-24 sm:pr-0">
@@ -145,7 +149,7 @@ export function ListPageSkeleton({
 }: {
   page: AdminPageInfo;
   rows?: number;
-  lead?: boolean;
+  lead?: boolean | "dot";
   hint?: boolean;
   /** The width of the "New …" button, for a label longer than "New post". */
   action?: true | string;
@@ -556,6 +560,37 @@ export function KindsSkeleton() {
   );
 }
 
+/** Experience kinds: one row per kind, its name over its parts, then how many records use it. */
+export function ExperienceKindsSkeleton() {
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <AdminHeaderSkeleton page={ADMIN_PAGES.experienceKinds} action="w-54" />
+      <section>
+        <div className="flex h-[25px] items-start border-b border-border/60">
+          <Skeleton className="mt-1 h-3 w-16" />
+        </div>
+        <div className="divide-y divide-border/60">
+          {["w-1/3", "w-3/5", "w-3/5", "w-1/2", "w-2/5", "w-2/5", "w-1/4"].map((width, i) => (
+            <div key={i} className="flex items-center gap-2 py-4 sm:gap-4">
+              <div className="min-w-0 flex-1">
+                <TextLines widths={["w-24"]} row="h-[22px]" bar="h-4" />
+                <div className="mt-1">
+                  <TextLines widths={[width]} row="h-5" bar="h-2.5" />
+                </div>
+                <div className="mt-1 sm:hidden">
+                  <TextLines widths={["w-20"]} row="h-4" bar="h-2.5" />
+                </div>
+              </div>
+              <Skeleton className="hidden h-3 w-16 shrink-0 sm:block" />
+              <Skeleton className="size-7 shrink-0" />
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 /** Settings: the About / Links / SEO switch, then the profile form. */
 export function SettingsSkeleton() {
   return (
@@ -592,7 +627,14 @@ export function SettingsSkeleton() {
 /* editors                                                                  */
 /* ------------------------------------------------------------------------ */
 
-export type EditorShape = "post" | "project" | "paper" | "dataset" | "chart" | "settings";
+export type EditorShape =
+  | "post"
+  | "project"
+  | "paper"
+  | "experience"
+  | "dataset"
+  | "chart"
+  | "settings";
 
 /**
  * What each editor's bar and tab row hold, so the skeleton's pieces sit where
@@ -608,6 +650,7 @@ const EDITOR_SHAPES: Record<
   post: { tabs: ["w-9", "w-23", "w-13"], view: "w-33", save: "w-38", phoneSave: "w-19", note: "w-11", toolbar: true },
   project: { tabs: ["w-8", "w-11", "w-14", "w-13"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
   paper: { tabs: ["w-9", "w-14", "w-24", "w-13"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
+  experience: { tabs: ["w-11", "w-13"], save: "w-26", phoneSave: "w-16", note: "w-11" },
   dataset: { tabs: ["w-8", "w-10", "w-11"], save: "w-26", phoneSave: "w-16", note: "w-21" },
   chart: { tabs: ["w-8", "w-9", "w-8"], save: "w-26", phoneSave: "w-16", note: "w-11" },
   settings: { tabs: ["w-20", "w-9", "w-13", "w-9", "w-8"], view: "w-38", save: "w-30", phoneSave: "w-11", note: "w-11", toolbar: true },
@@ -818,6 +861,50 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
             <Skeleton className="h-2.5 w-16" />
           </div>
           <Skeleton className="h-48 w-full" />
+        </div>
+      );
+    case "experience":
+      // The Record tab: the fields beside three rows of the graph; on a phone
+      // the rows come first.
+      return (
+        <div className="grid flex-1 lg:grid-cols-2">
+          <aside className="border-b border-border/70 bg-background px-4 py-5 sm:px-6 lg:order-2 lg:border-b-0 lg:border-l">
+            <Skeleton className="mb-3 h-3 w-64" />
+            <div className="relative mx-auto max-w-2xl">
+              <span aria-hidden className="absolute inset-y-0 left-2 w-0.5 bg-muted" />
+              {["w-44", "w-56", "w-40"].map((width, i) => (
+                <div key={i} className="relative flex min-h-14 items-center gap-3 py-1.5 pl-[70px]">
+                  <span
+                    aria-hidden
+                    className="absolute top-[22px] left-[3px] size-3 rounded-full bg-muted ring-4 ring-background"
+                  />
+                  <span className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className={cn("h-4 max-w-full", width)} />
+                    <Skeleton className="hidden h-3 w-4/5 md:block" />
+                  </span>
+                  <Skeleton className="h-3 w-14" />
+                </div>
+              ))}
+            </div>
+          </aside>
+          <div className="grid content-start gap-5 px-4 py-5 sm:px-6 lg:order-1">
+            <Skeleton className="h-3 w-20" />
+            <TitleSkeleton className="h-7 w-1/2" />
+            <FieldSkeleton />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FieldSkeleton />
+              <FieldSkeleton />
+              <FieldSkeleton />
+              <FieldSkeleton />
+            </div>
+            <Skeleton className="mt-3 h-3 w-20" />
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="grid gap-1.5">
+                <TextLines widths={["w-24"]} row="h-4.5" bar="h-2.5" />
+                <Skeleton className="h-16 w-full" />
+              </div>
+            ))}
+          </div>
         </div>
       );
     case "dataset":

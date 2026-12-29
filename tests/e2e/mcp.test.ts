@@ -252,6 +252,154 @@ describe("tools", () => {
   });
 });
 
+/** What the server says when it refuses a call. */
+const refusal = async (name: string, args: Record<string, unknown>) => {
+  const answer = await call(token, name, args);
+  expect(answer.error ?? answer.result?.isError, JSON.stringify(answer)).toBeTruthy();
+  return answer.result?.content[0]?.text ?? answer.error?.message ?? "";
+};
+
+describe("experience records", () => {
+  const story = (part: string, text: string) => [{ part, text }];
+
+  it("saves a job and something built there, changes only what is given, and lists both in page order", async () => {
+    const job = ok(
+      await call(token, "save_experience", {
+        title: `Job ${stamp}`,
+        kind: "role",
+        summary: "Built systems",
+        date: "2031-01",
+        ended: "2032",
+      }),
+    );
+    expect(job.slug).toBe(`job-${stamp}`);
+    const tool = ok(
+      await call(token, "save_experience", {
+        title: `Tool ${stamp}`,
+        kind: "improvement",
+        summary: "Made it faster",
+        date: "2031-06",
+        // Something done has one date, so this is dropped.
+        ended: "2031-07",
+        parent_id: job.id,
+        keywords: ["kdb"],
+        story: [{ part: "what-changed", changes: [{ before: "days", after: "minutes" }, { before: "half", after: "" }] }],
+        links: [
+          { label: "code", url: "https://github.com/glynfinck/one" },
+          { label: "docs", url: "https://example.com/docs" },
+        ],
+      }),
+    );
+    ok(
+      await call(token, "save_experience", {
+        id: tool.id,
+        summary: "Made it much faster",
+        links: [
+          { label: "results", url: "https://example.com/results" },
+          { label: "source", url: "https://github.com/glynfinck/one" },
+        ],
+      }),
+    );
+
+    expect(ok(await call(token, "get_experience", { slug: tool.slug }))).toMatchObject({
+      title: `Tool ${stamp}`,
+      summary: "Made it much faster",
+      status: "draft",
+      ended: null,
+      keywords: ["kdb"],
+      story: [{ part: "what-changed", changes: [{ before: "days", after: "minutes" }] }],
+      links: [
+        { label: "results", url: "https://example.com/results" },
+        { label: "source", url: "https://github.com/glynfinck/one" },
+      ],
+    });
+    // Leaving links out leaves them alone.
+    ok(await call(token, "save_experience", { id: tool.id, date: "2031-08" }));
+    expect((ok(await call(token, "get_experience", { id: tool.id })).links as unknown[]).length).toBe(2);
+
+    const { records } = ok(await call(token, "list_experience")) as {
+      records: { id: string; proof: string; under: { id: string } | null }[];
+    };
+    const at = records.findIndex((r) => r.id === tool.id);
+    expect(records[at]).toMatchObject({ proof: "checkable", under: { id: job.id, title: `Job ${stamp}` } });
+    expect(records[at + 1]).toMatchObject({ id: job.id, proof: "own account" });
+
+    // The job can't go under its own tool, or under itself.
+    expect(await refusal("save_experience", { id: job.id, parent_id: tool.id })).toMatch(/already sits under/);
+    expect(await refusal("save_experience", { id: job.id, parent_id: job.id })).toMatch(/under itself/);
+
+    // Deleting asks first, and is refused while the tool sits under the job.
+    const held = await call(token, "delete_experience", { id: job.id });
+    expect(held.error?.code).toBe(-32042);
+    const approvalId = held.error!.data!.elicitations![0].url.split("/").pop()!;
+    await adminClient().from("mcp_approvals").update({ approved_at: new Date().toISOString() }).eq("id", approvalId);
+    expect(await refusal("delete_experience", { id: job.id })).toMatch(/sit under this one/);
+  });
+
+  it("refuses what would leave a broken record", async () => {
+    const base = { title: `Broken ${stamp}`, kind: "improvement", summary: "x", date: "2026-07" };
+    expect(await refusal("save_experience", { ...base, kind: "hobby" })).toMatch(/No kind called .hobby.*improvement/);
+    expect(await refusal("save_experience", { ...base, story: story("problme", "typo") })).toMatch(/No part called .problme/);
+    expect(await refusal("save_experience", { ...base, date: "July" })).toMatch(/year and month/);
+    expect(await refusal("save_experience", { ...base, kind: "role", ended: "2025" })).toMatch(/before it started/);
+    expect(
+      await refusal("save_experience", { ...base, links: [{ label: "page", url: "https://glyn.dev/projects/jonz" }] }),
+    ).toMatch(/isn't proof/);
+    expect(await refusal("save_experience", { title: "Only a title" })).toBeTruthy();
+    const { data } = await adminClient().from("experience").select("id").eq("title", base.title);
+    expect(data).toHaveLength(0);
+  });
+
+  it("adds a kind, keeps a part's words when its label is reworded, and won't delete a kind in use", async () => {
+    const kind = ok(
+      await call(token, "save_experience_kind", {
+        name: `Talk ${stamp}`,
+        parts: [{ label: "What it was about", type: "text" }],
+      }),
+    );
+    const read = async () => {
+      const { kinds } = ok(await call(token, "list_experience_kinds")) as {
+        kinds: { id: string; uses: number; parts: { key: string; label: string }[] }[];
+      };
+      return kinds.find((k) => k.id === kind.id)!;
+    };
+    expect((await read()).parts[0]).toMatchObject({ key: "what-it-was-about", label: "What it was about" });
+    ok(
+      await call(token, "save_experience", {
+        title: `A talk ${stamp}`,
+        kind: kind.slug,
+        summary: "Spoke about it",
+        date: "2026",
+        story: story("what-it-was-about", "Agents"),
+      }),
+    );
+    // Renaming the kind and its part carries the record along.
+    ok(
+      await call(token, "save_experience_kind", {
+        id: kind.id,
+        slug: `speaking-${stamp}`,
+        parts: [{ key: "what-it-was-about", label: "The subject", type: "text" }],
+      }),
+    );
+    expect(await read()).toMatchObject({ uses: 1, parts: [{ key: "what-it-was-about", label: "The subject" }] });
+    expect(ok(await call(token, "get_experience", { slug: `a-talk-${stamp}` })).kind).toBe(`speaking-${stamp}`);
+    expect(
+      await refusal("save_experience_kind", {
+        id: kind.id,
+        parts: [
+          { label: "Same", type: "text" },
+          { label: "same", type: "text" },
+        ],
+      }),
+    ).toMatch(/same label/);
+
+    const held = await call(token, "delete_experience_kind", { id: kind.id });
+    const approvalId = held.error!.data!.elicitations![0].url.split("/").pop()!;
+    await adminClient().from("mcp_approvals").update({ approved_at: new Date().toISOString() }).eq("id", approvalId);
+    expect(await refusal("delete_experience_kind", { id: kind.id })).toMatch(/still use this kind/);
+  });
+});
+
 describe("approvals", () => {
   it("holds a delete until it is approved, then runs it once", async () => {
     const made = ok(await call(token, "save_post", { title: `Doomed ${stamp}` }));

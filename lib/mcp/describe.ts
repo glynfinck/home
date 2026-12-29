@@ -22,6 +22,10 @@ export async function describeRequest(operation: string, input: Record<string, u
       return [await named("project", "projects", "title")];
     case "delete_paper":
       return [await named("paper", "research_papers", "title")];
+    case "delete_experience":
+      return [await named("experience record", "experience", "title"), "its proof links"];
+    case "delete_experience_kind":
+      return [await named("kind of experience record", "experience_kinds", "name")];
     case "delete_dataset":
       return [await named("dataset", "datasets", "name"), "every version of its data"];
     case "delete_chart":

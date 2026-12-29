@@ -5,6 +5,12 @@ import { unstable_noStore } from "next/cache";
 import { adminDb } from "@/lib/actions/guard";
 import type { DbClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/helpers";
+import {
+  parseParts,
+  readRecord,
+  type ExperienceKind,
+  type ExperienceRecord,
+} from "@/lib/experience";
 import { buildTagIconMap, resolveTagIcon } from "@/lib/tag-icons";
 
 /**
@@ -82,11 +88,13 @@ const TAG_COLUMNS = {
   stack: [
     ["projects", "tech_stack"],
     ["posts", "tech_stack"],
+    ["experience", "tech_stack"],
   ],
   topics: [
     ["posts", "tags"],
     ["projects", "topics"],
     ["research_papers", "topics"],
+    ["experience", "topics"],
   ],
 } as const;
 
@@ -112,7 +120,7 @@ export type AdminTagOption = { name: string; iconUrl: string | null };
 
 /**
  * Tag picker options, lowercased and sorted. Topics: every topic in use on
- * posts, projects and papers. Stack: every technology in use plus every kind
+ * posts, projects, papers and experience. Stack: every technology in use plus every kind
  * name, with its logo from /admin/kinds.
  */
 export async function adminTagOptions(kind: TagKind, client?: DbClient): Promise<AdminTagOption[]> {
@@ -137,7 +145,7 @@ export async function adminTagOptions(kind: TagKind, client?: DbClient): Promise
   }));
 }
 
-/** Technologies in use with how many posts and projects use each (lowercased). */
+/** Technologies in use with how many posts, projects and experience records use each (lowercased). */
 export async function adminStackTagCounts(client?: DbClient): Promise<Record<string, number>> {
   unstable_noStore();
   const supabase = client ?? (await adminDb());
@@ -149,7 +157,7 @@ export async function adminStackTagCounts(client?: DbClient): Promise<Record<str
   return counts;
 }
 
-/** Distinct tags in use across projects, posts and papers (lowercased, sorted). */
+/** Distinct tags in use across all content (lowercased, sorted). */
 export async function adminListContentTags(client?: DbClient): Promise<string[]> {
   unstable_noStore();
   const supabase = client ?? (await adminDb());
@@ -184,6 +192,75 @@ export async function adminGetPaper(id: string, client?: DbClient) {
   if (error) throw error;
   return data;
 }
+
+/* ------------------------------ experience ------------------------------ */
+
+const EXPERIENCE_COLUMNS = `
+  id, slug, kind, title, summary, organisation, date, ended, parent_id, story,
+  team_size, highlights, tech_stack, topics, keywords, status, updated_at,
+  project:projects(id, slug, title, status, github_url, live_url, tech_stack),
+  paper:research_papers(id, slug, title, status),
+  post:posts(id, slug, title, status),
+  links:experience_evidence(label, url, sort_order)
+` as const;
+
+/**
+ * Every experience record in full, in no particular order: the list and the
+ * editor's preview both place them with `arrange` (lib/experience-graph.ts).
+ */
+export async function adminListExperience(client?: DbClient): Promise<ExperienceRecord[]> {
+  unstable_noStore();
+  const supabase = client ?? (await adminDb());
+  const { data, error } = await supabase.from("experience").select(EXPERIENCE_COLUMNS);
+  if (error) throw error;
+  return data.map(readRecord);
+}
+
+/** The kinds, in order, each with how many records use it. */
+export async function adminListExperienceKinds(
+  client?: DbClient,
+): Promise<(ExperienceKind & { uses: number })[]> {
+  unstable_noStore();
+  const supabase = client ?? (await adminDb());
+  const { data, error } = await supabase
+    .from("experience_kinds")
+    .select("id, slug, name, career, parts, sort_order, experience(count)")
+    .order("sort_order", { ascending: true })
+    .order("name", { ascending: true });
+  if (error) throw error;
+  return data.map(({ experience, ...kind }) => ({
+    ...kind,
+    parts: parseParts(kind.parts),
+    uses: experience[0]?.count ?? 0,
+  }));
+}
+
+/**
+ * The projects, papers and posts a record can point at, with what a new
+ * record can start from (its title, one line and date).
+ */
+export async function adminExperiencePages(client?: DbClient) {
+  unstable_noStore();
+  const supabase = client ?? (await adminDb());
+  const [projects, papers, posts] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("id, slug, title, status, summary, year, github_url, live_url, tech_stack")
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("research_papers")
+      .select("id, slug, title, status, abstract, published_at")
+      .order("published_at", { ascending: false }),
+    supabase
+      .from("posts")
+      .select("id, slug, title, status, excerpt, published_at")
+      .order("published_at", { ascending: false }),
+  ]);
+  for (const { error } of [projects, papers, posts]) if (error) throw error;
+  return { projects: projects.data!, papers: papers.data!, posts: posts.data! };
+}
+
+export type AdminExperiencePages = Awaited<ReturnType<typeof adminExperiencePages>>;
 
 export type AdminComment = Tables<"comments"> & {
   profiles: Pick<Tables<"profiles">, "display_name" | "avatar_url"> | null;
@@ -570,6 +647,7 @@ export async function adminNavCounts(client?: DbClient) {
       | "posts"
       | "projects"
       | "research_papers"
+      | "experience"
       | "datasets"
       | "charts"
       | "tag_kinds"
@@ -579,6 +657,7 @@ export async function adminNavCounts(client?: DbClient) {
     posts,
     projects,
     research,
+    experience,
     datasets,
     charts,
     kinds,
@@ -588,6 +667,7 @@ export async function adminNavCounts(client?: DbClient) {
     count("posts"),
     count("projects"),
     count("research_papers"),
+    count("experience"),
     count("datasets"),
     count("charts"),
     count("tag_kinds"),
@@ -601,6 +681,7 @@ export async function adminNavCounts(client?: DbClient) {
     posts: posts.count ?? 0,
     projects: projects.count ?? 0,
     research: research.count ?? 0,
+    experience: experience.count ?? 0,
     datasets: datasets.count ?? 0,
     charts: charts.count ?? 0,
     kinds: kinds.count ?? 0,

@@ -1,0 +1,418 @@
+import { z } from "zod";
+
+import { arrange, sortKey, type GraphInput, type Lane } from "@/lib/experience-graph";
+import { slugify } from "@/lib/format";
+import { parseHighlights, type Highlight } from "@/lib/highlights";
+
+/**
+ * Experience records: the shapes the database's JSON columns hold, and what
+ * the site works out from a record (its proof, its stack, how its date
+ * reads). Shared by the operations, the admin editor and the rows themselves,
+ * so it is safe to import from the browser.
+ */
+
+/* -------------------------------- dates --------------------------------- */
+
+const DATE = /^(19|20)\d{2}(-(0[1-9]|1[0-2]))?$/;
+
+export const experienceDateSchema = z
+  .string()
+  .trim()
+  .regex(DATE, "Write a date as a year (2026) or a year and month (2026-07)");
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** `2026-07` as "Jul 2026", `2026` as it is. */
+export const formatWhen = (date: string) =>
+  date.length === 4 ? date : `${MONTHS[Number(date.slice(5)) - 1]} ${date.slice(0, 4)}`;
+
+/** Whether something can have ended then, taking a bare year at its widest. */
+export const endsAfter = (start: string, end: string) =>
+  (end.length === 4 ? `${end}-12` : end) >= (start.length === 4 ? `${start}-01` : start);
+
+/* -------------------------------- kinds --------------------------------- */
+
+/** One part of the story a kind asks for: a text, or a list of before-and-afters. */
+export const kindPartSchema = z.object({
+  key: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "A part's key uses lowercase letters, digits and dashes")
+    .describe("What a record's story refers to. Stays the same when the label is reworded"),
+  label: z.string().trim().min(1, "A part needs a label").max(32),
+  type: z.enum(["text", "change"]).describe("change draws a before and after, like a diff"),
+});
+export type KindPart = z.infer<typeof kindPartSchema>;
+
+export const MAX_PARTS = 8;
+
+export type ExperienceKind = {
+  id: string;
+  slug: string;
+  name: string;
+  /** Sits on the career line: jobs and degrees. */
+  career: boolean;
+  parts: KindPart[];
+  sort_order: number;
+};
+
+/** Read a kind's parts defensively: they are JSON, so nothing else checks their shape. */
+export function parseParts(value: unknown): KindPart[] {
+  const parsed = z.array(kindPartSchema).safeParse(value ?? []);
+  return parsed.success ? parsed.data : [];
+}
+
+/**
+ * Gives every part a key: its own, the one the part with the same label
+ * already has, or one made from its label. Keys stay unique in a kind.
+ */
+export function keyedParts(
+  parts: { key?: string; label: string; type: KindPart["type"] }[],
+  current: KindPart[] = [],
+): KindPart[] {
+  const used = new Set(parts.flatMap((p) => (p.key ? [p.key] : [])));
+  return parts.map((part) => {
+    if (part.key) return { ...part, key: part.key };
+    const kept = current.find((c) => c.label === part.label && !used.has(c.key))?.key;
+    const base = kept ?? (slugify(part.label) || "part");
+    let key = base;
+    for (let n = 2; used.has(key); n++) key = `${base}-${n}`;
+    used.add(key);
+    return { ...part, key };
+  });
+}
+
+/* -------------------------------- story --------------------------------- */
+
+export const storyPartSchema = z.object({
+  part: z.string().trim().min(1).describe("The part's key, from the kind: 'problem'"),
+  text: z.string().trim().max(1500).default(""),
+  changes: z
+    .array(z.object({ before: z.string().trim().max(120), after: z.string().trim().max(120) }))
+    .max(5)
+    .default([])
+    .describe("Before-and-after pairs, for a part of type change"),
+});
+export type StoryPart = z.infer<typeof storyPartSchema>;
+
+export const storySchema = z.array(storyPartSchema).max(12);
+
+/** About how long a story can be and still read well inside a row. */
+export const STORY_WORDS = 150;
+
+export const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;
+export const storyWords = (story: StoryPart[]) =>
+  story.reduce((sum, part) => sum + countWords(part.text), 0);
+
+const wholeChanges = (part: StoryPart) => part.changes.filter((c) => c.before && c.after);
+
+export function parseStory(value: unknown): StoryPart[] {
+  const parsed = storySchema.safeParse(value ?? []);
+  return parsed.success ? parsed.data : [];
+}
+
+/** The story as it is stored: half-filled pairs and empty parts dropped. */
+export const cleanStory = (story: StoryPart[]): StoryPart[] =>
+  story
+    .map((part) => ({ ...part, changes: wholeChanges(part) }))
+    .filter((part) => part.text || part.changes.length > 0);
+
+/**
+ * The parts to show or fill in, in the kind's order. Anything written under a
+ * part this kind doesn't have (the kind was changed, or the part removed from
+ * it) follows, so changing a kind never hides words.
+ */
+export function storyParts(kind: Pick<ExperienceKind, "parts"> | undefined, story: StoryPart[]) {
+  const parts = kind?.parts ?? [];
+  const find = (key: string) =>
+    story.find((s) => s.part === key) ?? { part: key, text: "", changes: [] };
+  const extra = cleanStory(story).filter((s) => !parts.some((p) => p.key === s.part));
+  return [
+    ...parts.map((p) => ({ ...p, ...find(p.key), extra: false })),
+    ...extra.map((s) => ({
+      key: s.part,
+      label: s.part.replaceAll("-", " "),
+      type: (s.changes.length > 0 ? "change" : "text") as KindPart["type"],
+      ...s,
+      extra: true,
+    })),
+  ];
+}
+
+/* -------------------------------- proof --------------------------------- */
+
+/** The site's own addresses. A page here adds detail, but it proves nothing. */
+const OWN_HOSTS = ["glyn.dev", "www.glyn.dev"];
+
+const urlOf = (value: string) => {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+};
+
+export const evidenceSchema = z.object({
+  label: z.string().trim().min(1, "Say what the link is, such as code or results").max(40),
+  url: z
+    .string()
+    .trim()
+    .refine((v) => /^https?:$/.test(urlOf(v)?.protocol ?? ""), "A proof link starts with https://")
+    .refine(
+      (v) => !OWN_HOSTS.includes(urlOf(v)?.hostname ?? ""),
+      "A page on glyn.dev isn't proof. Link the project, paper or post instead",
+    ),
+});
+export type Evidence = z.infer<typeof evidenceSchema>;
+
+/* ------------------------------- records -------------------------------- */
+
+type Status = "draft" | "published" | "archived";
+
+/** A page on the site that tells the record at length. */
+export type LinkedPage = { id: string; slug: string; title: string; status: Status };
+export type LinkedProject = LinkedPage & {
+  github_url: string | null;
+  live_url: string | null;
+  tech_stack: string[];
+};
+
+/** A record as the site and the admin read it: JSON parsed, linked pages alongside. */
+export type ExperienceRecord = {
+  id: string;
+  slug: string;
+  kind: string;
+  title: string;
+  summary: string;
+  organisation: string | null;
+  date: string;
+  ended: string | null;
+  parent_id: string | null;
+  story: StoryPart[];
+  team_size: number | null;
+  highlights: Highlight[];
+  tech_stack: string[];
+  topics: string[];
+  keywords: string[];
+  status: Status;
+  updated_at: string;
+  project: LinkedProject | null;
+  paper: LinkedPage | null;
+  post: LinkedPage | null;
+  links: Evidence[];
+};
+
+/** A database row with its JSON columns read into the shapes above. */
+export function readRecord(
+  row: Omit<ExperienceRecord, "story" | "highlights" | "links"> & {
+    story: unknown;
+    highlights: unknown;
+    links: (Evidence & { sort_order: number })[];
+  },
+): ExperienceRecord {
+  return {
+    ...row,
+    story: parseStory(row.story),
+    highlights: parseHighlights(row.highlights),
+    links: [...row.links]
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map(({ label, url }) => ({ label, url })),
+  };
+}
+
+/** What the editor's form and save_experience hold: a record with its links as ids. */
+export type ExperienceFields = {
+  title: string;
+  slug: string;
+  kind: string;
+  summary: string;
+  organisation: string;
+  date: string;
+  ended: string | null;
+  parent_id: string | null;
+  story: StoryPart[];
+  team_size: number | null;
+  highlights: Highlight[];
+  tech_stack: string[];
+  topics: string[];
+  keywords: string[];
+  project_id: string | null;
+  paper_id: string | null;
+  post_id: string | null;
+  links: Evidence[];
+  status: Status;
+};
+
+/** What a new record starts with, before its title, kind, line and date. */
+export const NEW_RECORD: Omit<ExperienceFields, "title" | "slug" | "kind" | "summary" | "date"> = {
+  organisation: "",
+  ended: null,
+  parent_id: null,
+  story: [],
+  team_size: null,
+  highlights: [],
+  tech_stack: [],
+  topics: [],
+  keywords: [],
+  project_id: null,
+  paper_id: null,
+  post_id: null,
+  links: [],
+  status: "draft",
+};
+
+export const experienceFields = (r: ExperienceRecord): ExperienceFields => ({
+  title: r.title,
+  slug: r.slug,
+  kind: r.kind,
+  summary: r.summary,
+  organisation: r.organisation ?? "",
+  date: r.date,
+  ended: r.ended,
+  parent_id: r.parent_id,
+  story: r.story,
+  team_size: r.team_size,
+  highlights: r.highlights,
+  tech_stack: r.tech_stack,
+  topics: r.topics,
+  keywords: r.keywords,
+  project_id: r.project?.id ?? null,
+  paper_id: r.paper?.id ?? null,
+  post_id: r.post?.id ?? null,
+  links: r.links,
+  status: r.status,
+});
+
+const live = <T extends LinkedPage>(page: T | null): T | null =>
+  page?.status === "published" ? page : null;
+
+/** Its own stack, or the linked project's when it has none of its own. */
+export const stackOf = (r: Pick<ExperienceRecord, "tech_stack" | "project">) =>
+  r.tech_stack.length > 0 ? r.tech_stack : (live(r.project)?.tech_stack ?? []);
+
+export type ProofLink = { label: string; href: string };
+
+/**
+ * What backs a record up, and where to read more.
+ *
+ * `links` are things anyone can open and check: the linked project's live app
+ * and code, the paper, and the record's own evidence. With at least one the
+ * record is checkable; with none it is Glyn's own account, and says so.
+ * `pages` are pages on this site. They add detail but prove nothing.
+ *
+ * A project, paper or post that isn't published lends nothing: its address
+ * would be a dead link, and its title isn't public yet.
+ */
+export function proofOf(r: Pick<ExperienceRecord, "project" | "paper" | "post" | "links">): {
+  links: ProofLink[];
+  pages: ProofLink[];
+} {
+  const project = live(r.project);
+  const paper = live(r.paper);
+  const post = live(r.post);
+  const links: ProofLink[] = [
+    ...(project?.live_url ? [{ label: "live", href: project.live_url }] : []),
+    ...(project?.github_url ? [{ label: "code", href: project.github_url }] : []),
+    ...(paper ? [{ label: "paper", href: `/research/${paper.slug}` }] : []),
+    ...r.links.map(({ label, url }) => ({ label, href: url })),
+  ];
+  return {
+    // The same address twice (typed in by hand and borrowed) is one link.
+    links: links.filter((l, i) => links.findIndex((x) => x.href === l.href) === i),
+    pages: [
+      ...(project ? [{ label: "project page", href: `/projects/${project.slug}` }] : []),
+      ...(post ? [{ label: post.title, href: `/blog/${post.slug}` }] : []),
+    ],
+  };
+}
+
+/** Whether a proof link leaves the site. */
+export const isExternal = (href: string) => /^https?:/.test(href);
+
+/* --------------------------------- rows --------------------------------- */
+
+/**
+ * A record as its row draws it: only what a visitor sees. Keywords stay
+ * behind, and an unpublished linked page has already dropped out.
+ */
+export type ExperienceRow = GraphInput & {
+  title: string;
+  summary: string;
+  organisation: string | null;
+  ended: string | null;
+  /** The parts with something in them, under their labels. */
+  parts: { key: string; label: string; text: string; changes: StoryPart["changes"] }[];
+  teamSize: number | null;
+  highlights: Highlight[];
+  stack: string[];
+  links: ProofLink[];
+  pages: ProofLink[];
+};
+
+type KindForRow = Pick<ExperienceKind, "slug" | "career" | "parts">;
+
+export function toRow(r: ExperienceRecord, kinds: KindForRow[]): ExperienceRow {
+  const kind = kinds.find((k) => k.slug === r.kind);
+  return {
+    id: r.id,
+    slug: r.slug,
+    career: kind?.career ?? false,
+    date: r.date,
+    parent: r.parent_id,
+    title: r.title,
+    summary: r.summary,
+    organisation: r.organisation,
+    ended: r.ended,
+    parts: storyParts(kind, cleanStory(r.story))
+      .filter((p) => p.text || p.changes.length > 0)
+      .map(({ key, label, text, changes }) => ({ key, label, text, changes })),
+    teamSize: r.team_size,
+    highlights: r.highlights,
+    stack: stackOf(r),
+    ...proofOf(r),
+  };
+}
+
+/**
+ * The admin's order: every record where the page puts it, or will once it is
+ * published, then the archived ones (and anything under one), newest first.
+ */
+export function adminOrder(
+  records: ExperienceRecord[],
+  kinds: KindForRow[],
+): { rec: ExperienceRecord; lane: Lane | null }[] {
+  const career = new Set(kinds.filter((k) => k.career).map((k) => k.slug));
+  const placed = arrange(
+    records
+      .filter((r) => r.status !== "archived")
+      .map((rec) => ({
+        rec,
+        id: rec.id,
+        slug: rec.slug,
+        career: career.has(rec.kind),
+        date: rec.date,
+        parent: rec.parent_id,
+      })),
+  ).map(({ rec: { rec }, lane }) => ({ rec, lane }));
+  const there = new Set(placed.map(({ rec }) => rec.id));
+  const rest = records
+    .filter((r) => !there.has(r.id))
+    .sort((a, b) => sortKey(b.date).localeCompare(sortKey(a.date)) || a.slug.localeCompare(b.slug))
+    .map((rec) => ({ rec, lane: null }));
+  return [...placed, ...rest];
+}
+
+/** What keeps a published record off the page: the nearest record above it that isn't published. */
+export function hiddenBy(
+  r: Pick<ExperienceRecord, "id" | "parent_id">,
+  records: ExperienceRecord[],
+): ExperienceRecord | null {
+  const byId = new Map(records.map((x) => [x.id, x]));
+  const seen = new Set([r.id]);
+  for (let at = r.parent_id ? byId.get(r.parent_id) : undefined; at && !seen.has(at.id); ) {
+    if (at.status !== "published") return at;
+    seen.add(at.id);
+    at = at.parent_id ? byId.get(at.parent_id) : undefined;
+  }
+  return null;
+}

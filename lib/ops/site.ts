@@ -10,7 +10,7 @@ import { dbError, defineOp, idSchema } from "@/lib/ops/define";
 export const siteOverview = defineOp({
   name: "site_overview",
   about:
-    "The admin overview: how many posts, projects, papers, datasets, charts, tag logos and share links there are, total views and downloads, comments (and hidden ones, and this week's), and visitors on the site in the last 5 minutes",
+    "The admin overview: how many posts, projects, papers, experience records, datasets, charts, tag logos and share links there are, total views and downloads, comments (and hidden ones, and this week's), and visitors on the site in the last 5 minutes",
   effect: "read",
   input: z.object({}),
   run: async ({ supabase }) => {
