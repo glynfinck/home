@@ -263,6 +263,10 @@ export function ExperienceGraphEditor({
               <Redo2 />
             </Button>
           </div>
+          {/* The panel says how on a laptop. */}
+          <p className="px-4 pt-4 text-xs text-muted-foreground sm:px-6 lg:hidden">
+            Drag a dot onto a job or a branch, or tap a row.
+          </p>
           <Canvas
             rows={placed}
             colored={colored}

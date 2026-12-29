@@ -892,6 +892,9 @@ function EditorPanes({ shape, isNew }: { shape: EditorShape; isNew: boolean }) {
               <Skeleton className="mx-1.5 size-4" />
               <Skeleton className="mx-1.5 size-4" />
             </div>
+            <div className="px-4 pt-4 sm:px-6 lg:hidden">
+              <TextLines widths={["w-64"]} row="h-4" bar="h-2.5" />
+            </div>
             <div className="relative px-2 py-4 sm:px-4">
               {["w-16", "w-24", "w-56", "w-20", "w-64", "w-52", "w-60", "w-48", "w-32", "w-24", "w-40", "w-28"].map(
                 (width, i) => (
