@@ -1,6 +1,6 @@
 "use server";
 
-import { currentUser } from "@/lib/actions/guard";
+import { allowed, currentUser } from "@/lib/actions/guard";
 import * as comments from "@/lib/comments";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -21,7 +21,7 @@ export async function addComment(
   body: string,
 ): Promise<CommentActionState> {
   const user = await currentUser();
-  if (!user) return { error: "Sign in to comment." };
+  if (!user || !(await allowed("comments:write_own"))) return { error: "Sign in to comment." };
   try {
     return answer(
       await comments.addComment(createAdminClient(), user.id, {
@@ -41,7 +41,7 @@ export async function editComment(
   body: string,
 ): Promise<CommentActionState> {
   const user = await currentUser();
-  if (!user) return { error: "Sign in to edit your comment." };
+  if (!user || !(await allowed("comments:write_own"))) return { error: "Sign in to edit your comment." };
   try {
     return answer(await comments.editComment(createAdminClient(), user.id, input.commentId, body));
   } catch (error) {
@@ -55,7 +55,7 @@ export async function deleteOwnComment(input: {
   postSlug: string;
 }): Promise<CommentActionState> {
   const user = await currentUser();
-  if (!user) return { error: "Sign in to delete your comment." };
+  if (!user || !(await allowed("comments:write_own"))) return { error: "Sign in to delete your comment." };
   try {
     return answer(await comments.softDeleteComment(createAdminClient(), user.id, input.commentId));
   } catch (error) {

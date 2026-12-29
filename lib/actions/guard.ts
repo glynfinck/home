@@ -3,6 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
+import { can, type Permission, type Role } from "@/lib/permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,38 +25,41 @@ export const currentUser = cache(async () => {
   return user;
 });
 
-/** Whether the signed-in person is the site's admin. */
-export const currentIsAdmin = cache(async (): Promise<boolean> => {
+/** Which role the person asking holds (lib/permissions.ts). */
+export const currentRole = cache(async (): Promise<Role> => {
   const user = await currentUser();
-  if (!user) return false;
+  if (!user) return "visitor";
   const { data: profile, error } = await createAdminClient()
     .from("profiles")
     .select("is_admin")
     .eq("id", user.id)
     .maybeSingle();
   if (error) throw error;
-  return Boolean(profile?.is_admin);
+  return profile?.is_admin ? "admin" : "reader";
 });
 
+/** Whether the person asking may do it. */
+export const allowed = async (permission: Permission) => can(await currentRole(), permission);
+
 /**
- * Admin assertion for server actions, admin pages and their readers. This is
- * the enforcement: once it passes, the work runs with the service role, as
- * the admin MCP's does (lib/ops/context.ts). Memoised per request.
+ * The person asking, once the matrix says they may do it. This is the
+ * enforcement for server actions and routes: past it, the work runs with the
+ * service role, as the admin MCP's does (lib/ops/context.ts).
  */
-export const requireAdmin = cache(async () => {
-  const user = await currentUser();
+export async function requirePermission(permission: Permission) {
+  const [user, role] = [await currentUser(), await currentRole()];
   if (!user) throw new Error("Not authenticated");
-  if (!(await currentIsAdmin())) throw new Error("Not authorized");
-  return { supabase: createAdminClient(), user };
-});
+  if (!can(role, permission)) throw new Error("Not authorized");
+  return { supabase: createAdminClient(), user, role };
+}
 
 /**
  * The service-role client for an admin page's readers (lib/data/admin.ts),
  * after the same check. A page segment can render alongside the admin
- * layout's own redirect, so a caller who isn't the admin is sent home here
- * too rather than shown an error.
+ * layout's own redirect, so a caller who may not see the admin is sent home
+ * here too rather than shown an error.
  */
 export async function adminDb() {
-  if (!(await currentIsAdmin())) redirect("/");
+  if (!(await allowed("admin:read"))) redirect("/");
   return createAdminClient();
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { currentIsAdmin, currentUser } from "@/lib/actions/guard";
+import { allowed, currentUser } from "@/lib/actions/guard";
 import { listPostComments } from "@/lib/comments";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -16,8 +16,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pos
   if (!/^[0-9a-f-]{36}$/i.test(postId)) {
     return NextResponse.json({ error: "No such post" }, { status: 404 });
   }
+  if (!(await allowed("comments:read"))) {
+    return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+  }
   const user = await currentUser();
-  const viewer = user ? { id: user.id, isAdmin: await currentIsAdmin() } : null;
+  // A hidden comment shows only to whoever could show it again.
+  const viewer = user ? { id: user.id, seesHidden: await allowed("comments:write") } : null;
   try {
     const comments = await listPostComments(createAdminClient(), postId, viewer);
     return NextResponse.json(comments, { headers: { "cache-control": "private, no-store" } });

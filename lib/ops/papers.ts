@@ -42,6 +42,7 @@ export const listPapers = defineOp({
   name: "list_papers",
   about: "List every research paper, drafts too: id, slug, title, abstract, status and downloads",
   effect: "read",
+  permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => ({ data: { papers: await adminListPapers(supabase) } }),
 });
@@ -50,6 +51,7 @@ export const getPaper = defineOp({
   name: "get_paper",
   about: "Read one research paper in full, by id or slug",
   effect: "read",
+  permission: "admin:read",
   input: byIdOrSlug,
   run: async ({ supabase }, { id, slug }) => {
     const { data, error } = id
@@ -66,6 +68,7 @@ export const savePaper = defineOp({
   about:
     "Create a research paper, or change one by id giving only the fields that change. A new paper needs a title, abstract and pdf_path (upload_paper_pdf first); it starts as a draft",
   effect: "write",
+  permission: "papers:write",
   input: saveInput(paperSchema),
   run: async ({ supabase }, { id, ...given }) => {
     let current: Partial<PaperFields> = {
@@ -123,6 +126,7 @@ export const deletePaper = defineOp({
   name: "delete_paper",
   about: "Delete a research paper for good (its PDF file stays in storage). To hide one instead, save it with status archived",
   effect: "write",
+  permission: "papers:write",
   destructive: true,
   input: z.object({ id: idSchema }),
   run: async ({ supabase }, { id }) => {

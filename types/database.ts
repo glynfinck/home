@@ -262,6 +262,182 @@ export type Database = {
           },
         ]
       }
+      experience: {
+        Row: {
+          created_at: string
+          date: string
+          ended: string | null
+          highlights: Json
+          id: string
+          keywords: string[]
+          kind: string
+          organisation: string | null
+          paper_id: string | null
+          parent_id: string | null
+          post_id: string | null
+          project_id: string | null
+          slug: string
+          status: Database["public"]["Enums"]["content_status"]
+          story: Json
+          summary: string
+          team_size: number | null
+          tech_stack: string[]
+          title: string
+          topics: string[]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          date: string
+          ended?: string | null
+          highlights?: Json
+          id?: string
+          keywords?: string[]
+          kind: string
+          organisation?: string | null
+          paper_id?: string | null
+          parent_id?: string | null
+          post_id?: string | null
+          project_id?: string | null
+          slug: string
+          status?: Database["public"]["Enums"]["content_status"]
+          story?: Json
+          summary: string
+          team_size?: number | null
+          tech_stack?: string[]
+          title: string
+          topics?: string[]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          ended?: string | null
+          highlights?: Json
+          id?: string
+          keywords?: string[]
+          kind?: string
+          organisation?: string | null
+          paper_id?: string | null
+          parent_id?: string | null
+          post_id?: string | null
+          project_id?: string | null
+          slug?: string
+          status?: Database["public"]["Enums"]["content_status"]
+          story?: Json
+          summary?: string
+          team_size?: number | null
+          tech_stack?: string[]
+          title?: string
+          topics?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "experience_kind_fkey"
+            columns: ["kind"]
+            isOneToOne: false
+            referencedRelation: "experience_kinds"
+            referencedColumns: ["slug"]
+          },
+          {
+            foreignKeyName: "experience_paper_id_fkey"
+            columns: ["paper_id"]
+            isOneToOne: false
+            referencedRelation: "research_papers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "experience_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "experience"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "experience_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "experience_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      experience_evidence: {
+        Row: {
+          created_at: string
+          experience_id: string
+          id: string
+          label: string
+          sort_order: number
+          url: string
+        }
+        Insert: {
+          created_at?: string
+          experience_id: string
+          id?: string
+          label: string
+          sort_order?: number
+          url: string
+        }
+        Update: {
+          created_at?: string
+          experience_id?: string
+          id?: string
+          label?: string
+          sort_order?: number
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "experience_evidence_experience_id_fkey"
+            columns: ["experience_id"]
+            isOneToOne: false
+            referencedRelation: "experience"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      experience_kinds: {
+        Row: {
+          career: boolean
+          created_at: string
+          id: string
+          name: string
+          parts: Json
+          slug: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          career?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          parts?: Json
+          slug: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          career?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          parts?: Json
+          slug?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       mcp_approvals: {
         Row: {
           approved_at: string | null

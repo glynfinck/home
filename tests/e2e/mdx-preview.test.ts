@@ -122,7 +122,7 @@ describe("admin MDX preview", () => {
     expect(res.status).toBe(422);
   });
 
-  // Anon never reaches `requireAdmin`: proxy.ts redirects /admin/* away first,
+  // Anon never reaches `requirePermission`: proxy.ts redirects /admin/* away first,
   // so the 401 path only applies to a signed-in non-admin (covered in
   // rbac.test.ts). Asserting the redirect keeps this honest about which of the
   // three guard layers actually fires.

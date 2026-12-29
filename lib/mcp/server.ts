@@ -16,6 +16,7 @@ import { OPERATIONS } from "@/lib/ops";
 import { adminFromToken } from "@/lib/ops/context";
 import { OpError, type OpContext, type Operation, type Revalidate } from "@/lib/ops/define";
 import { runOperation } from "@/lib/ops/run";
+import { can } from "@/lib/permissions";
 
 // glyn.dev's admin over MCP, at /mcp: one tool per operation in the registry
 // (lib/ops), run as the signed-in admin with the same code as the admin
@@ -27,8 +28,9 @@ const MCP_INFO = { name: "glyn-dev-admin", version: "1.0.0" } as const;
 
 /** What an MCP client reads before it calls a tool. */
 export const MCP_INSTRUCTIONS = [
-  "This is the admin of glyn.dev, Glyn Finck's personal site: a blog (posts in MDX), projects, research papers with PDFs, charts drawn from versioned datasets, technology tag logos, an About page, comments and share links. You act as Glyn, the site's only admin, and every change goes live on the site within seconds.",
-  "Read before you change: list_* and get_* show what is there. save_* tools create a row without an id, or change the row with that id, taking only the fields that change; everything left out stays as it is. New posts, projects, papers, datasets and charts start as drafts; set status published to show one on the site, archived to hide it without deleting.",
+  "This is the admin of glyn.dev, Glyn Finck's personal site: a blog (posts in MDX), projects, research papers with PDFs, experience records, charts drawn from versioned datasets, technology tag logos, an About page, comments and share links. You act as Glyn, the site's only admin, and every change goes live on the site within seconds.",
+  "Read before you change: list_* and get_* show what is there. save_* tools create a row without an id, or change the row with that id, taking only the fields that change; everything left out stays as it is. New posts, projects, papers, experience records, datasets and charts start as drafts; set status published to show one on the site, archived to hide it without deleting.",
+  "An experience record is one thing Glyn could be asked about in an interview: a job, a project, a big improvement at work, a competition, a degree. Read list_experience_kinds first: the kind says which parts the story has. Everything in a record is written to be public and there is no field for private notes, so leave out anything confidential and ask Glyn instead. Say what his own part was. links hold proof anyone can open outside glyn.dev; his own posts add detail but are not proof.",
   "Images: every image on the site lives in the media bucket, never on another host. To use an image from elsewhere, copy it in with upload_media (from its URL) and use the URL it returns. A paper's PDF goes in with upload_paper_pdf, whose pdf_path and pdf_size_bytes go on save_paper.",
   "MDX bodies can use <Chart slug=\"…\" /> for a chart from list_charts, <Figure>, <Callout>, <Sidenote>, maths in $…$ and code blocks. Keep Glyn's voice: plain, precise, first person.",
   "Tools that delete are marked destructive and don't run until Glyn approves that exact request on glyn.dev: the call answers with a link to approve it, and once he has, call it again with the same input. Say exactly what will go, and prefer archiving to deleting.",
@@ -88,14 +90,14 @@ export function tokenClientId(token: string): string | null {
   }
 }
 
-/** The tools for one request, each run as `ctx`. */
+/** The tools for one request, each run as `ctx`: only the ones its role may use (lib/permissions.ts). */
 export function buildMcpServer(
   ctx: OpContext,
   client: { clientId: string | null } = { clientId: null },
   operations: readonly Operation[] = OPERATIONS,
 ): McpServer {
   const server = new McpServer(MCP_INFO, { capabilities: { tools: {} }, instructions: MCP_INSTRUCTIONS });
-  for (const op of operations) {
+  for (const op of operations.filter((o) => can(ctx.role, o.permission))) {
     server.registerTool(
       op.name,
       {
@@ -151,8 +153,8 @@ const metadataUrl = () => `${siteOrigin()}/.well-known/oauth-protected-resource/
  * Where a client learns how to sign in for /mcp (RFC 9728): Supabase Auth's
  * OAuth server. Only scopes Supabase issues are listed, because a client such
  * as Claude asks for every scope listed and Supabase turns a sign-in with an
- * unknown one away. What the client may do is decided by is_admin on every
- * call, not by scopes.
+ * unknown one away. What the client may do is decided on every call, by
+ * is_admin and the `connector` column of lib/permissions.ts, not by scopes.
  */
 export function protectedResource() {
   return {

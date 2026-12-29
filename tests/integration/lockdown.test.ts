@@ -29,6 +29,9 @@ const TABLES = [
   "share_links",
   "page_views",
   "mcp_approvals",
+  "experience_kinds",
+  "experience",
+  "experience_evidence",
 ] as const;
 
 const RPCS: [string, Record<string, unknown>][] = [

@@ -25,6 +25,17 @@ export const ADMIN_PAGES = {
     description: "Listed by sort order. Featured projects show on the home page.",
   },
   research: { command: "ls research", title: "Research" },
+  experience: {
+    command: "git log --graph",
+    title: "Experience",
+    description:
+      "In the order the site shows it, worked out from each record's kind, date and job.",
+  },
+  experienceKinds: {
+    command: "ls experience/kinds",
+    title: "Kinds",
+    description: "What a record can be, and the parts its story has.",
+  },
   media: { command: "ls media", title: "Media" },
   datasets: {
     command: "ls datasets",

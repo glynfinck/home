@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAdmin } from "@/lib/actions/guard";
+import { requirePermission } from "@/lib/actions/guard";
 import { fetchRepo, type RepoFill as Fill } from "@/lib/github-repo";
 
 export type RepoFill = Fill;
@@ -10,7 +10,7 @@ export async function fetchGithubRepo(
   input: string,
 ): Promise<{ ok: true; repo: RepoFill } | { ok: false; error: string }> {
   try {
-    await requireAdmin();
+    await requirePermission("admin:read");
   } catch {
     return { ok: false, error: "Not authorized" };
   }

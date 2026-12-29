@@ -3,6 +3,7 @@ import "server-only";
 import * as charts from "@/lib/ops/charts";
 import * as comments from "@/lib/ops/comments";
 import type { Operation } from "@/lib/ops/define";
+import * as experience from "@/lib/ops/experience";
 import * as media from "@/lib/ops/media";
 import * as papers from "@/lib/ops/papers";
 import * as posts from "@/lib/ops/posts";
@@ -32,6 +33,13 @@ export const OPERATIONS: readonly Operation[] = [
   papers.getPaper,
   papers.savePaper,
   papers.deletePaper,
+  experience.listExperience,
+  experience.getExperience,
+  experience.saveExperience,
+  experience.deleteExperience,
+  experience.listExperienceKinds,
+  experience.saveExperienceKind,
+  experience.deleteExperienceKind,
   charts.listDatasets,
   charts.getDataset,
   charts.saveDataset,

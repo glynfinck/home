@@ -5,23 +5,11 @@ import { Plus, Tag, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { TagIcon } from "@/components/site/tag-icon";
+import { tagKey, type TagIcon as Icon } from "@/lib/tag-icons";
 import { cn } from "@/lib/utils";
 
-export type TagOption = { name: string; iconUrl: string | null };
-
-function KindIcon({ iconUrl }: { iconUrl: string | null }) {
-  return iconUrl ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={iconUrl}
-      alt=""
-      aria-hidden
-      className="size-3.5 shrink-0 object-contain"
-    />
-  ) : (
-    <Tag className="size-3.5 shrink-0 text-muted-foreground/50" />
-  );
-}
+export type TagOption = { name: string; icon: Icon | null };
 
 /**
  * Searchable tag input for the admin editors: suggests existing tags (with
@@ -29,11 +17,14 @@ function KindIcon({ iconUrl }: { iconUrl: string | null }) {
  * typing.
  */
 export function TagPicker({
+  id,
   value,
   onChange,
   options,
   placeholder = "Search tags or type a new one",
 }: {
+  /** Set by `Field`, so its label names the box. */
+  id?: string;
   value: string[];
   onChange: (tags: string[]) => void;
   options: TagOption[];
@@ -45,10 +36,8 @@ export function TagPicker({
 
   const icons = React.useMemo(
     () =>
-      new Map(
-        options
-          .filter((option) => option.iconUrl)
-          .map((option) => [option.name, option.iconUrl]),
+      Object.fromEntries(
+        options.flatMap(({ name, icon }) => (icon ? [[tagKey(name), icon]] : [])),
       ),
     [options],
   );
@@ -80,6 +69,7 @@ export function TagPicker({
     <div className="space-y-2">
       <div className="relative">
         <Input
+          id={id}
           value={query}
           placeholder={placeholder}
           onChange={(e) => {
@@ -132,7 +122,11 @@ export function TagPicker({
                   index === active && "bg-accent text-accent-foreground",
                 )}
               >
-                <KindIcon iconUrl={option.iconUrl} />
+                {option.icon ? (
+                  <TagIcon tag={option.name} uploaded={icons} />
+                ) : (
+                  <Tag className="size-3 shrink-0 text-muted-foreground/50" />
+                )}
                 {option.name}
               </button>
             ))}
@@ -160,15 +154,7 @@ export function TagPicker({
         <div className="flex flex-wrap gap-1.5">
           {value.map((tag) => (
             <Badge key={tag} variant="secondary" className="gap-1 font-mono">
-              {icons.get(tag) ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={icons.get(tag)!}
-                  alt=""
-                  aria-hidden
-                  className="size-3 shrink-0 object-contain"
-                />
-              ) : null}
+              <TagIcon tag={tag} uploaded={icons} />
               {tag}
               <button
                 type="button"

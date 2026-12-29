@@ -8,6 +8,8 @@ import type { z } from "zod";
 import type { ActionResult as Result } from "@/lib/actions/result";
 import { runAction } from "@/lib/actions/run";
 import * as comments from "@/lib/ops/comments";
+import type { ExperienceFields } from "@/lib/experience";
+import * as experience from "@/lib/ops/experience";
 import * as papers from "@/lib/ops/papers";
 import * as posts from "@/lib/ops/posts";
 import * as projects from "@/lib/ops/projects";
@@ -87,6 +89,30 @@ export async function upsertPaper(input: PaperInput): Promise<ActionResult> {
 
 export async function deletePaper(id: string): Promise<ActionResult> {
   return run(papers.deletePaper, { id }, "Could not delete paper");
+}
+
+/* ----------------------------- experience ------------------------------- */
+
+export type ExperienceInput = ExperienceFields & { id?: string };
+
+export async function upsertExperience(input: ExperienceInput): Promise<ActionResult> {
+  return run(experience.saveExperience, input, "Could not save record");
+}
+
+export async function deleteExperience(id: string): Promise<ActionResult> {
+  return run(experience.deleteExperience, { id }, "Could not delete record");
+}
+
+export type ExperienceKindInput = Omit<experience.ExperienceKindFields, "slug" | "sort_order"> & {
+  id?: string;
+};
+
+export async function upsertExperienceKind(input: ExperienceKindInput): Promise<ActionResult> {
+  return run(experience.saveExperienceKind, input, "Could not save kind");
+}
+
+export async function deleteExperienceKind(id: string): Promise<ActionResult> {
+  return run(experience.deleteExperienceKind, { id }, "Could not delete kind");
 }
 
 /* ------------------------------ comments -------------------------------- */

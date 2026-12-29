@@ -2,7 +2,7 @@ import "server-only";
 
 import { revalidatePath, updateTag } from "next/cache";
 
-import { requireAdmin } from "@/lib/actions/guard";
+import { requirePermission } from "@/lib/actions/guard";
 import type { Operation, Revalidate } from "@/lib/ops/define";
 import { runOperation } from "@/lib/ops/run";
 
@@ -24,7 +24,7 @@ export function expireInAction(revalidate?: Revalidate) {
 export async function runAction(op: Operation, input: unknown, fallback: string): Promise<ActionResult> {
   let ctx;
   try {
-    ctx = await requireAdmin();
+    ctx = await requirePermission(op.permission);
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Not authorized" };
   }
@@ -48,7 +48,7 @@ export type DataResult<T> = { ok: true; data: T } | { ok: false; error: string }
 export async function runForData<T>(op: Operation, input: unknown, fallback: string): Promise<DataResult<T>> {
   let ctx;
   try {
-    ctx = await requireAdmin();
+    ctx = await requirePermission(op.permission);
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Not authorized" };
   }

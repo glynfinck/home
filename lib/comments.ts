@@ -19,7 +19,7 @@ export const commentBodySchema = z
 /** Shaped like a row id; keeps junk out of the `or` filter and the queries. */
 const isId = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
-export type Viewer = { id: string; isAdmin: boolean } | null;
+export type Viewer = { id: string; seesHidden: boolean } | null;
 export type CommentResult = { ok: true } | { ok: false; error: string };
 
 /**
@@ -39,7 +39,7 @@ export async function listPostComments(
     .is("deleted_at", null)
     .order("created_at", { ascending: true });
   if (!viewer) query = query.eq("status", "visible");
-  else if (!viewer.isAdmin) query = query.or(`status.eq.visible,user_id.eq.${viewer.id}`);
+  else if (!viewer.seesHidden) query = query.or(`status.eq.visible,user_id.eq.${viewer.id}`);
 
   const { data, error } = await query;
   if (error) throw error;

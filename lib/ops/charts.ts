@@ -68,6 +68,7 @@ export const listDatasets = defineOp({
   name: "list_datasets",
   about: "List every dataset: id, slug, name, status, how many versions and the served version's row count",
   effect: "read",
+  permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => ({ data: { datasets: await adminListDatasets(supabase) } }),
 });
@@ -77,6 +78,7 @@ export const getDataset = defineOp({
   about:
     "Read one dataset by id or slug: its details, version history, the served version's columns and the charts that draw it. Set includeData for the served rows too",
   effect: "read",
+  permission: "admin:read",
   input: z
     .object({
       id: idSchema.optional(),
@@ -105,6 +107,7 @@ export const saveDataset = defineOp({
   about:
     "Create a dataset, or change one's details by id giving only the fields that change. The numbers themselves go in with import_dataset_version",
   effect: "write",
+  permission: "charts:write",
   input: saveInput(datasetSchema),
   run: async ({ supabase }, { id, ...given }) => {
     let current: Partial<z.infer<typeof datasetSchema>> = { description: "", source: "", status: "draft" };
@@ -141,6 +144,7 @@ export const importDatasetVersion = defineOp({
   about:
     "Import new numbers into a dataset as its next version and serve them. The payload is columnar: columns (each with a key, label and type) and data (one array per column key). Identical data imports nothing. Earlier versions stay, for rollback_dataset",
   effect: "write",
+  permission: "charts:write",
   additive: true,
   input: z.object({
     datasetId: idSchema,
@@ -205,6 +209,7 @@ export const rollbackDataset = defineOp({
   name: "rollback_dataset",
   about: "Serve an earlier version of a dataset (from get_dataset's versions). Nothing is deleted, so it can be switched back",
   effect: "write",
+  permission: "charts:write",
   input: z.object({ datasetId: idSchema, versionId: idSchema }),
   run: async ({ supabase }, { datasetId, versionId }) => {
     // Checked rather than trusted: a version id from another dataset would
@@ -237,6 +242,7 @@ export const deleteDataset = defineOp({
   name: "delete_dataset",
   about: "Delete a dataset and every version of it for good. Refused while a chart still draws it",
   effect: "write",
+  permission: "charts:write",
   destructive: true,
   input: z.object({ id: idSchema }),
   run: async ({ supabase }, { id }) => {
@@ -291,6 +297,7 @@ export const listCharts = defineOp({
   name: "list_charts",
   about: "List every chart: id, slug, title, status and whether it is interactive. Embed one in MDX with <Chart slug=\"…\" />",
   effect: "read",
+  permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => ({ data: { charts: await adminListCharts(supabase) } }),
 });
@@ -299,6 +306,7 @@ export const getChart = defineOp({
   name: "get_chart",
   about: "Read one chart in full, by id or slug: its Vega-Lite spec, caption and dataset bindings",
   effect: "read",
+  permission: "admin:read",
   input: datasetRef,
   run: async ({ supabase }, { id, slug }) => {
     const { data, error } = id
@@ -315,6 +323,7 @@ export const saveChart = defineOp({
   about:
     "Create a chart, or change one by id giving only the fields that change. The spec must compile with Vega-Lite and every bound dataset must exist",
   effect: "write",
+  permission: "charts:write",
   input: saveInput(chartSchema),
   run: async ({ supabase }, { id, ...given }) => {
     let current: Partial<z.infer<typeof chartSchema>> = { caption: "", bindings: {}, status: "draft" };
@@ -403,6 +412,7 @@ export const deleteChart = defineOp({
   name: "delete_chart",
   about: "Delete a chart for good. Posts that embed it show a chart error until it is taken out of their MDX",
   effect: "write",
+  permission: "charts:write",
   destructive: true,
   input: z.object({ id: idSchema }),
   run: async ({ supabase }, { id }) => {

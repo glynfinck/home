@@ -10,8 +10,9 @@ import { dbError, defineOp, idSchema } from "@/lib/ops/define";
 export const siteOverview = defineOp({
   name: "site_overview",
   about:
-    "The admin overview: how many posts, projects, papers, datasets, charts, tag logos and share links there are, total views and downloads, comments (and hidden ones, and this week's), and visitors on the site in the last 5 minutes",
+    "The admin overview: how many posts, projects, papers, experience records, datasets, charts, tag logos and share links there are, total views and downloads, comments (and hidden ones, and this week's), and visitors on the site in the last 5 minutes",
   effect: "read",
+  permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => {
     const [stats, counts, onSiteNow] = await Promise.all([
@@ -28,6 +29,7 @@ export const siteAnalytics = defineOp({
   about:
     "Visits and downloads over the last N days (default 30): visitors and views per day, top pages, referrers and countries, paper and resume downloads per day and the latest download events. Bots and Glyn's own visits are already left out",
   effect: "read",
+  permission: "admin:read",
   input: z.object({ days: z.number().int().min(1).max(365).default(30) }),
   run: async ({ supabase }, { days }) => {
     const [visits, downloads] = await Promise.all([
@@ -47,6 +49,7 @@ export const refreshSite = defineOp({
   about:
     "Make the live site show the latest of everything now: expires every cached read and rendered page. Saves through these tools already do this for what they change",
   effect: "write",
+  permission: "settings:write",
   input: z.object({}),
   run: async () => ({
     data: { refreshed: true },
@@ -62,6 +65,7 @@ export const listShareLinks = defineOp({
   name: "list_share_links",
   about: "List the share links (glyn.dev/r/<code>): label, code, the page it opens, and how often it has been opened",
   effect: "read",
+  permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => ({ data: { links: await adminListShareLinks(supabase) } }),
 });
@@ -86,6 +90,7 @@ export const createShareLink = defineOp({
   about:
     "Make a share link, glyn.dev/r/<code>, that opens a page on the site and records who it was for (visits arrive with ?ref=<code>)",
   effect: "write",
+  permission: "share_links:write",
   additive: true,
   input: linkSchema,
   run: async ({ supabase }, input) => {
@@ -99,6 +104,7 @@ export const deleteShareLink = defineOp({
   name: "delete_share_link",
   about: "Delete a share link for good; glyn.dev/r/<code> stops working",
   effect: "write",
+  permission: "share_links:write",
   destructive: true,
   input: z.object({ id: idSchema }),
   run: async ({ supabase }, { id }) => {

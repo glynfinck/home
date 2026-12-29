@@ -9,7 +9,7 @@ import {
 // Route-level RBAC matrix over real HTTP. Three guard layers back the admin
 // surface (see proxy.ts, app/admin/layout.tsx, lib/actions/guard.ts):
 //   - anon      => proxy redirects /admin/* to "/" (no session)
-//   - non-admin => admin layout redirects pages to "/"; requireAdmin => 401 API
+//   - non-admin => admin layout redirects pages to "/"; requirePermission => 401 API
 //   - admin     => 200
 // The database itself grants the browser's roles nothing (integration suite,
 // lockdown.test.ts); this asserts the request never reaches a handler it must not.
@@ -61,6 +61,9 @@ const ADMIN_PAGES = [
   "/admin/comments",
   "/admin/datasets",
   "/admin/datasets/new",
+  "/admin/experience",
+  "/admin/experience/kinds",
+  "/admin/experience/new",
   "/admin/kinds",
   "/admin/media",
   "/admin/posts",
@@ -97,7 +100,7 @@ describe("admin mdx-preview route RBAC", () => {
     redirectsToHome(await req("/admin/mdx-preview", "anon", post));
   });
 
-  it("non-admin gets 401 from requireAdmin", async () => {
+  it("non-admin gets 401 from requirePermission", async () => {
     expect((await req("/admin/mdx-preview", "user", post)).status).toBe(401);
   });
 
@@ -139,7 +142,7 @@ describe("admin chart-preview route RBAC", () => {
     redirectsToHome(await req("/admin/chart-preview", "anon", post(body)));
   });
 
-  it("non-admin gets 401 from requireAdmin", async () => {
+  it("non-admin gets 401 from requirePermission", async () => {
     expect((await req("/admin/chart-preview", "user", post(body))).status).toBe(401);
   });
 

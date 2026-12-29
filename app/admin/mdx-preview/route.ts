@@ -14,7 +14,7 @@ import {
 import { Figure, MdxImage } from "@/components/site/mdx/figure";
 import { Photos } from "@/components/site/mdx/photos";
 import { When } from "@/components/site/mdx/when";
-import { requireAdmin } from "@/lib/actions/guard";
+import { requirePermission } from "@/lib/actions/guard";
 import { mdxOptions } from "@/lib/mdx";
 import { rehypeMarkBlockLines, rehypeRecordBlockLines } from "@/lib/mdx-block-lines";
 
@@ -52,7 +52,7 @@ function withBlockLine<P extends object>(Component: (props: P) => React.ReactNod
  */
 export async function POST(request: Request) {
   try {
-    await requireAdmin();
+    await requirePermission("admin:read");
   } catch {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
