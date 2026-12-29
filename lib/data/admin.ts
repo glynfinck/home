@@ -3,12 +3,13 @@ import "server-only";
 import { unstable_noStore } from "next/cache";
 
 import { adminDb } from "@/lib/actions/guard";
-import { BRANCH_COLUMNS, EXPERIENCE_COLUMNS } from "@/lib/data/experience";
+import { BRANCH_COLUMNS, EXPERIENCE_COLUMNS, readBrokenLinks } from "@/lib/data/experience";
 import type { DbClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/helpers";
 import {
   parseParts,
   readRecord,
+  type BrokenLinks,
   type ExperienceBranch,
   type ExperienceKind,
   type ExperienceRecord,
@@ -207,6 +208,12 @@ export async function adminListExperience(client?: DbClient): Promise<Experience
   const { data, error } = await supabase.from("experience").select(EXPERIENCE_COLUMNS);
   if (error) throw error;
   return data.map(readRecord);
+}
+
+/** Proof links the daily check couldn't open two days running. */
+export async function adminBrokenLinks(client?: DbClient): Promise<BrokenLinks> {
+  unstable_noStore();
+  return readBrokenLinks(client ?? (await adminDb()));
 }
 
 /** The named branches records can be on, by name. */

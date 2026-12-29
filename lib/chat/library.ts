@@ -2,7 +2,7 @@ import "server-only";
 
 import { idOf, type Catalogue } from "@/lib/chat/catalogue";
 import { plainText } from "@/lib/chat/plain";
-import { getPublishedExperience } from "@/lib/data/experience";
+import { getBrokenLinks, getPublishedExperience } from "@/lib/data/experience";
 import { getPostBySlug, getPublishedPosts } from "@/lib/data/posts";
 import { getPublishedProjects } from "@/lib/data/projects";
 import { getPublishedPapers } from "@/lib/data/research";
@@ -157,8 +157,9 @@ export const libraryIndex = (library: Source[]): string =>
  * (app/api/chat/catalogue), so it holds nothing the site doesn't show.
  */
 export async function getCatalogue(): Promise<Catalogue> {
-  const [experience, posts, projects, papers, profile, social] = await Promise.all([
+  const [experience, broken, posts, projects, papers, profile, social] = await Promise.all([
     getPublishedExperience(),
+    getBrokenLinks(),
     getPublishedPosts(),
     getPublishedProjects(),
     getPublishedPapers(),
@@ -182,7 +183,7 @@ export async function getCatalogue(): Promise<Catalogue> {
         links: [
           ...(p.live_url ? [{ label: "live", href: p.live_url }] : []),
           ...(p.github_url ? [{ label: "code", href: p.github_url }] : []),
-        ],
+        ].filter((l) => !broken.includes(l.href)),
       })),
       ...papers.map((p) => ({
         ...page(`/research/${p.slug}`, p.title, p.abstract),

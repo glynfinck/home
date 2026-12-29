@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { ExperienceEditor } from "@/components/admin/experience-editor";
 import {
+  adminBrokenLinks,
   adminExperiencePages,
   adminListExperience,
   adminListExperienceBranches,
@@ -17,11 +18,12 @@ export default async function EditExperiencePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [records, branches, kinds, pages, tagOptions, topicOptions, tagIcons] = await Promise.all([
+  const [records, branches, kinds, pages, broken, tagOptions, topicOptions, tagIcons] = await Promise.all([
     adminListExperience(),
     adminListExperienceBranches(),
     adminListExperienceKinds(),
     adminExperiencePages(),
+    adminBrokenLinks(),
     adminTagOptions("stack"),
     adminTagOptions("topics"),
     getTagIconMap(),
@@ -36,6 +38,7 @@ export default async function EditExperiencePage({
       branches={branches}
       kinds={kinds}
       pages={pages}
+      broken={broken}
       tagOptions={tagOptions}
       topicOptions={topicOptions}
       tagIcons={tagIcons}

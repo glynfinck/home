@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import {
+  adminBrokenLinks,
   adminListExperience,
   adminListExperienceBranches,
   adminListExperienceKinds,
@@ -129,15 +130,16 @@ function checkKind(kinds: ExperienceKind[], fields: ExperienceFields, current?: 
 export const listExperience = defineOp({
   name: "list_experience",
   about:
-    "List every experience record, drafts too, in the order the page shows them, archived ones last: id, slug, kind, title, one line, dates, what it sits under or which named branch it is on, status and whether a visitor can check it. Then the branches, each with the job or degree it led to",
+    "List every experience record, drafts too, in the order the page shows them, archived ones last: id, slug, kind, title, one line, dates, what it sits under or which named branch it is on, status and whether a visitor can check it, with any proof link that has stopped opening. Then the branches, each with the job or degree it led to",
   effect: "read",
   permission: "admin:read",
   input: z.object({}),
   run: async ({ supabase }) => {
-    const [records, kinds, branches] = await Promise.all([
+    const [records, kinds, branches, broken] = await Promise.all([
       adminListExperience(supabase),
       adminListExperienceKinds(supabase),
       adminListExperienceBranches(supabase),
+      adminBrokenLinks(supabase),
     ]);
     const titles = new Map(records.map((r) => [r.id, r.title]));
     const names = new Map(branches.map((b) => [b.id, b.name]));
@@ -155,7 +157,8 @@ export const listExperience = defineOp({
           under: rec.parent_id ? { id: rec.parent_id, title: titles.get(rec.parent_id) } : null,
           branch: rec.branch_id ? { id: rec.branch_id, name: names.get(rec.branch_id) } : null,
           status: rec.status,
-          proof: proofOf(rec).links.length > 0 ? "checkable" : "own account",
+          proof: proofOf(rec, broken).links.length > 0 ? "checkable" : "own account",
+          broken_links: proofOf(rec, broken).broken.map((l) => l.href),
         })),
         branches: branches.map(({ id, name, split_from, merged_into }) => ({
           id,

@@ -9,6 +9,7 @@ import { withColors } from "@/components/site/experience/branch-rows";
 import { Tick } from "@/components/site/experience/proof";
 import { Button } from "@/components/ui/button";
 import {
+  adminBrokenLinks,
   adminListExperience,
   adminListExperienceBranches,
   adminListExperienceKinds,
@@ -23,10 +24,11 @@ import {
 } from "@/lib/experience";
 
 export default async function AdminExperiencePage() {
-  const [records, kinds, named] = await Promise.all([
+  const [records, kinds, named, broken] = await Promise.all([
     adminListExperience(),
     adminListExperienceKinds(),
     adminListExperienceBranches(),
+    adminBrokenLinks(),
   ]);
   const rows = adminOrder(records, kinds, named);
   const placed = rows.filter((row) => row.lane !== null);
@@ -35,7 +37,7 @@ export default async function AdminExperiencePage() {
   const branchNames = new Map(named.map((b) => [b.id, b.name]));
   const kindNames = new Map(kinds.map((k) => [k.slug, k.name.toLowerCase()]));
   const titles = new Map(records.map((r) => [r.id, r.title]));
-  const checkable = records.filter((r) => proofOf(r).links.length > 0).length;
+  const checkable = records.filter((r) => proofOf(r, broken).links.length > 0).length;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -63,6 +65,7 @@ export default async function AdminExperiencePage() {
       >
         {rows.map((row, i) => {
           const { rec } = row;
+          const proof = proofOf(rec, broken);
           const hidden = rec.status === "published" ? hiddenBy(rec, records) : null;
           const page = rec.project ?? rec.paper ?? rec.post;
           return (
@@ -86,17 +89,17 @@ export default async function AdminExperiencePage() {
                   : rec.branch_id
                     ? `on ${branchNames.get(rec.branch_id)}`
                     : rec.organisation,
-                hidden ? (
-                  <span className="block whitespace-normal text-amber-700 dark:text-amber-300">
-                    hidden until “{hidden.title}” is published
-                  </span>
-                ) : null,
+              ]}
+              warnings={[
+                hidden && `hidden until “${hidden.title}” is published`,
+                proof.broken.length > 0 &&
+                  `${proof.broken.length === 1 ? "a proof link has" : `${proof.broken.length} proof links have`} stopped opening: ${proof.broken.map((l) => l.label).join(", ")}`,
               ]}
               aside={
                 <>
                   <span>{page ? "has a page" : "opens in the row"}</span>
                   <span className="sm:w-16 sm:text-right">{formatWhen(rec.date)}</span>
-                  <Tick on={proofOf(rec).links.length > 0} />
+                  <Tick on={proof.links.length > 0} />
                 </>
               }
             />

@@ -50,6 +50,7 @@ export function AdminListRow({
   status,
   title,
   meta,
+  warnings,
   aside,
   lead,
   rail,
@@ -59,6 +60,8 @@ export function AdminListRow({
   title: React.ReactNode;
   /** Mono details under the title: slug, date, tags. Falsy items are dropped. */
   meta?: React.ReactNode[];
+  /** What needs putting right, each on a line of its own under the meta. */
+  warnings?: React.ReactNode[];
   /** Right-hand numbers on a laptop; a line under the meta on a phone. */
   aside?: React.ReactNode;
   /** A thumbnail before the title. */
@@ -108,6 +111,11 @@ export function AdminListRow({
             ))}
           </span>
         ) : null}
+        {warnings?.filter(Boolean).map((warning, i) => (
+          <span key={i} className="mt-0.5 block font-mono text-xs text-amber-700 dark:text-amber-300">
+            {warning}
+          </span>
+        ))}
         {aside ? (
           <span className="mt-1.5 flex flex-wrap items-center gap-x-3 font-mono text-xs text-muted-foreground sm:hidden">
             {aside}

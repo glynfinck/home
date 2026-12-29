@@ -8,11 +8,13 @@ import {
   parseParts,
   readRecord,
   toRow,
+  type BrokenLinks,
   type ExperienceRow,
 } from "@/lib/experience";
 import { arrange, type GraphBranch, type Placed } from "@/lib/experience-graph";
 import { navItems, type NavItem } from "@/lib/nav";
 import { contentDb } from "@/lib/supabase/content";
+import type { DbClient } from "@/lib/supabase/server";
 
 /** A whole record: its own fields, the pages it points at and its proof links. */
 export const EXPERIENCE_COLUMNS = `
@@ -25,6 +27,20 @@ export const EXPERIENCE_COLUMNS = `
 ` as const;
 
 export const BRANCH_COLUMNS = "id, name, split_from, merged_into";
+
+/** The proof links that no longer open, as the last daily check left them. */
+export async function readBrokenLinks(db: DbClient): Promise<BrokenLinks> {
+  const { data, error } = await db.from("link_checks").select("url").eq("broken", true);
+  if (error) throw error;
+  return data.map((l) => l.url);
+}
+
+/** The same for the public pages. The check expires the tag when one breaks or comes back. */
+const readBroken = unstable_cache(() => readBrokenLinks(contentDb), ["broken-links"], {
+  tags: [CACHE_TAGS.experience],
+  revalidate: 3600,
+});
+export const getBrokenLinks = (): Promise<BrokenLinks> => safeRead("broken links", readBroken, []);
 
 type PublishedExperience = {
   /** In page order, each with its place in the graph. */
@@ -42,10 +58,11 @@ type PublishedExperience = {
  */
 const readPublished = unstable_cache(
   async (): Promise<PublishedExperience> => {
-    const [records, kinds, named] = await Promise.all([
+    const [records, kinds, named, broken] = await Promise.all([
       contentDb.from("experience").select(EXPERIENCE_COLUMNS).eq("status", "published"),
       contentDb.from("experience_kinds").select("slug, career, parts"),
       contentDb.from("experience_branches").select(BRANCH_COLUMNS),
+      readBrokenLinks(contentDb),
     ]);
     if (records.error) throw records.error;
     if (kinds.error) throw kinds.error;
@@ -54,7 +71,7 @@ const readPublished = unstable_cache(
     const parts = kinds.data.map((kind) => ({ ...kind, parts: parseParts(kind.parts) }));
     const branches = graphBranches(named.data);
     const rows = arrange(
-      records.data.map((row) => toRow(readRecord(row), parts)),
+      records.data.map((row) => toRow(readRecord(row), parts, broken)),
       branches,
     );
     const shown = new Set(rows.map(({ rec }) => rec.slug));

@@ -21,6 +21,8 @@ const TABLES = [
   "paper_downloads",
   "resume_downloads",
   "chat_questions",
+  "link_checks",
+  "link_check_days",
   "comments",
   "tag_kinds",
   "datasets",

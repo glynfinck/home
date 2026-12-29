@@ -184,6 +184,13 @@ budget on the AI Gateway is a second lock on the same door.
 `chat_questions` keeps each question and answer for 30 days. An address is
 only kept as a scrambled id that changes every day (`askerId`).
 
+**Proof that still opens.** Once a day Vercel calls `/api/check-links`
+(`schedules` in `vercel.json`, 09:00 UTC), which opens every outside link that
+backs a published record or project (`lib/link-check.ts`). One that fails two
+days running stops counting as proof, on the Experience page and in the chat,
+until it opens again; `/admin/experience` says which. A site that turns a
+script away (403, 429) isn't broken.
+
 **Without a key.** Off Vercel and with no `AI_GATEWAY_API_KEY`, a stand-in
 answers from the same lookups for free, which is what the tests use. On Vercel
 the gateway signs in by itself.
