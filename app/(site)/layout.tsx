@@ -2,7 +2,7 @@ import { CommandPalette } from "@/components/site/command-palette";
 import { Footer } from "@/components/site/footer";
 import { ImageLightbox } from "@/components/site/image-lightbox";
 import { Navbar } from "@/components/site/navbar";
-import { VisitBeacon } from "@/components/site/visit-beacon";
+import { AskButton } from "@/components/proto/chat";
 import { getProfileSettings, getSocialLinks } from "@/lib/data/settings";
 
 export default async function SiteLayout({
@@ -31,7 +31,7 @@ export default async function SiteLayout({
       {/* Fullscreen viewer for every <Figure>, Markdown image and project
           banner; one delegated listener, nothing to load until a click. */}
       <ImageLightbox />
-      <VisitBeacon />
+      <AskButton />
     </>
   );
 }

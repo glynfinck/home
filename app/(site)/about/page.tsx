@@ -14,6 +14,7 @@ import { getProfileSettings, getSocialLinks } from "@/lib/data/settings";
 import { SITE_COMMANDS } from "@/lib/commands";
 import { profileFacts } from "@/lib/settings";
 import { cn } from "@/lib/utils";
+import { ChatPanel } from "@/components/proto/chat";
 import { InlineMdx, Mdx } from "@/lib/mdx";
 import { numberMilestones, readMilestones } from "@/lib/about-timeline";
 import { AboutScroll } from "@/components/site/about-scroll";
@@ -35,11 +36,29 @@ const BRAND_ICONS: Record<
   mail: Mail,
 };
 
-export default async function AboutPage() {
+const CLAIMS: [string, string][] = [
+  ["A competition robot that", "<Claim>A competition robot</Claim> that"],
+  ["A tool for surgeons to", "<Claim>A tool for surgeons</Claim> to"],
+  ["A tracked robot that", "<Claim>A tracked robot</Claim> that"],
+  ["the part I wanted to keep.\n", 'the part I wanted to keep.\n\n<Records of="ubc" />\n'],
+  ["building tools that let AI agents work safely in", "building <Claim>tools that let AI agents work safely</Claim> in"],
+  ["[Mirroring the SDLC](/blog/mirroring-the-sdlc).\n", '[Mirroring the SDLC](/blog/mirroring-the-sdlc).\n\n<Records of="work" open="1" />\n'],
+  ["is where all of it ends up.\n", 'is where all of it ends up.\n\n<Records of="own" />\n'],
+];
+
+export default async function AboutPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ v?: string }>;
+}) {
+  const v = (await searchParams).v;
   const [profile, socialLinks] = await Promise.all([
     getProfileSettings(),
     getSocialLinks(),
   ]);
+  if (v === "story" && profile.about) {
+    profile.about = CLAIMS.reduce((t, [a, b]) => t.replace(a, b), profile.about);
+  }
 
   const facts = profileFacts(profile);
   // `<Milestone>` tags in the text are the timeline: it sits beside the
@@ -55,6 +74,7 @@ export default async function AboutPage() {
 
   return (
     <section className="mx-auto w-full max-w-5xl px-6 py-16">
+      {v === "chat" ? <ChatPanel /> : null}
       <header>
         <h1 className="text-3xl font-semibold tracking-tight">
           {profile.name}
