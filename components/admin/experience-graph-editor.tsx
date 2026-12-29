@@ -308,7 +308,7 @@ export function ExperienceGraphEditor({
           </div>
           {/* The panel says how on a laptop. */}
           <p className="px-4 pt-4 text-xs text-muted-foreground sm:px-6 lg:hidden">
-            Drag a dot onto the job it led to, or tap a row.
+            Drag a dot, and the rows it can go to light up. Or tap a row.
           </p>
           <Canvas
             rows={placed}
@@ -391,8 +391,8 @@ export function ExperienceGraphEditor({
               <div className="max-lg:hidden">
                 <DetailSection title="How to change it">
                   <ul className="grid gap-2 text-sm text-muted-foreground">
-                    <li>Drag a dot onto a later job to say it led there. Its line merges back in.</li>
-                    <li>Drag it onto the job it was built at to put it there, or onto a branch to join it.</li>
+                    <li>Drag a dot, and every row it can go to lights up.</li>
+                    <li>On a later job, it led there and its line merges back in. On an earlier one, it was built there.</li>
                     <li>Or pick a row and change it here. Dates decide the order.</li>
                   </ul>
                 </DetailSection>
