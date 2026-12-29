@@ -142,8 +142,6 @@ describe("the code", () => {
       if (file === "lib/permissions.ts") continue;
       for (const [, p] of text.matchAll(/(?:allowed|requirePermission|can)\([^)]*"([a-z_]+:[a-z_]+)"/g)) checked.add(p);
     }
-    // site:read is what the static pages show everyone. The chat's own reads
-    // will ask for it by name.
-    expect(PERMISSION_NAMES.filter((p) => !checked.has(p))).toEqual(["site:read"]);
+    expect(PERMISSION_NAMES.filter((p) => !checked.has(p))).toEqual([]);
   });
 });
