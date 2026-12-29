@@ -16,7 +16,6 @@ import { Pre } from "@/components/site/mdx/pre";
 import { Sidenote } from "@/components/site/mdx/sidenote";
 import { Table } from "@/components/site/mdx/table";
 import { Milestone } from "@/components/site/mdx/milestone";
-import { Claim, Records } from "@/components/proto/story";
 import { When } from "@/components/site/mdx/when";
 
 /**
@@ -29,8 +28,6 @@ import { When } from "@/components/site/mdx/when";
  */
 
 export const mdxComponents = {
-  Claim,
-  Records,
   Callout,
   Chart,
   Countdown,
