@@ -632,6 +632,7 @@ export type EditorShape =
   | "project"
   | "paper"
   | "experience"
+  | "newExperience"
   | "dataset"
   | "chart"
   | "settings";
@@ -651,6 +652,7 @@ const EDITOR_SHAPES: Record<
   project: { tabs: ["w-8", "w-11", "w-14", "w-13"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
   paper: { tabs: ["w-9", "w-14", "w-24", "w-13"], view: "w-28", save: "w-26", phoneSave: "w-16", note: "w-11" },
   experience: { tabs: ["w-11", "w-13"], save: "w-26", phoneSave: "w-16", note: "w-11" },
+  newExperience: { tabs: ["w-11", "w-13"], save: "w-26", phoneSave: "w-16", note: "w-21" },
   dataset: { tabs: ["w-8", "w-10", "w-11"], save: "w-26", phoneSave: "w-16", note: "w-21" },
   chart: { tabs: ["w-8", "w-9", "w-8"], save: "w-26", phoneSave: "w-16", note: "w-11" },
   settings: { tabs: ["w-20", "w-9", "w-13", "w-9", "w-8"], view: "w-38", save: "w-30", phoneSave: "w-11", note: "w-11", toolbar: true },
@@ -864,8 +866,9 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
         </div>
       );
     case "experience":
+    case "newExperience":
       // The Record tab: the fields beside three rows of the graph; on a phone
-      // the rows come first.
+      // the rows come first. A new record opens with "Start from".
       return (
         <div className="grid flex-1 lg:grid-cols-2">
           <aside className="border-b border-border/70 bg-background px-4 py-5 sm:px-6 lg:order-2 lg:border-b-0 lg:border-l">
@@ -888,6 +891,13 @@ function EditorPanes({ shape }: { shape: EditorShape }) {
             </div>
           </aside>
           <div className="grid content-start gap-5 px-4 py-5 sm:px-6 lg:order-1">
+            {shape === "newExperience" ? (
+              <div className="grid gap-3 border-b border-border/70 pb-5">
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-8 w-full" />
+                <Skeleton className="h-3 w-2/3" />
+              </div>
+            ) : null}
             <Skeleton className="h-3 w-20" />
             <TitleSkeleton className="h-7 w-1/2" />
             <FieldSkeleton />

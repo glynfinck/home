@@ -66,7 +66,7 @@ function NewCount({ item, counts }: { item: AdminNavItem; counts: AdminNavCounts
  * the page and not the furniture. Where the site lists its four sections, the
  * admin links back to the site.
  *
- * The admin has twelve sections, too many for that row, so they get a row of
+ * The admin has thirteen sections, too many for that row, so they get a row of
  * their own in the site's link style, underlined in the brand colour like the
  * editors' tabs. Below `md` both rows fold into the site's menu button and its
  * full-screen sheet, as the public nav does.
@@ -101,7 +101,7 @@ export function AdminNavbar({ counts }: { counts: AdminNavCounts }) {
         <ScrollRow
           active={pathname}
           className="mx-auto w-full max-w-5xl"
-          rowClassName="h-10 gap-4 px-6"
+          rowClassName="h-10 gap-3.5 px-6"
         >
           {groups().map((group, g) => (
             <React.Fragment key={group[0].href}>

@@ -11,7 +11,7 @@ import {
   type ExperienceKind,
   type ExperienceRecord,
 } from "@/lib/experience";
-import { buildTagIconMap, resolveTagIcon } from "@/lib/tag-icons";
+import { buildTagIconMap, resolveTagIcon, type TagIcon } from "@/lib/tag-icons";
 
 /**
  * Admin reads — always fresh, drafts and hidden comments included. Each takes
@@ -116,12 +116,12 @@ async function tagsInUse(
   return perColumn.flat();
 }
 
-export type AdminTagOption = { name: string; iconUrl: string | null };
+export type AdminTagOption = { name: string; icon: TagIcon | null };
 
 /**
  * Tag picker options, lowercased and sorted. Topics: every topic in use on
- * posts, projects, papers and experience. Stack: every technology in use plus every kind
- * name, with its logo from /admin/kinds.
+ * posts, projects, papers and experience. Stack: every technology in use plus
+ * every kind name, with its logo from /admin/kinds.
  */
 export async function adminTagOptions(kind: TagKind, client?: DbClient): Promise<AdminTagOption[]> {
   unstable_noStore();
@@ -130,7 +130,7 @@ export async function adminTagOptions(kind: TagKind, client?: DbClient): Promise
     tag.toLowerCase(),
   );
   if (kind === "topics") {
-    return [...new Set(used)].sort().map((name) => ({ name, iconUrl: null }));
+    return [...new Set(used)].sort().map((name) => ({ name, icon: null }));
   }
 
   const { data: kinds, error } = await supabase
@@ -141,7 +141,7 @@ export async function adminTagOptions(kind: TagKind, client?: DbClient): Promise
   const names = new Set([...used, ...kinds.map((k) => k.name.toLowerCase())]);
   return [...names].sort().map((name) => ({
     name,
-    iconUrl: resolveTagIcon(name, icons)?.src ?? null,
+    icon: resolveTagIcon(name, icons),
   }));
 }
 

@@ -29,7 +29,7 @@ export const ADMIN_PAGES = {
     command: "git log --graph",
     title: "Experience",
     description:
-      "In the order the site shows it, worked out from each record's kind, its date and the job it sits under.",
+      "In the order the site shows it, worked out from each record's kind, date and job.",
   },
   experienceKinds: {
     command: "ls experience/kinds",
