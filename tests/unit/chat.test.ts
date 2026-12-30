@@ -7,7 +7,7 @@ import { COMMANDS, FIRST_QUESTIONS, runCommand } from "@/lib/chat/commands";
 import { LATEST, latestSource, repoSource, type Code } from "@/lib/chat/code";
 import type { ChatEvent } from "@/lib/chat/events";
 import type { Source } from "@/lib/chat/library";
-import { askerId, costOf, looksLikeABot, MAX_LOOKUPS, MAX_READ, MAX_WRITTEN, networkOf, worstCost } from "@/lib/chat/limits";
+import { askerId, costOf, MAX_LOOKUPS, MAX_READ, MAX_WRITTEN, networkOf, saysItIsAScript, worstCost } from "@/lib/chat/limits";
 import { chatModel } from "@/lib/chat/model";
 import { AnswerReader, idsNamed, MAX_CARDS, MAX_CODE_LINES, MAX_NEXT } from "@/lib/chat/pieces";
 import { asked, instructions } from "@/lib/chat/prompt";
@@ -87,14 +87,14 @@ describe("who a question is counted to", () => {
     vi.unstubAllEnvs();
   });
 
-  it("turns away what says it is a script, or says nothing", async () => {
+  it("turns away what says it is a script, or says nothing", () => {
     const from = (agent?: string) =>
-      looksLikeABot(new Request("https://glyn.dev/api/chat", { headers: agent ? { "user-agent": agent } : {} }));
-    expect(await from("curl/8.7.1")).toBe(true);
-    expect(await from("python-requests/2.32")).toBe(true);
-    expect(await from("Mozilla/5.0 HeadlessChrome/140.0.0.0")).toBe(true);
-    expect(await from()).toBe(true);
-    expect(await from("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile Safari/604.1")).toBe(false);
+      saysItIsAScript(new Request("https://glyn.dev/api/chat", { headers: agent ? { "user-agent": agent } : {} }));
+    expect(from("curl/8.7.1")).toBe(true);
+    expect(from("python-requests/2.32")).toBe(true);
+    expect(from("Mozilla/5.0 HeadlessChrome/140.0.0.0")).toBe(true);
+    expect(from()).toBe(true);
+    expect(from("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile Safari/604.1")).toBe(false);
   });
 });
 
