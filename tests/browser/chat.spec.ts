@@ -194,6 +194,48 @@ test("the keyboard moves the prompt line up and down, and never the window", asy
   await expect.poll(() => chat.boundingBox()).toEqual(whole);
 });
 
+test("the prompt can be tapped again after any way the keyboard was closed", async ({ page }) => {
+  const chat = await open(page, "/projects");
+  const { height } = page.viewportSize()!;
+  const keyboard = await withKeyboard(page);
+  const input = chat.getByLabel("Your question");
+  const foot = () => chat.locator("form").evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
+  /** How the prompt was last focused. iOS slides the page if it isn't this way. */
+  const still = () => page.evaluate(() => document.body.dataset.still);
+  await page.evaluate(() => {
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (options) {
+      if (this instanceof HTMLInputElement) document.body.dataset.still = String(options?.preventScroll);
+      focus.call(this, options);
+    };
+  });
+  const tapped = async () => {
+    await page.evaluate(() => void delete document.body.dataset.still);
+    await input.tap();
+    await expect(input).toBeFocused();
+    expect(await still()).toBe("true");
+    await keyboard(300);
+    await expect.poll(foot).toBe(height - 300);
+  };
+  await tapped();
+
+  // Chrome's Done, and going to another app: the page loses the focus and the prompt keeps it.
+  await input.evaluate((el) => {
+    document.hasFocus = () => false;
+    el.dispatchEvent(new FocusEvent("blur"));
+  });
+  await expect(input).not.toBeFocused();
+  await keyboard(0);
+  await expect.poll(foot).toBe(height);
+  await tapped();
+
+  // Without a word.
+  await keyboard(0);
+  await expect.poll(foot).toBe(height);
+  await expect(input).toBeFocused();
+  await tapped();
+});
+
 test("with the keyboard up, the page behind neither moves nor shows", async ({ page }) => {
   const chat = await open(page);
   const keyboard = await withKeyboard(page);
@@ -247,6 +289,26 @@ test("the page behind is hidden without the opening animation too", async ({ pag
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   await expect.poll(() => drawnBehind(page)).toEqual([]);
+});
+
+test("one question is marked, whether by the keys or the mouse", async ({ page }) => {
+  const chat = await open(page);
+  const list = chat.getByRole("group", { name: "Try one of these" });
+  const marked = list.locator("[data-selected]");
+  await chat.getByLabel("Your question").focus();
+  const second = (await list.getByRole("button").nth(1).boundingBox())!;
+  await page.mouse.move(second.x + 20, second.y + 8);
+  await page.mouse.move(second.x + 24, second.y + 10);
+  await expect(marked).toHaveCount(1);
+  await expect(marked).toContainText("2.");
+
+  // The mouse is still on the second.
+  await page.keyboard.press("ArrowDown");
+  await expect(marked).toHaveCount(1);
+  await expect(marked).toContainText("3.");
+  const colours = await list.getByRole("button").evaluateAll((all) => all.map((el) => getComputedStyle(el).color));
+  expect(colours[1]).toBe(colours[0]);
+  expect(colours[2]).not.toBe(colours[0]);
 });
 
 test("commands work without the AI", async ({ page }) => {

@@ -19,6 +19,11 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
+      # The runner hands out 54320 to 54329 for outgoing connections too. Before
+      # anything here makes one, or it can be holding a port Supabase needs.
+      - name: Keep Supabase's ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - uses: actions/checkout@v4
 
       # Node 22+: @supabase/supabase-js needs a native WebSocket (Node 20 lacks it)
@@ -47,9 +52,6 @@ jobs:
 
       - name: Start local Supabase
         run: |
-          # The runner hands out 54320 to 54329 for outgoing connections too, and
-          # one of those can be holding a port Supabase needs.
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
           supabase start
           supabase db reset   # deterministic: re-applies migrations + seed
 
