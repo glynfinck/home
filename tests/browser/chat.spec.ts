@@ -206,7 +206,7 @@ test("at the end of a page the button leaves the footer's links clear", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
 
-test("the home page starts with the chat, and scrolling moves it to the corner", async ({ page }) => {
+test("the home page starts with the chat, and scrolling hands it to the corner", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   const box = page.getByRole("region", { name: "Ask me about my work" });
@@ -222,25 +222,29 @@ test("the home page starts with the chat, and scrolling moves it to the corner",
   const size = await box.getByLabel("Your question").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(size).toBeGreaterThanOrEqual(16);
 
-  // Its square slides along the button's own line, never above or below it.
+  // As the box leaves, its square goes and the button comes, in the corner from the start.
+  const square = box.getByText(">", { exact: true });
+  await expect(square).toBeVisible();
   await page.evaluate(() => {
-    const tops = new Set<number>();
-    Object.assign(window, { tops });
+    const places = new Set<string>();
+    Object.assign(window, { places });
     const look = () => {
-      const square = document.querySelector<HTMLElement>("b.chat-key.fixed");
-      if (square && !square.hidden) tops.add(Math.round(square.getBoundingClientRect().top));
+      const button = document.querySelector<HTMLElement>("[data-chat-button]")!;
+      const { x, y } = button.getBoundingClientRect();
+      if (getComputedStyle(button).visibility === "visible") places.add(`${Math.round(x)} ${Math.round(y)}`);
       requestAnimationFrame(look);
     };
     look();
-    scrollTo(0, 1000);
+    const { bottom } = document.querySelector("[data-ask-box]")!.getBoundingClientRect();
+    scrollTo(0, bottom - 120);
   });
   await expect(button).toBeVisible();
-  const line = Math.round((await button.boundingBox())!.y);
-  expect(await page.evaluate(() => [...(window as unknown as { tops: Set<number> }).tops])).toEqual([line]);
+  await expect(square).toBeHidden();
+  expect(await page.evaluate(() => (window as unknown as { places: Set<string> }).places.size)).toBe(1);
 
   await page.evaluate(() => scrollTo(0, 0));
   await expect(button).toBeHidden();
-  await expect(box.getByText(">", { exact: true })).toBeVisible();
+  await expect(square).toBeVisible();
 });
 
 test("a question typed on the home page opens the window with it, and there is a way back", async ({ page }) => {

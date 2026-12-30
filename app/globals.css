@@ -912,16 +912,13 @@
   .chat-button:focus-visible {
     outline-color: var(--ring);
   }
-  /* The > on its own: in the home page's box, and on its way to the corner. */
+  /* The > on its own, in the home page's box. */
   .chat-key {
     display: grid;
     place-items: center;
     font-size: 16px;
     font-weight: 600;
     line-height: 1;
-  }
-  .chat-key[hidden] {
-    display: none;
   }
   .chat-button b,
   .chat-morph b {
@@ -940,10 +937,24 @@
   .chat-button[data-play] span {
     animation: chat-unfold 1s steps(14) 1s backwards;
   }
-  /* On the home page the chat's box comes first. The button is there once the
-     box's square has got to the corner, and then it unfolds. */
-  body:has([data-ask-box]) .chat-button:not([data-docked]) {
+  /* On the home page the chat's box comes first, and its square and the button
+     take turns: one breaks up into pixels as the other fills in (dock.ts). */
+  body:has([data-ask-box]) .chat-button:not([data-has="true"]),
+  .chat-key[data-has="false"] {
     visibility: hidden;
+  }
+  .chat-button[data-has],
+  .chat-key[data-has] {
+    mask-size: 8px 8px;
+    animation: chat-pixels 0.28s step-end;
+  }
+  .chat-button[data-has="false"],
+  .chat-key[data-has="false"] {
+    animation-name: chat-pixels-away;
+  }
+  .chat-button[data-still],
+  .chat-key[data-still] {
+    animation: none;
   }
 
   .chat-window {
@@ -1070,13 +1081,10 @@
   body:has([data-ask-box]) .chat-button span {
     animation: none;
   }
-  @media (min-width: 768px) {
-    body:has([data-ask-box]) .chat-button[data-docked="slid"] span {
-      animation: chat-unfold 0.42s steps(14) backwards;
-    }
-  }
 
   @media (prefers-reduced-motion: reduce) {
+    .chat-button,
+    .chat-key,
     .chat-button span,
     .chat-window,
     .chat-morph,
@@ -1086,6 +1094,39 @@
     }
   }
 
+  /* A quarter of the pixels, half, three quarters, all. */
+  @keyframes chat-pixels {
+    0% {
+      visibility: visible;
+      mask-image: conic-gradient(#000 25%, #0000 0);
+    }
+    33% {
+      mask-image: conic-gradient(#000 25%, #0000 0 50%, #000 0 75%, #0000 0);
+    }
+    66% {
+      mask-image: conic-gradient(#000 75%, #0000 0);
+    }
+    100% {
+      visibility: visible;
+      mask-image: none;
+    }
+  }
+  @keyframes chat-pixels-away {
+    0% {
+      visibility: visible;
+      mask-image: conic-gradient(#000 75%, #0000 0);
+    }
+    33% {
+      mask-image: conic-gradient(#000 25%, #0000 0 50%, #000 0 75%, #0000 0);
+    }
+    66% {
+      mask-image: conic-gradient(#000 25%, #0000 0);
+    }
+    100% {
+      visibility: visible;
+      mask-image: conic-gradient(#000 25%, #0000 0);
+    }
+  }
   @keyframes chat-from-box {
     from {
       width: var(--w);

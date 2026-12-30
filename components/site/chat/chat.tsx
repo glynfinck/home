@@ -3,7 +3,7 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 
-import { Dock } from "@/components/site/chat/dock";
+import { useDock } from "@/components/site/chat/dock";
 import { loadWindow, onOpenChat, tellChat, useAskBox } from "@/components/site/chat/open-chat";
 import { sessionIsAdmin } from "@/lib/actions/session";
 import { createClient } from "@/lib/supabase/client";
@@ -41,7 +41,7 @@ const remembers = (key: string) => {
  * It sits between the page and the footer, stuck to the bottom of the screen,
  * so at the end of a page it comes to rest above the footer's links instead
  * of on them. On the home page the chat has a box of its own, and the button
- * takes over once that has scrolled away (see dock.tsx).
+ * takes over as that scrolls away (see dock.ts).
  */
 export function Chat({
   open: openTo,
@@ -65,6 +65,7 @@ export function Chat({
   const [question, setQuestion] = React.useState<string>();
   const button = React.useRef<HTMLButtonElement>(null);
   const box = useAskBox();
+  useDock(here ? box : null, button, open);
 
   React.useEffect(() => {
     if (openTo === "everyone") return;
@@ -145,7 +146,7 @@ export function Chat({
   const home = React.useCallback(() => {
     const el = button.current;
     if (!el) return;
-    return box && el.dataset.docked === undefined ? { of: "box" as const, el: box } : { of: "button" as const, el };
+    return box && el.dataset.has !== "true" ? { of: "box" as const, el: box } : { of: "button" as const, el };
   }, [box]);
   const close = React.useCallback(() => {
     setOpen(false);
@@ -185,7 +186,6 @@ export function Chat({
           <span>ask glyn.dev</span>
         </button>
       </div>
-      {box ? <Dock box={box} button={button} open={open} /> : null}
       {loaded ? (
         <ChatWindow
           open={open}
