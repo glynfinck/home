@@ -27,7 +27,7 @@ describe("readableFiles", () => {
 
   it("never points out something that looks like a secret", () => {
     expect(
-      kept(".env", ".env.production", "server/.env.local", ".npmrc", "config/credentials.json", "firebase-service-account.json", "secrets.yml", "id_rsa", "server.pem"),
+      kept(".env", ".env.production", "server/.env.local", ".npmrc", "config/credentials.json", "firebase-service-account.json", "secrets.yml", "data/secrets_base.py", "src/secrets.ts", "id_rsa", "server.pem"),
     ).toEqual([]);
   });
 
