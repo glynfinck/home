@@ -4,7 +4,8 @@ import { isStepCount, streamText, tool, type LanguageModel, type LanguageModelUs
 
 import type { Code } from "@/lib/chat/code";
 import type { ChatEvent } from "@/lib/chat/events";
-import type { Source } from "@/lib/chat/library";
+import { figuresIn } from "@/lib/chat/figures";
+import { libraryIndex, type Source } from "@/lib/chat/library";
 import { MAX_LOOKUPS, MAX_READ, MAX_WRITTEN, type Turn } from "@/lib/chat/limits";
 import {
   chatLookups,
@@ -123,11 +124,17 @@ export async function answerQuestion(
   let usage: Usage = { read: 0, cacheRead: 0, cacheWrite: 0, written: 0 };
   let answering = false;
 
+  // Every number the site has given the chat. An answer can't use any other,
+  // and one that only a question has isn't the site's.
+  const figures = new Set(figuresIn([libraryIndex(library), ...turns.map((t) => t.answer)].join("\n")));
+  const learn = (...texts: string[]) => texts.forEach((text) => figuresIn(text).forEach((f) => figures.add(f)));
+
   const newReader = () =>
     new AnswerReader(
       library,
       (id) => seen.has(id),
       (id, path) => files.get(`${id}/${path}`),
+      (figure) => figures.has(figure),
     );
   let reader = newReader();
   const system = instructions(library);
@@ -180,6 +187,7 @@ export async function answerQuestion(
             const source = lookups.read(id);
             if (!source) return { problem: "Nothing on the site has that id" };
             opened.add(source.id);
+            learn(source.title, source.text);
             [source.id, ...(source.shows ?? [])].forEach((s) => seen.add(s));
             return { id: source.id, title: source.title, text: source.text };
           },
@@ -192,6 +200,7 @@ export async function answerQuestion(
             const found = await lookups.files(repo, about);
             if (!found) return NO_REPO;
             seen.add(found.repo);
+            learn(...found.files);
             return found;
           },
         }),
@@ -204,6 +213,8 @@ export async function answerQuestion(
             if (!got) return { problem: "That file can't be opened. Find its path with files" };
             const at = `${got.seen.repo}/${got.seen.path}`;
             files.set(at, got.file);
+            // Without the number put before each line, which nobody wrote.
+            learn(got.seen.code.replace(/^\d+\| /gm, ""));
             opened.add(at);
             seen.add(got.seen.repo);
             return got.seen;
@@ -265,6 +276,7 @@ export async function answerQuestion(
       }
     }
     say(reader.end());
+    if (reader.madeUp.length > 0) console.warn("chat left out numbers it hadn't read:", reader.madeUp.join(", "));
     // An answer that is all cards is an answer. One with nothing in it isn't.
     return done(reader.answer.trim() ? "answered" : "failed");
   } catch (error) {

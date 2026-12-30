@@ -1,5 +1,12 @@
 import type { Line } from "@/lib/chat/transcript";
 
+/**
+ * What the chat says when the site doesn't have the answer, always in the same
+ * words. The model only names what is missing (`::unknown`, lib/chat/pieces.ts).
+ */
+export const unsure = (about = "that"): string =>
+  `I haven't written about ${about} here, so I'd rather not guess. That's one to ask me directly.`;
+
 /** What the window says when a question isn't taken, by the reason the route gives. */
 const REFUSALS: Record<string, { text: string; contact?: boolean }> = {
   closed: { text: "The chat is closed right now.", contact: true },

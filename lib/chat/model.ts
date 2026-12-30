@@ -37,11 +37,12 @@ function* reply(prompt: Options["prompt"]): Generator<Part> {
   const results = last?.role === "tool" ? last.content.flatMap((c) => (c.type === "tool-result" ? [c] : [])) : [];
   const output = results[0]?.output.type === "json" ? results[0].output.value : null;
 
+  const word = text.toLowerCase().match(/[a-z0-9+#.]+/g)?.at(-1)?.replace(/\.$/, "") || "work";
+
   yield { type: "stream-start", warnings: [] };
   let reason: "stop" | "tool-calls" = "stop";
   if (results.length === 0) {
     reason = "tool-calls";
-    const word = text.toLowerCase().match(/[a-z0-9+#.]+/g)?.at(-1)?.replace(/\.$/, "") || "work";
     yield { type: "tool-call", toolCallId: "search-1", toolName: "search", input: JSON.stringify({ query: word }) };
   } else if (results[0].toolName === "search" && Array.isArray(output) && output.length > 0) {
     reason = "tool-calls";
@@ -51,7 +52,7 @@ function* reply(prompt: Options["prompt"]): Generator<Part> {
     const read = output && !Array.isArray(output) ? (output as { id?: string; title?: string }) : null;
     const answer = read?.id
       ? `The closest thing on the site is ${read.title}. This is the stand-in talking, not the AI.\n\n::entry ${read.id}\n::entry experience/not-a-record\n::next what can I check for myself?\n::next where have you used python?`
-      : "I haven't written about that here, so it's one to ask me directly.\n\n::contact\n::next what can I check for myself?";
+      : `::unknown ${word}\n::next what can I check for myself?`;
     yield { type: "text-start", id: "answer" };
     for (const delta of answer.match(/[\s\S]{1,7}/g) ?? []) yield { type: "text-delta", id: "answer", delta };
     yield { type: "text-end", id: "answer" };
