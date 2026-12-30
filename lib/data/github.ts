@@ -6,19 +6,29 @@ import { rawUrl } from "@/lib/github-repo";
 import { contentDb } from "@/lib/supabase/content";
 import type { Tables } from "@/types/helpers";
 
+export type Commit = {
+  at: string;
+  /** Its first line. */
+  message: string;
+};
+
 /** A public repository as it was last copied (lib/github-sync.ts), without the list of its files. */
-export type PublicRepo = Omit<Tables<"github_repos">, "files" | "copied_at">;
+export type PublicRepo = Omit<Tables<"github_repos">, "files" | "copied_at" | "commits"> & {
+  /** Glyn's latest, the newest first. */
+  commits: Commit[];
+};
 
 const readRepos = unstable_cache(
   async (): Promise<PublicRepo[]> => {
     const { data, error } = await contentDb
       .from("github_repos")
-      .select("full_name, description, language, topics, archived, linked, created_at, pushed_at, commit_sha, readme, layout")
+      .select("full_name, description, language, topics, archived, linked, created_at, pushed_at, commit_sha, readme, layout, commits")
       .order("pushed_at", { ascending: false });
     if (error) throw error;
-    return data;
+    return data.map((repo) => ({ ...repo, commits: (repo.commits ?? []) as Commit[] }));
   },
-  ["github-repos"],
+  // What is cached under a name must have one shape, so a new shape has a new name.
+  ["github-repos", "with-commits"],
   { tags: [CACHE_TAGS.github], revalidate: 3600 },
 );
 

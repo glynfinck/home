@@ -95,7 +95,7 @@ function SiteLink({ href, className, children }: { href: string; className?: str
         {...(isExternal(href) && { target: "_blank", rel: "noreferrer" })}
       >
         {children}
-        {isExternal(href) ? <span aria-hidden> ↗</span> : null}
+        {isExternal(href) ? <span aria-hidden>{"\u00a0↗"}</span> : null}
       </a>
     );
   }

@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getLibrary } from "@/lib/chat/library";
+import { LATEST } from "@/lib/chat/code";
+import { getCatalogue, getLibrary } from "@/lib/chat/library";
 import { syncGitHub, type Get } from "@/lib/github-sync";
 
 import { adminClient } from "../helpers/supabase";
@@ -15,7 +16,7 @@ const SLUG = "github-sync-test";
 const OWNER = "someone";
 const commit = (n: number) => String(n).repeat(40).slice(0, 40);
 
-type Fake = { private?: boolean; fork?: boolean; disabled?: boolean; archived?: boolean; size?: number; pushed_at?: string; description?: string; files?: Record<string, string> };
+type Fake = { private?: boolean; fork?: boolean; disabled?: boolean; archived?: boolean; size?: number; pushed_at?: string; description?: string; files?: Record<string, string>; commits?: [login: string, message: string, at: string][] };
 
 /** GitHub, holding what it is given, and answering `spare` questions before it says that's enough. */
 function github(repos: Record<string, Fake>, { spare = 60, broken = [] as string[], accounts = [OWNER] } = {}) {
@@ -44,6 +45,9 @@ function github(repos: Record<string, Fake>, { spare = 60, broken = [] as string
     if (parts[0] === "users") {
       // Even if GitHub listed a private one, it must not get through.
       return accounts.includes(parts[1]) ? answer(Object.keys(repos).filter((n) => n.startsWith(`${parts[1]}/`)).map(about)) : answer({}, 404);
+    }
+    if (parts[3] === "commits") {
+      return answer((repos[name].commits ?? []).map(([login, message, date]) => ({ sha: commit(2), commit: { message, author: { date } }, author: { login }, parents: [{}] })));
     }
     if (parts[3] !== "git") return answer(about(name));
     const files = Object.entries(repos[name].files ?? {});
@@ -137,6 +141,15 @@ describe("the hourly check of GitHub", () => {
     expect(await run(github({ [`${OWNER}/chores`]: { ...chores, pushed_at: "2026-02-01T00:00:00Z", archived: true } }))).toMatchObject({ copied: 1 });
   });
 
+  it("copies one again that was copied before its commits were", async () => {
+    const one = { [`${OWNER}/chores`]: { ...chores, commits: [[OWNER, "Deal them fairly (#3)", "2026-01-01T00:00:00Z"], ["them", "Theirs", "2026-01-02T00:00:00Z"]] as Fake["commits"] } };
+    await run(github(one));
+    await db.from("github_repos").update({ commits: null }).neq("full_name", "");
+    expect(await run(github(one))).toMatchObject({ copied: 1 });
+    expect((await kept())[0].commits).toEqual([{ at: "2026-01-01T00:00:00.000Z", message: "Deal them fairly" }]);
+    expect(await run(github(one))).toMatchObject({ copied: 0 });
+  });
+
   it("forgets one that was deleted or made private", async () => {
     await run(github({ [`${OWNER}/chores`]: chores, [`${OWNER}/robot`]: chores }));
     expect(await run(github({ [`${OWNER}/chores`]: { ...chores, private: true } }))).toMatchObject({ repos: [], removed: 2 });
@@ -152,7 +165,7 @@ describe("the hourly check of GitHub", () => {
 
   it("goes on an hour later from where the limit stopped it, the newest first", async () => {
     const three = { [`${OWNER}/a`]: chores, [`${OWNER}/b`]: { ...chores, pushed_at: "2026-03-01T00:00:00Z" }, [`${OWNER}/c`]: chores };
-    const first = await run(github(three, { spare: 2 }));
+    const first = await run(github(three, { spare: 3 }));
     expect(first).toMatchObject({ repos: [`${OWNER}/b`], problem: expect.stringContaining("2 repositories left") });
     expect(await run(github(three))).toMatchObject({ copied: 2, problem: null });
   });
@@ -191,6 +204,20 @@ describe("what the chat then reads", () => {
     expect(await ids()).toEqual([`github/${OWNER}/chores`]);
     await settings({ github_accounts: ["someone-else"] });
     expect(await ids()).toEqual([]);
+  });
+
+  it("has a page of the latest commits, without the repositories switched off", async () => {
+    const at = (month: string, text: string): Fake => ({ ...chores, commits: [[OWNER, text, `2026-${month}-01T00:00:00Z`]] });
+    await run(github({ [`${OWNER}/Chores`]: at("03", "Deal them fairly"), [`${OWNER}/robot`]: at("05", "Pick up bottles"), [`${OWNER}/old-course`]: at("06", "Exercise 4") }));
+    await settings({ github_accounts: [OWNER], github_leave_out: [`${OWNER}/old-course`] });
+    const library = await getLibrary();
+    const latest = library.find((s) => s.id === LATEST)!;
+    expect(latest.text).toMatch(/robot.*\n2026-05-01 Pick up bottles\n\n.*chores.*\n2026-03-01 Deal them fairly$/);
+    expect(latest.text).not.toContain("Exercise");
+    // What the window can draw is all a card may name.
+    const { repos } = await getCatalogue();
+    expect(repos.map((r) => r.id)).toEqual(library.filter((s) => s.id.startsWith("github/")).map((s) => s.id));
+    expect(repos[0].href).toBe(`https://github.com/${OWNER}/robot/commits`);
   });
 
   it("is led from a record to its code", async () => {

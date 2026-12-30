@@ -168,9 +168,12 @@ link or a card: it names a record's id on a line of its own
 at, and the window draws the card from published data.
 
 **Public code.** Once an hour Vercel calls `/api/check-github` (`schedules` in
-`vercel.json`), which copies the README and the list of files of each public
-repository of the accounts in the chat's settings, and of any a published page
-links to, into `github_repos` (`lib/github-sync.ts`). `files` searches that
+`vercel.json`), which copies the README, the list of files and the latest
+commits of each public repository of the accounts in the chat's settings, and
+of any a published page links to, into `github_repos` (`lib/github-sync.ts`).
+Only commits written from those accounts are kept. The page
+`github/latest-commits` puts the newest together, for "what have you been
+coding lately?". `files` searches that
 list and `open` fetches one file from GitHub at the commit it was copied at,
 so a path that isn't on the list leads nowhere. `::code` quotes up to 16 lines
 of an opened file, taken from the file and not from the model.
@@ -179,9 +182,9 @@ of an opened file, taken from the file and not from the model.
   One that is made private or deleted goes at the next check.
 - Lists leave out lockfiles, generated and vendored files, anything that isn't
   text, and names that look like secrets.
-- Phone numbers, keys and passwords in a README or a file are hidden before the
+- Phone numbers, keys and passwords in a README, a commit or a file are hidden before the
   AI reads them, and on the card that shows the lines (`lib/chat/hide.ts`).
-- That is 60 requests an hour: one for each account and one for each
+- That is 60 requests an hour: one for each account and two for each
   repository that changed. When they run out, the next check goes on from
   there, and `/admin/settings?tab=chat` says so.
 - The same page has a switch for each repository, and "Check GitHub now".

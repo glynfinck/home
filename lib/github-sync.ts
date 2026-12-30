@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import type { Commit } from "@/lib/data/github";
 import { rawUrl, repoOf } from "@/lib/github-repo";
 import { proofLinks } from "@/lib/link-check";
 import { readChatSettings } from "@/lib/settings";
@@ -9,12 +10,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * Keeps a copy of what the visitor chat reads of GitHub: for every public
- * repository of the accounts in the settings, its README and the list of its
- * files. Repositories the published pages link to come along too.
+ * repository of the accounts in the settings, its README, the list of its
+ * files and the latest commits from those accounts. Repositories the
+ * published pages link to come along too.
  *
  * GitHub is asked without signing in. It then names public repositories only,
  * so there is no private one to leak, whatever the settings say. The price is
- * 60 requests an hour. A check takes one for each account and one for each
+ * 60 requests an hour. A check takes one for each account and two for each
  * repository that changed, and when they run out it goes on an hour later.
  */
 
@@ -54,6 +56,13 @@ const treeSchema = z.object({
   tree: z.array(z.object({ path: z.string(), type: z.string(), mode: z.string(), size: z.number().optional() })),
 });
 type TreeEntry = z.infer<typeof treeSchema>["tree"][number];
+
+const commitSchema = z.object({
+  commit: z.object({ message: z.string(), author: z.object({ date: z.string() }).nullable() }),
+  /** The account it was written from, when GitHub knows. */
+  author: z.object({ login: z.string().optional() }).nullable(),
+  parents: z.array(z.unknown()),
+});
 
 /** GitHub won't answer more questions this hour. */
 class Limited extends Error {}
@@ -130,10 +139,29 @@ export function layoutOf(files: string[]): string {
   return [...counted.slice(0, 25), ...top.slice(0, 15)].join(", ");
 }
 
+/* ----------------------------- which commits ----------------------------- */
+
+const MAX_COMMITS = 20;
+const MAX_MESSAGE = 200;
+
+/** Those written from one of the accounts, without the ones that only merge, as what each says it did. */
+export function commitsBy(accounts: string[], commits: z.infer<typeof commitSchema>[]): Commit[] {
+  return commits
+    .filter((c) => c.parents.length < 2 && accounts.includes(c.author?.login?.toLowerCase() ?? ""))
+    .flatMap(({ commit: { message, author } }) => {
+      const said = message.replaceAll("\u0000", "").trim().split("\n")[0].replace(/\s*\(#\d+\)$/, "").slice(0, MAX_MESSAGE).trim();
+      return said && author ? [{ at: new Date(author.date).toISOString(), message: said }] : [];
+    })
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, MAX_COMMITS);
+}
+
+/* -------------------------------- the copy ------------------------------- */
+
 /** As much of a README as the chat could use, and more than most have. */
 const MAX_README = 16_000;
 
-async function copyOf(get: Get, repo: Repo) {
+async function copyOf(get: Get, repo: Repo, accounts: string[]) {
   const found = await read(
     get,
     `/repos/${repo.full_name}/git/trees/${encodeURIComponent(repo.default_branch)}?recursive=1`,
@@ -150,7 +178,8 @@ async function copyOf(get: Get, repo: Repo) {
     // Postgres keeps no text with a zero in it.
     text = (await response.text()).replaceAll("\u0000", "").slice(0, MAX_README);
   }
-  return { commit_sha: found.sha, readme: text, layout: layoutOf(files), files };
+  const commits = await read(get, `/repos/${repo.full_name}/commits?sha=${found.sha}&per_page=100`, z.array(commitSchema));
+  return { commit_sha: found.sha, readme: text, layout: layoutOf(files), files, commits: commitsBy(accounts, commits ?? []) };
 }
 
 /* -------------------------------- the check ------------------------------- */
@@ -186,13 +215,16 @@ export async function syncGitHub({ every = HOUR - 5 * 60_000, get = ask }: { eve
   if (claim.error) throw claim.error;
   if (claim.data.length === 0) return null;
 
-  const [settings, kept, links] = await Promise.all([
+  const [settings, kept, waiting, links] = await Promise.all([
     db.from("site_settings").select("value").eq("key", "chat").maybeSingle(),
     db.from("github_repos").select("full_name, description, language, topics, archived, linked, pushed_at"),
+    db.from("github_repos").select("full_name").is("commits", null),
     proofLinks(),
   ]);
   if (settings.error) throw settings.error;
   if (kept.error) throw kept.error;
+  if (waiting.error) throw waiting.error;
+  const accounts = readChatSettings(settings.data?.value).github_accounts;
 
   let problem: string | null = null;
   const explain = (error: unknown): string => {
@@ -207,7 +239,7 @@ export async function syncGitHub({ every = HOUR - 5 * 60_000, get = ask }: { eve
   const listed = new Set<string>();
   let whole = false;
   try {
-    for (const account of readChatSettings(settings.data?.value).github_accounts) {
+    for (const account of accounts) {
       const repos = await reposOf(get, account);
       if (!repos) problem = `GitHub has no account called ${account}.`;
       for (const repo of repos ?? []) {
@@ -245,7 +277,12 @@ export async function syncGitHub({ every = HOUR - 5 * 60_000, get = ask }: { eve
     linked: repo.linked,
     pushed_at: new Date(repo.pushed_at!).toISOString(),
   });
-  const before = new Set(kept.data.map((k) => JSON.stringify({ ...k, pushed_at: new Date(k.pushed_at).toISOString() }, KEYS)));
+  const incomplete = new Set(waiting.data.map((k) => k.full_name));
+  const before = new Set(
+    kept.data
+      .filter((k) => !incomplete.has(k.full_name))
+      .map((k) => JSON.stringify({ ...k, pushed_at: new Date(k.pushed_at).toISOString() }, KEYS)),
+  );
   const changed = [...found.values()]
     .filter((repo) => !before.has(JSON.stringify(facts(repo), KEYS)))
     .sort((a, b) => Date.parse(b.pushed_at!) - Date.parse(a.pushed_at!));
@@ -255,7 +292,7 @@ export async function syncGitHub({ every = HOUR - 5 * 60_000, get = ask }: { eve
   for (const repo of changed) {
     if (Date.now() - started > LONGEST) break;
     try {
-      const copy = await copyOf(get, repo);
+      const copy = await copyOf(get, repo, accounts);
       if (copy) {
         const { error } = await db.from("github_repos").upsert({
           ...facts(repo),
