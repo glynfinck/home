@@ -1,10 +1,9 @@
-import Link from "next/link";
+import Link from "@/components/site/link";
 import { Download, FileText } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/site/chip";
 import { Highlights } from "@/components/site/highlights";
-import { LinkPending } from "@/components/site/route-progress";
 import { formatDate } from "@/lib/format";
 import { parseHighlights } from "@/lib/highlights";
 import type { ResearchPaper } from "@/lib/data/research";
@@ -32,7 +31,6 @@ export function ResearchCard({ paper }: { paper: ResearchPaper }) {
         <h3 className="mt-3 font-medium tracking-tight transition-colors duration-150 group-hover:text-brand">
           {paper.title}
         </h3>
-        <LinkPending />
       </Link>
       {/* The numbers lead when the paper has them; the abstract shortens to
           make room rather than the card growing. */}

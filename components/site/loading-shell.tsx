@@ -1,7 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { CommandLine } from "@/components/site/command-line";
 import { BREAKPOINTS } from "@/lib/charts/geometry";
-import { SITE_COMMANDS } from "@/lib/commands";
+import { ABOUT_COMMAND } from "@/lib/commands";
 import { cn } from "@/lib/utils";
 
 /**
@@ -102,6 +102,74 @@ export function ArticleBodySkeleton() {
       <FigureSkeleton />
       <ParagraphSkeleton lines={4} />
     </Loading>
+  );
+}
+
+/** Bars in rows of the text's own line height. */
+export function Lines({ widths, row, bar }: { widths: string[]; row: string; bar: string }) {
+  return widths.map((width, i) => (
+    <span key={i} className={cn("flex items-center", row)}>
+      <Skeleton className={cn(bar, width)} />
+    </span>
+  ));
+}
+
+/** A whole post or paper: the contents rail, the date, title and summary, then the body. */
+export function ArticleSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-5xl px-6 py-16">
+      <div className="lg:grid lg:grid-cols-[10rem_minmax(0,1fr)] lg:gap-x-8 xl:grid-cols-[10rem_minmax(0,1fr)_11rem]">
+        <div className="hidden space-y-3 pt-1 lg:block">
+          {["w-16", "w-28", "w-24", "w-32", "w-20", "w-28"].map((width, i) => (
+            <Skeleton key={i} className={cn("h-3", width)} />
+          ))}
+        </div>
+        <div className="min-w-0">
+          <Lines widths={["w-40"]} row="h-4" bar="h-3" />
+          <div className="mt-3">
+            <Lines widths={["w-full", "w-3/5"]} row="h-10 sm:h-11" bar="h-7" />
+          </div>
+          <div className="mt-4">
+            <Lines widths={["w-full", "w-full", "w-2/5"]} row="h-7" bar="h-4" />
+          </div>
+          <div className="mt-5 space-y-2">
+            <TagRowSkeleton chips={["w-14", "w-20", "w-16"]} />
+            <TagRowSkeleton chips={["w-16", "w-12"]} />
+          </div>
+          <div className="mt-10 border-t border-border/60 pt-10">
+            <ArticleBodySkeleton />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A whole project: title and summary, the image, then the write-up with its facts beside it. */
+export function ProjectSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-5xl px-6 py-16">
+      <Lines widths={["w-3/5"]} row="h-9 sm:h-10" bar="h-7" />
+      <div className="mt-3 max-w-2xl">
+        <Lines widths={["w-full", "w-4/5"]} row="h-[1.828rem]" bar="h-4" />
+      </div>
+      <Skeleton className="mt-10 aspect-video rounded-lg" />
+      <div className="mt-10 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12">
+        <div className="space-y-6 rounded-lg border border-border/60 bg-card/40 p-5 lg:order-last">
+          {[["w-16", "w-20", "w-14", "w-24"], ["w-20", "w-16"], ["w-24"]].map((chips, i) => (
+            <div key={i}>
+              <Lines widths={["w-14"]} row="h-4" bar="h-2.5" />
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {chips.map((width, j) => (
+                  <Skeleton key={j} className={cn("h-5 rounded-full", width)} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <ArticleBodySkeleton />
+      </div>
+    </div>
   );
 }
 
@@ -292,7 +360,7 @@ export function AboutSkeleton() {
         <aside className="grid gap-8 sm:grid-cols-2 sm:gap-10 lg:col-start-2 lg:row-start-1 lg:grid-cols-1 lg:content-start">
           <div className="text-sm">
             <CommandLine
-              command={SITE_COMMANDS.about}
+              command={ABOUT_COMMAND}
               mode="loading"
               className="text-sm text-foreground"
             />

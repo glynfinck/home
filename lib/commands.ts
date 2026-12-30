@@ -1,17 +1,34 @@
+/** The shell command About stands for. */
+export const ABOUT_COMMAND = "whoami";
+
 /**
- * The shell command each public page stands for.
+ * How each public index page opens: its shell command, title and description.
  *
- * A page and the loading state in front of it read the command from here, so
- * the line typed while a page loads is always the one that page answers to:
- * `ls research/` for the research index, `whoami` for About. The address bar
- * in the wordmark spells the same path, so the two never disagree either.
- * The admin's commands live with its page titles in
+ * A page and the loading state in front of it read them from here, so what
+ * shows while a page loads is always what that page says: `ls research/` for
+ * the research index. The address bar in the wordmark spells the same path, so
+ * the two never disagree either. The admin's are in
  * components/admin/admin-pages.tsx.
  */
-export const SITE_COMMANDS = {
-  about: "whoami",
-  blog: "ls blog/",
-  experience: "git log --graph",
-  projects: "ls projects/",
-  research: "ls research/",
+export const SITE_PAGES = {
+  blog: {
+    command: "ls blog/",
+    title: "Writing",
+    description: "Software engineering, research, and the experiments in between.",
+  },
+  experience: {
+    command: "git log --graph",
+    title: "Experience",
+    description: "What I've worked on, and how much of it you can check for yourself.",
+  },
+  projects: {
+    command: "ls projects/",
+    title: "Selected work",
+    description: "Systems, tools, and experiments — mostly around markets and data infrastructure.",
+  },
+  research: {
+    command: "ls research/",
+    title: "Research",
+    description: "Write-ups and empirical studies. Every paper is a free PDF, no sign-up required.",
+  },
 } as const;

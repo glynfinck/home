@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/site/link";
 import { Plus } from "lucide-react";
 
 import { AdminPageHeader } from "@/components/admin/admin-chrome";

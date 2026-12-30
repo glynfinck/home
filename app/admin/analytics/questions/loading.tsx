@@ -1,5 +1,5 @@
-import { AnalyticsSkeleton } from "@/components/admin/analytics-skeleton";
+import { adminScreen } from "@/components/admin/admin-screens";
 
 export default function Loading() {
-  return <AnalyticsSkeleton part="questions" />;
+  return adminScreen("/admin/analytics/questions");
 }

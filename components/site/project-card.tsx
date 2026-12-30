@@ -1,8 +1,7 @@
-import Link from "next/link";
+import Link from "@/components/site/link";
 import { ArrowUpRight } from "lucide-react";
 
 import { GitHubIcon } from "@/components/site/social-icons";
-import { LinkPending } from "@/components/site/route-progress";
 import { ProjectCover } from "@/components/site/project-cover";
 import { Chip } from "@/components/site/chip";
 import { StackBadge } from "@/components/site/stack-badge";
@@ -37,7 +36,6 @@ export function ProjectCard({
             <h3 className="font-medium tracking-tight transition-colors duration-150 group-hover:text-brand">
               {project.title}
             </h3>
-            <LinkPending />
           </Link>
           <div className="relative z-10 flex shrink-0 items-center gap-2">
             {project.year ? (

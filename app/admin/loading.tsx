@@ -1,9 +1,9 @@
-import { OverviewSkeleton } from "@/components/admin/admin-skeletons";
+import { adminScreen } from "@/components/admin/admin-screens";
 
 /**
  * The overview's loading state. Every admin route has its own loading file,
  * shaped like that route and opening with its own `#` command (see
- * components/admin/admin-skeletons). One shared shell is not enough: a
+ * components/admin/admin-screens). One shared shell is not enough: a
  * loading file only shows when its own segment changes, so a single one here
  * never showed for /admin/posts → /admin/posts/[id], and that click sat on
  * the old page until the editor had rendered.
@@ -16,5 +16,5 @@ import { OverviewSkeleton } from "@/components/admin/admin-skeletons";
  * consumer of the status code: nothing crawls it and nothing branches on it.
  */
 export default function AdminLoading() {
-  return <OverviewSkeleton />;
+  return adminScreen("/admin");
 }

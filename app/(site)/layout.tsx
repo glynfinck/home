@@ -3,6 +3,7 @@ import { CommandPalette } from "@/components/site/command-palette";
 import { Footer } from "@/components/site/footer";
 import { ImageLightbox } from "@/components/site/image-lightbox";
 import { Navbar } from "@/components/site/navbar";
+import { PageOnTheWay } from "@/components/site/page-on-the-way";
 import { VisitBeacon } from "@/components/site/visit-beacon";
 import { getNavItems } from "@/lib/data/experience";
 import { getChatSettings, getProfileSettings, getSocialLinks } from "@/lib/data/settings";
@@ -24,6 +25,7 @@ export default async function SiteLayout({
     <>
       <Navbar items={nav} />
       <main className="flex-1">{children}</main>
+      <PageOnTheWay />
       {chat.open === "off" ? null : (
         <Chat
           open={chat.open}

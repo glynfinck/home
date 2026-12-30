@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { Branches, BranchesSkeleton } from "@/components/site/experience/branches";
 import { PageHeader } from "@/components/site/page-header";
-import { SITE_COMMANDS } from "@/lib/commands";
+import { SITE_PAGES } from "@/lib/commands";
 import { getPublishedExperience } from "@/lib/data/experience";
 import { getTagIconMap } from "@/lib/data/tag-kinds";
 
@@ -15,11 +15,7 @@ export const metadata: Metadata = {
 export default function ExperiencePage() {
   return (
     <section className="mx-auto w-full max-w-5xl px-6 py-16">
-      <PageHeader
-        command={SITE_COMMANDS.experience}
-        title="Experience"
-        description="What I've worked on, and how much of it you can check for yourself."
-      />
+      <PageHeader {...SITE_PAGES.experience} />
       <Suspense fallback={<BranchesSkeleton />}>
         <Records />
       </Suspense>

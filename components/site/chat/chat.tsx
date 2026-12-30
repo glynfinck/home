@@ -114,6 +114,14 @@ export function Chat({
     };
   }, [here, show]);
 
+  // Ready before the first tap, which would show nothing while it loads. Once
+  // the page itself has had its turn.
+  React.useEffect(() => {
+    if (!here) return;
+    const timer = setTimeout(() => void loadWindow(), 2000);
+    return () => clearTimeout(timer);
+  }, [here]);
+
   React.useLayoutEffect(() => {
     tellChat({ open });
     return () => tellChat({ open: false });

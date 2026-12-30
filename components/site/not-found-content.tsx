@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/site/link";
 
 import { Caret } from "@/components/site/caret";
 import { nearestSection, type NavItem } from "@/lib/nav";

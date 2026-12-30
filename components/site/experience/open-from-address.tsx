@@ -2,6 +2,9 @@
 
 import { useEffect } from "react";
 
+/** The bar at the top covers this much. */
+const BAR = 57;
+
 /** The row the address names, `/experience#jonz`, or null. */
 function named(): HTMLDetailsElement | null {
   let slug = window.location.hash.slice(1);
@@ -36,7 +39,7 @@ export function OpenFromAddress() {
     };
     const onToggle = ({ target }: Event) => {
       if (!(target instanceof HTMLDetailsElement) || target.name !== "record" || !target.open) return;
-      if (target.getBoundingClientRect().top < 0) target.scrollIntoView({ block: "start" });
+      if (target.getBoundingClientRect().top < BAR) target.scrollIntoView({ block: "start" });
     };
     show();
     window.addEventListener("hashchange", show);

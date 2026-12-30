@@ -5,7 +5,7 @@ import { PostListSkeleton } from "@/components/site/loading-shell";
 import { PageHeader } from "@/components/site/page-header";
 import { PostLog } from "@/components/site/post-log";
 import { TagFilter } from "@/components/site/tag-filter";
-import { SITE_COMMANDS } from "@/lib/commands";
+import { SITE_PAGES } from "@/lib/commands";
 import { getAllTags, getPublishedPosts } from "@/lib/data/posts";
 
 export const metadata: Metadata = {
@@ -20,11 +20,7 @@ export default function BlogPage() {
     // the list line up with the bars above and below it. The excerpts cap
     // their own measure inside the rows.
     <section className="mx-auto w-full max-w-5xl px-6 py-16">
-      <PageHeader
-        command={SITE_COMMANDS.blog}
-        title="Writing"
-        description="Software engineering, research, and the experiments in between."
-      />
+      <PageHeader {...SITE_PAGES.blog} />
 
       {/* Inline rather than a loading.tsx: a route-level loading file here
           would sit above [slug] and tag/[tag] and commit HTTP 200 before

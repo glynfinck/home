@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
 
 import { TypedTextInView } from "@/components/site/typed-text-in-view";

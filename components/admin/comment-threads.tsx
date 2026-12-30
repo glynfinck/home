@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/site/link";
 
 import { Segmented } from "@/components/admin/editor-shell";
 import { ModerationActions } from "@/components/admin/comment-moderation";

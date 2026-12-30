@@ -1,5 +1,5 @@
-import { LinksSkeleton } from "@/components/admin/admin-skeletons";
+import { adminScreen } from "@/components/admin/admin-screens";
 
 export default function Loading() {
-  return <LinksSkeleton />;
+  return adminScreen("/admin/links");
 }

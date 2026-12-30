@@ -4,7 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 // an address opens its row, one row is open at a time, and the row that was
 // asked for ends up below the navbar rather than behind it or off the screen.
 
-const row = (page: Page, slug: string) => page.locator(`#${slug}`);
+// In main: while the page still streams in, React can hold a second copy outside it.
+const row = (page: Page, slug: string) => page.locator(`main #${slug}`);
 
 async function isOpenInView(page: Page, slug: string) {
   await expect(row(page, slug)).toHaveAttribute("open", "");

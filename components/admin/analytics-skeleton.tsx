@@ -1,15 +1,13 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-
 import {
   AdminHeaderSkeleton,
   AnalyticsBodySkeleton,
   QuestionsBodySkeleton,
 } from "@/components/admin/admin-skeletons";
 import { analyticsPage, questionsPage } from "@/components/admin/admin-pages";
+import { useVisitFilter } from "@/components/admin/analytics-loads";
 import { AnalyticsToolbar, type AnalyticsPart } from "@/components/admin/analytics-toolbar";
-import { readFilter } from "@/lib/visit-filter";
 
 /**
  * Either half of Analytics while it loads. A client component only because
@@ -18,7 +16,7 @@ import { readFilter } from "@/lib/visit-filter";
  * the page does. The range, the tabs and the search are the real ones.
  */
 export function AnalyticsSkeleton({ part }: { part: AnalyticsPart }) {
-  const { days } = readFilter(useSearchParams());
+  const { days } = useVisitFilter().filter;
   return (
     <div>
       <AdminHeaderSkeleton page={part === "visits" ? analyticsPage(days) : questionsPage(days)} />

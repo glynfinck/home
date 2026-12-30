@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/site/link";
 import { useRouter } from "next/navigation";
 import { GitMerge, Redo2, SquarePen, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -328,7 +328,16 @@ export function ExperienceGraphEditor({
                     b.id === branch.split_from ||
                     (b.id !== branch.id && tryStep({ does: "split", id: branch.id, from: b.id }) === null),
                 )}
-                career={career}
+                free={placedIn(graph)
+                  .filter(
+                    (r) =>
+                      !r.parent_id &&
+                      r.branch_id !== branch.id &&
+                      !career.has(r.kind) &&
+                      r.status !== "archived" &&
+                      tryStep({ does: "move", id: r.id, to: { sort: "on", id: branch.id } }) === null,
+                  )
+                  .sort(newestFirst)}
                 onRename={(name) => {
                   const next = {
                     ...graph,
@@ -1249,7 +1258,7 @@ function BranchPanel({
   records,
   after,
   others,
-  career,
+  free,
   onRename,
   onStep,
   onRemove,
@@ -1261,7 +1270,8 @@ function BranchPanel({
   after: Later[];
   /** The branches it can have broken off from. */
   others: ExperienceBranch[];
-  career: Set<string>;
+  /** The records it can still take. */
+  free: GraphRecord[];
   onRename: (name: string) => void;
   onStep: (step: Step) => void;
   onRemove: () => void;
@@ -1276,9 +1286,6 @@ function BranchPanel({
     return () => clearTimeout(timer);
   }, []);
   const on = records.filter((r) => r.branch_id === branch.id).sort(newestFirst);
-  const free = records
-    .filter((r) => !r.parent_id && r.branch_id !== branch.id && !career.has(r.kind) && r.status !== "archived")
-    .sort(newestFirst);
   return (
     <div className="pb-5">
       <PanelHead onClose={onClose}>

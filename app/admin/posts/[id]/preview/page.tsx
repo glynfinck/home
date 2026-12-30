@@ -1,6 +1,6 @@
 import "katex/dist/katex.min.css";
 
-import Link from "next/link";
+import Link from "@/components/site/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 

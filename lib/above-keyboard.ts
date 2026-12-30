@@ -170,10 +170,11 @@ export function useAboveKeyboard(
       }
     }
 
-    /** So that the next tap on the field moves the focus. */
+    /** So that the next tap on the field moves the focus, and from something that hears of it. */
     const letGo = () => box!.focus({ preventScroll: true });
     function onTouch() {
-      if (onScreen && document.activeElement === field && covered() <= BAR && !zoomed()) letGo();
+      const kept = onScreen && document.activeElement === field && covered() <= BAR;
+      if (!zoomed() && (kept || !box!.contains(document.activeElement))) letGo();
     }
 
     /** Only now does the window have its full height to measure. */

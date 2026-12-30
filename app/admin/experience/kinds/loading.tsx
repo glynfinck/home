@@ -1,5 +1,5 @@
-import { ExperienceKindsSkeleton } from "@/components/admin/admin-skeletons";
+import { adminScreen } from "@/components/admin/admin-screens";
 
 export default function Loading() {
-  return <ExperienceKindsSkeleton />;
+  return adminScreen("/admin/experience/kinds");
 }

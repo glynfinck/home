@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/site/link";
 import { ArrowRight, FileDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";

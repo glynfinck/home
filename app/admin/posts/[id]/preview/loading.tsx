@@ -1,5 +1,5 @@
-import { PreviewSkeleton } from "@/components/admin/admin-skeletons";
+import { adminScreen } from "@/components/admin/admin-screens";
 
 export default function Loading() {
-  return <PreviewSkeleton />;
+  return adminScreen("/admin/posts/-/preview");
 }

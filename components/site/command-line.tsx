@@ -1,5 +1,22 @@
+"use client";
+
+import * as React from "react";
+
 import { TypedText } from "@/components/site/typed-text";
 import { cn } from "@/lib/utils";
+
+/** The command typed last, and when that began. */
+let typing = { command: "", at: 0 };
+
+/**
+ * How long ago `command` began to be typed on the screen before this one. The
+ * way to a page can have two loading screens and then the page itself, and
+ * typing it again on each would look like a stutter.
+ */
+function typedFor(command: string): number {
+  const ms = performance.now() - typing.at;
+  return typing.command === command && ms < 10_000 ? ms : 0;
+}
 
 /**
  * A page's shell command: `$ ls research/` on the site, `# ls research` in the
@@ -28,6 +45,10 @@ export function CommandLine({
   className?: string;
 }) {
   const loading = mode === "loading";
+  const [ago] = React.useState(() => typedFor(command));
+  React.useEffect(() => {
+    if (mode !== "static" && !typedFor(command)) typing = { command, at: performance.now() };
+  }, [mode, command]);
   return (
     <p
       role={loading ? "status" : undefined}
@@ -47,7 +68,7 @@ export function CommandLine({
           text={command}
           caret={loading ? "blink" : "hide"}
           speedMs={22}
-          delayMs={loading ? 40 : 80}
+          delayMs={(loading ? 40 : 80) - ago}
         />
       )}
     </p>

@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "@/components/site/link";
+import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 
+import { useVisitFilter } from "@/components/admin/analytics-loads";
 import {
   InputGroup,
   InputGroupAddon,
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { setOff } from "@/lib/on-the-way";
 import { ANALYTICS_RANGES, NARROWED_BY, filterHref, readFilter } from "@/lib/visit-filter";
 import { DEVICES, countryName } from "@/lib/visit-stats";
 
@@ -24,19 +26,19 @@ export type AnalyticsPart = keyof typeof PARTS;
 
 /**
  * Visits or questions, a search over either, how far back to look, and what
- * the page is narrowed to. On a phone the search has a line to itself. The loading screens draw this same bar, so it stands still while the
- * numbers under it change.
+ * the page is narrowed to, all of it as last asked for, so a tap shows at
+ * once. On a phone the search has a line to itself. The loading screens draw
+ * this same bar, so it stands still while the numbers under it change.
  */
 export function AnalyticsToolbar({ part }: { part: AnalyticsPart }) {
-  const params = useSearchParams();
-  const filter = readFilter(params);
+  const { filter, path: to } = useVisitFilter();
   const { path, search } = PARTS[part];
   const chips = NARROWED_BY.filter((name) => filter[name]);
 
   return (
     <div className="mt-6">
       <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-4">
-        <Tabs value={part}>
+        <Tabs value={to === PARTS.questions.path ? "questions" : "visits"}>
           <TabsList aria-label="What to look at">
             {Object.entries(PARTS).map(([name, { path: to, label }]) => (
               <TabsTrigger key={name} value={name} className="px-3 text-xs" asChild>
@@ -126,7 +128,9 @@ function SearchBox({ q, placeholder, href }: { q: string; placeholder: string; h
   const go = (value: string) => {
     clearTimeout(timer.current);
     setSent(value.trim());
-    startTransition(() => router.replace(href(value.trim()), { scroll: false }));
+    const to = href(value.trim());
+    if (!setOff(to)) return;
+    startTransition(() => router.replace(to, { scroll: false }));
   };
 
   return (
