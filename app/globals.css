@@ -988,11 +988,12 @@
     animation: chat-bar-close 0.34s both;
   }
 
-  /* | / - \ turning in one cell. */
+  /* | / - \ turning in one cell. Left to itself the text wraps after the |, which looks like two spinners. */
   .chat-spin {
     display: inline-block;
     width: 1ch;
     overflow: hidden;
+    white-space: nowrap;
     color: var(--brand);
     vertical-align: bottom;
   }
