@@ -50,8 +50,8 @@ function* reply(prompt: Options["prompt"]): Generator<Part> {
   } else {
     const read = output && !Array.isArray(output) ? (output as { id?: string; title?: string }) : null;
     const answer = read?.id
-      ? `The closest thing on the site is ${read.title}. This is the stand-in talking, not the AI.\n\n::entry ${read.id}\n::entry experience/not-a-record\n::next what can I check for myself?\n::next does he know rust?`
-      : "Nothing on this site mentions that, so I can't say either way.\n\n::contact\n::next what can I check for myself?";
+      ? `The closest thing on the site is ${read.title}. This is the stand-in talking, not the AI.\n\n::entry ${read.id}\n::entry experience/not-a-record\n::next what can I check for myself?\n::next where have you used python?`
+      : "I haven't written about that here, so it's one to ask me directly.\n\n::contact\n::next what can I check for myself?";
     yield { type: "text-start", id: "answer" };
     for (const delta of answer.match(/[\s\S]{1,7}/g) ?? []) yield { type: "text-delta", id: "answer", delta };
     yield { type: "text-end", id: "answer" };

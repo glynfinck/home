@@ -28,7 +28,7 @@ const MOST_FOUND = 6;
 
 /** Words that say nothing about what is being looked for. */
 const IDLE = new Set(
-  "a about an and any are as at built by did do does ever for from had has have he his how in is it know made of on or that the this to use used using was what when where which who with work worked".split(" "),
+  "a about an and any are as at built by did do does ever for from glyn had has have he him his how i in is it know made me my of on or that the this to us use used using was we what when where which who with work worked you your".split(" "),
 );
 
 /** `Kdb+,` → `kdb+`. The signs in C++, C# and .NET are part of the name. */

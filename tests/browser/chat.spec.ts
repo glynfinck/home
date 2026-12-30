@@ -14,7 +14,7 @@ async function open(page: Page, path = "/") {
 
 test("a question is answered with a card, and following it closes the window", async ({ page }) => {
   const chat = await open(page);
-  await chat.getByLabel("Your question").fill("what did he do with robotics");
+  await chat.getByLabel("Your question").fill("what did you do with robotics");
   await chat.getByRole("button", { name: "Send" }).tap();
 
   await expect(chat.getByText("Search")).toBeVisible();

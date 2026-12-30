@@ -178,6 +178,14 @@ describe("what the chat is told", () => {
     expect(message.endsWith("\n</question>")).toBe(true);
   });
 
+  it("answers as Glyn, says it's an AI when asked, and doesn't bring up what has no proof", () => {
+    const told = instructions(library);
+    expect(told).toContain("in the first person");
+    expect(told).toContain("If someone asks whether this is really me, say no");
+    expect(told).toContain("Never bring up proof");
+    expect(told).not.toMatch(/call him|his own account/);
+  });
+
   it("is the same for every visitor, so it stays cached", () => {
     expect(instructions(library)).toBe(instructions(library));
     expect(instructions(library)).toContain("experience/robot | A robot");

@@ -3,21 +3,21 @@ import type { Line } from "@/lib/chat/transcript";
 
 /** What works without the AI. The site answers these itself. */
 export const COMMANDS = [
-  { name: "/experience", about: "everything he has done" },
+  { name: "/experience", about: "everything I've done" },
   { name: "/proof", about: "what you can check" },
   { name: "/timeline", about: "jobs and degrees" },
   { name: "/stack", about: "where a technology was used" },
-  { name: "/contact", about: "reach Glyn" },
+  { name: "/contact", about: "reach me" },
   { name: "/clear", about: "start again" },
   { name: "/help", about: "all commands" },
 ] as const;
 
 /** Shown before anyone has asked anything. */
 export const FIRST_QUESTIONS = [
-  "what has he built with kdb+?",
+  "what have you built with kdb+?",
+  "how do you work with AI agents?",
+  "where have you used python?",
   "what can I check for myself?",
-  "where has he used python?",
-  "does he know rust?",
 ];
 
 const card = (of: Extract<Line, { kind: "card" }>["card"]): Line[] => [{ kind: "card", card: of }];
