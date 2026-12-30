@@ -180,7 +180,7 @@ export async function answerQuestion(
             const source = lookups.read(id);
             if (!source) return { problem: "Nothing on the site has that id" };
             opened.add(source.id);
-            seen.add(source.id);
+            [source.id, ...(source.shows ?? [])].forEach((s) => seen.add(s));
             return { id: source.id, title: source.title, text: source.text };
           },
         }),

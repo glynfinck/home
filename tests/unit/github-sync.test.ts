@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { blobUrl, rawUrl, repoOf } from "@/lib/github-repo";
-import { layoutOf, readableFiles } from "@/lib/github-sync";
+import { commitsBy, layoutOf, readableFiles } from "@/lib/github-sync";
 
 // Which files of a public repository the chat may open. The check itself runs
 // against a database and a made-up GitHub in tests/integration/github-sync.test.ts.
@@ -46,6 +46,31 @@ describe("layoutOf", () => {
   it("says what is at the top, the fullest folder first", () => {
     expect(layoutOf(["README.md", "app/a.ts", "lib/a.ts", "lib/b/c.ts"])).toBe("lib (2 files), app (1 file), README.md");
     expect(layoutOf([])).toBe("");
+  });
+});
+
+describe("commitsBy", () => {
+  const commit = (message: string, over: { login?: string | null; date?: string; parents?: number } = {}) => ({
+    commit: { message, author: { date: over.date ?? "2026-05-01T10:00:00Z" } },
+    author: over.login === null ? null : { login: over.login ?? "Me" },
+    parents: Array.from({ length: over.parents ?? 1 }, () => ({})),
+  });
+  const said = (...commits: ReturnType<typeof commit>[]) => commitsBy(["me", "my-team"], commits).map((c) => c.message);
+
+  it("keeps the first line of each, without the pull request's number", () => {
+    expect(said(commit("Deal chores fairly (#12)\n\nA long story\n\nCo-Authored-By: someone <a@b.c>"))).toEqual(["Deal chores fairly"]);
+    expect(said(commit("x".repeat(900)))[0]).toHaveLength(200);
+  });
+
+  it("leaves out other people's, ones from nobody GitHub knows, and merges", () => {
+    expect(
+      said(commit("mine"), commit("theirs", { login: "them" }), commit("nobody's", { login: null }), commit("Merge branch 'main'", { parents: 2 }), commit("")),
+    ).toEqual(["mine"]);
+  });
+
+  it("has the latest first, and stops at a number", () => {
+    expect(said(commit("old", { date: "2026-01-01T00:00:00Z" }), commit("new", { date: "2026-06-01T00:00:00+02:00" }))).toEqual(["new", "old"]);
+    expect(said(...Array.from({ length: 60 }, (_, i) => commit(`change ${i}`)))).toHaveLength(20);
   });
 });
 

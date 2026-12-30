@@ -871,6 +871,7 @@ export type Database = {
         Row: {
           archived: boolean
           commit_sha: string
+          commits: Json | null
           copied_at: string
           created_at: string
           description: string
@@ -886,6 +887,7 @@ export type Database = {
         Insert: {
           archived?: boolean
           commit_sha: string
+          commits?: Json | null
           copied_at?: string
           created_at: string
           description?: string
@@ -901,6 +903,7 @@ export type Database = {
         Update: {
           archived?: boolean
           commit_sha?: string
+          commits?: Json | null
           copied_at?: string
           created_at?: string
           description?: string

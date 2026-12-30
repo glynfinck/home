@@ -1,7 +1,7 @@
 import "server-only";
 
 import { idOf, type Catalogue } from "@/lib/chat/catalogue";
-import { repoId, repoSource } from "@/lib/chat/code";
+import { LATEST, LATEST_LINE, LATEST_TITLE, lastWorkedOn, latestSource, repoId, repoSource } from "@/lib/chat/code";
 import { plainText } from "@/lib/chat/plain";
 import { getBrokenLinks, getPublishedExperience } from "@/lib/data/experience";
 import { getPublicRepos } from "@/lib/data/github";
@@ -10,11 +10,11 @@ import { getPublishedProjects } from "@/lib/data/projects";
 import { getPublishedPapers } from "@/lib/data/research";
 import { getProfileSettings, getSocialLinks } from "@/lib/data/settings";
 import { formatWhen, type ExperienceRow } from "@/lib/experience";
-import { repoOf } from "@/lib/github-repo";
+import { commitsUrl, repoOf } from "@/lib/github-repo";
 
 /**
  * Everything the visitor chat may read: what the public pages show, as text,
- * and the READMEs of the public repositories (lib/chat/code.ts).
+ * and the READMEs and latest commits of the public repositories (lib/chat/code.ts).
  *
  * It is built from the readers those pages use (lib/data), which return
  * published rows only, and from nothing else. The admin's readers and
@@ -35,6 +35,8 @@ export type Source = {
   words: string[];
   /** All of it, in plain text. */
   text: string;
+  /** What else it tells about, by id, so a card may show those once it is read. */
+  shows?: string[];
 };
 
 /** One page is never more than this, about 4,000 tokens. */
@@ -146,7 +148,7 @@ export async function getLibrary(): Promise<Source[]> {
   if (about) {
     sources.push({ id: "about", kind: "page", title: `About ${profile.name}`, line: profile.headline, stack: [], words: [], text: cut(about) });
   }
-  return [...sources, ...repos.map(repoSource)];
+  return [...sources, ...latestSource(repos), ...repos.map(repoSource)];
 }
 
 /** The whole library in a line each, which the chat is given before it is asked anything. */
@@ -201,14 +203,19 @@ export async function getCatalogue(): Promise<Catalogue> {
       ...posts.map((p) => page(`/blog/${p.slug}`, p.title, p.excerpt)),
       page("/about", `About ${profile.name}`, profile.headline),
     ],
-    repos: repos.map((r) => ({
-      id: repoId(r.full_name),
-      href: `https://github.com/${r.full_name}`,
-      title: r.full_name,
-      line: r.description,
-      stack: r.language ? [r.language] : [],
-      links: [],
-    })),
+    repos: [
+      ...lastWorkedOn(repos)
+        .slice(0, 1)
+        .map((r) => ({ id: LATEST, href: commitsUrl(r.full_name), title: LATEST_TITLE, line: LATEST_LINE, stack: [], links: [] })),
+      ...repos.map((r) => ({
+        id: repoId(r.full_name),
+        href: `https://github.com/${r.full_name}`,
+        title: r.full_name,
+        line: r.description,
+        stack: r.language ? [r.language] : [],
+        links: [],
+      })),
+    ],
     contact: [
       ...(profile.email ? [{ label: "email", href: `mailto:${profile.email}` }] : []),
       ...social

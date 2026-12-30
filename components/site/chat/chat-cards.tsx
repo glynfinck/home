@@ -95,7 +95,7 @@ function SiteLink({ href, className, children }: { href: string; className?: str
         {...(isExternal(href) && { target: "_blank", rel: "noreferrer" })}
       >
         {children}
-        {isExternal(href) ? <span aria-hidden> ↗</span> : null}
+        {isExternal(href) ? <span aria-hidden>{"\u00a0↗"}</span> : null}
       </a>
     );
   }
@@ -182,11 +182,14 @@ function RecordCard({ row, all, whole }: { row: ExperienceRow; all: ExperienceRo
   );
 }
 
+/** An address as text. A long one goes on to the next line after a slash (the invisible \u200b), arrow and all. */
+const address = (href: string) => href.replace(/^https:\/\//, "").replaceAll("/", "/\u200b");
+
 function PageCard({ page }: { page: SitePage }) {
   const facts: [string, React.ReactNode][] = [];
   if (page.stack.length > 0) facts.push(["stack", page.stack.join(", ")]);
   if (page.links.length > 0) facts.push(["proof", <ProofLine key="proof" links={page.links} />]);
-  facts.push(["open", <Links key="open" links={[{ label: page.href.replace(/^https:\/\//, ""), href: page.href }]} />]);
+  facts.push(["open", <Links key="open" links={[{ label: address(page.href), href: page.href }]} />]);
   return (
     <Boxed label={page.id}>
       <div className="space-y-2">

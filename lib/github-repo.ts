@@ -32,6 +32,9 @@ export const repoOf = (url: string): string | null => {
   return name?.replace(/\.git$/, "") ?? null;
 };
 
+/** What has gone into it, newest first, as GitHub shows it. */
+export const commitsUrl = (fullName: string) => `https://github.com/${fullName}/commits`;
+
 /** A file as it was at a commit, as text. This address isn't part of the 60 requests an hour. */
 export const rawUrl = (fullName: string, commit: string, path: string) =>
   `https://raw.githubusercontent.com/${fullName}/${commit}/${inPath(path)}`;
