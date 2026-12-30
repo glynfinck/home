@@ -11,10 +11,10 @@ import { Button } from "@/components/ui/button";
 import { findPage, findRecord, recordId, technologies, type Catalogue } from "@/lib/chat/catalogue";
 import { COMMANDS, FIRST_QUESTIONS } from "@/lib/chat/commands";
 import { openedIn, type Line, type Turn } from "@/lib/chat/transcript";
+import { useAboveKeyboard } from "@/lib/above-keyboard";
 import { useTouchesStayInside } from "@/lib/touch-scroll";
 import { useSitePathname } from "@/lib/use-site-pathname";
 import { cn } from "@/lib/utils";
-import { useVisualViewportVars } from "@/lib/visual-viewport";
 
 /** Where the window takes the whole screen: phones, either way up. The same query as in globals.css. */
 const SMALL = "(max-width: 767px), (max-height: 499px)";
@@ -34,6 +34,9 @@ function useMedia(query: string) {
     () => false,
   );
 }
+
+/** Leaves the focus where it is, and with it a phone's keyboard. */
+const stay = (event: React.MouseEvent) => event.preventDefault();
 
 /** What the working line says it is doing. */
 const DOING = ["Traversing", "Backtesting", "Dropping in", "Reverting to the mean", "Carving"];
@@ -78,20 +81,27 @@ export function ChatWindow({
   const log = React.useRef<HTMLDivElement>(null);
   const prompt = React.useRef<HTMLDivElement>(null);
   const input = React.useRef<HTMLInputElement>(null);
+  const foot = React.useRef<HTMLFormElement>(null);
+  /** The empty end of the conversation, as tall as a phone's keyboard. */
+  const room = React.useRef<HTMLDivElement>(null);
   /** Whether what is being said is in view, and should stay there. */
   const following = React.useRef(true);
 
-  useVisualViewportVars(open && small);
-  useTouchesStayInside(panel, open && covers);
-
+  /** How far down the last question is. */
+  const lastAsked = React.useCallback(() => {
+    const last = [...(log.current?.querySelectorAll("[data-turn]") ?? [])].at(-1);
+    if (!log.current || !last) return 0;
+    return last.getBoundingClientRect().top - log.current.getBoundingClientRect().top + log.current.scrollTop - 8;
+  }, []);
   /** To the end of the conversation, or the last question if what follows it is taller than the window. */
   const follow = React.useCallback(() => {
     const el = log.current;
-    if (!el) return;
-    const last = [...el.querySelectorAll("[data-turn]")].at(-1);
-    const top = last ? last.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 8 : 0;
-    el.scrollTop = Math.min(el.scrollHeight - el.clientHeight, top);
-  }, []);
+    if (el) el.scrollTop = Math.min(el.scrollHeight - el.clientHeight, lastAsked());
+  }, [lastAsked]);
+
+  const keep = React.useRef(() => (following.current ? lastAsked() : undefined));
+  useAboveKeyboard(open && small, { window: panel, field: input, foot, list: log, room, keep });
+  useTouchesStayInside(panel, open && covers);
 
   /** Tells the opening and closing where the button or the box is, and the prompt, from the window's own edges. */
   const measure = React.useCallback(() => {
@@ -130,6 +140,8 @@ export function ChatWindow({
   }, [open, instant, measure, follow]);
 
   const close = React.useCallback(() => {
+    // The keyboard goes as the window does, not once it has gone.
+    if (window.matchMedia(SMALL).matches) input.current?.blur();
     if (window.matchMedia(STILL).matches) {
       onClose();
       return;
@@ -185,7 +197,7 @@ export function ChatWindow({
   function write(text: string) {
     setDraft(text);
     setSelected(0);
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
   }
 
   const menu = menuFor(draft, catalogue);
@@ -322,10 +334,12 @@ export function ChatWindow({
                 ) : null}
               </div>
             </CardTools>
+            <div ref={room} aria-hidden />
           </div>
 
           <form
-            className="chat-column relative shrink-0 px-4 pb-1.5 max-md:pb-[max(0.375rem,env(safe-area-inset-bottom))]"
+            ref={foot}
+            className="chat-foot chat-column relative shrink-0 px-4 pb-1.5 max-md:pb-[max(0.375rem,env(safe-area-inset-bottom))]"
             onSubmit={(event) => {
               event.preventDefault();
               if (menu.length > 0 || !draft.trim()) pick(choices[at]);
@@ -333,7 +347,11 @@ export function ChatWindow({
             }}
           >
             {menu.length > 0 ? (
-              <div className="absolute inset-x-4 bottom-full max-h-64 overflow-y-auto rounded-t-md border border-foreground/20 bg-card px-3 py-2">
+              <div
+                // A tap here would take the focus, and the keyboard would leave and come back.
+                onMouseDown={stay}
+                className="absolute inset-x-4 bottom-full max-h-[clamp(5.5rem,calc(100dvh-var(--keys,0px)-9rem),16rem)] overflow-y-auto rounded-t-md border border-foreground/20 bg-card px-3 py-2"
+              >
                 <Choices label="Commands and pages" hidden choices={menu} selected={at} onPick={pick} />
               </div>
             ) : null}
@@ -374,13 +392,13 @@ export function ChatWindow({
               </Button>
             </div>
             <div className="flex min-h-9 items-center justify-between gap-3 text-xs text-muted-foreground">
-              <span className="flex gap-[2ch]">
+              <span className="flex gap-[2ch]" onMouseDown={stay}>
                 <button
                   type="button"
                   className="min-h-9 hover:text-brand max-md:min-h-11"
                   onClick={() => {
                     setDraft(draft === "/" ? "" : "/");
-                    input.current?.focus();
+                    input.current?.focus({ preventScroll: true });
                   }}
                 >
                   / commands
@@ -390,7 +408,7 @@ export function ChatWindow({
                   className="min-h-9 hover:text-brand max-md:min-h-11"
                   onClick={() => {
                     setDraft(draft.endsWith("@") ? draft.slice(0, -1) : `${draft}${draft && !draft.endsWith(" ") ? " " : ""}@`);
-                    input.current?.focus();
+                    input.current?.focus({ preventScroll: true });
                   }}
                 >
                   @ pages

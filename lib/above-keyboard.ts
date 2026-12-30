@@ -1,0 +1,188 @@
+import { useLayoutEffect, type RefObject } from "react";
+
+/** Covering more than this is a keyboard. Less is a browser's own bar. */
+const BAR = 120;
+
+/** The last keyboard's height, to rise with the next one instead of after it. By width, since a phone can be turned. */
+const KEPT = "glyn-keyboard";
+function remembered() {
+  try {
+    const [width, keys] = (localStorage.getItem(KEPT) ?? "").split(":").map(Number);
+    return width === window.innerWidth && keys > BAR && keys < window.innerHeight * 0.75 ? keys : 0;
+  } catch {
+    return 0;
+  }
+}
+function remember(keys: number) {
+  try {
+    localStorage.setItem(KEPT, `${window.innerWidth}:${keys}`);
+  } catch {
+    // Not allowed. The next one is waited for.
+  }
+}
+
+/**
+ * Keeps the end of a window that fills a phone's screen above its keyboard,
+ * while `active`, without moving the window.
+ *
+ * iOS leaves the page as it is when the keyboard comes up. It only makes the
+ * visual viewport smaller, and slides that down to a field it thinks is
+ * covered. Following it with the window's own place and size looks bad: the
+ * word comes late and in several parts, so everything in the window jumps, is
+ * drawn again, and moves the field, which can make iOS slide once more. That
+ * goes on with every key.
+ *
+ * So the window stays the size of the screen and only two things happen:
+ *
+ * - `--keys` on the window is how much of it the keyboard covers. `foot` is
+ *   moved up by that in CSS, with a transition.
+ * - `room`, at the end of `list`, gets that height, so the last lines can be
+ *   scrolled clear of it. The list goes along with `foot`, frame by frame.
+ *
+ * iOS doesn't slide for a field focused from a script with `preventScroll`, so
+ * a tap on `field` is turned into that.
+ */
+export function useAboveKeyboard(
+  active: boolean,
+  parts: {
+    window: RefObject<HTMLElement | null>;
+    field: RefObject<HTMLInputElement | null>;
+    foot: RefObject<HTMLElement | null>;
+    list: RefObject<HTMLElement | null>;
+    room: RefObject<HTMLElement | null>;
+    /** Where the list should be scrolled to once `keys` pixels are covered, or undefined to keep its last line in view. */
+    keep: RefObject<((keys: number) => number | undefined) | null>;
+  },
+) {
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const { window: box, field, foot, list, room } = {
+      window: parts.window.current,
+      field: parts.field.current,
+      foot: parts.foot.current,
+      list: parts.list.current,
+      room: parts.room.current,
+    };
+    if (!active || !viewport || !box || !field || !foot || !list || !room) return;
+
+    let keys = 0;
+    let frame = 0;
+    /** Whether a finger has taken the list over since. */
+    let taken = false;
+    let settling: ReturnType<typeof setTimeout> | undefined;
+    let waiting: ReturnType<typeof setTimeout> | undefined;
+
+    const zoomed = () => viewport.scale > 1.01;
+    /** How much of the window's end can't be seen. */
+    const covered = () => Math.max(0, Math.round(box.offsetHeight - viewport.height));
+    /** How far up the foot is drawn right now, part way through its transition. */
+    const risen = () => -new DOMMatrixReadOnly(getComputedStyle(foot).transform).m42;
+    /** What is covered with no keyboard up. One that is up now is on its way out: the home page's box had it. */
+    let least = covered() > BAR ? 0 : covered();
+
+    function rise(to: number) {
+      if (to === keys) return;
+      cancelAnimationFrame(frame);
+      taken = false;
+      const from = risen();
+      const top = list!.scrollTop;
+      const height = list!.clientHeight;
+      const said = list!.scrollHeight - room!.offsetHeight;
+      keys = to;
+      box!.style.setProperty("--keys", `${to}px`);
+      room!.style.height = `${Math.max(to, from)}px`;
+
+      // Up only as far as the last line needs, down as far as there is to go.
+      const last = to > from ? Math.min(to - from, Math.max(0, said - top - (height - to))) : to - from;
+      const end = Math.max(0, said + to - height);
+      const goal = Math.min(end, Math.max(0, parts.keep.current?.(to) ?? top + last));
+
+      const step = () => {
+        const now = risen();
+        const done = Math.abs(now - to) < 0.5;
+        const part = done || from === to ? 1 : (now - from) / (to - from);
+        if (goal !== top && !taken) list!.scrollTop = top + (goal - top) * part;
+        if (done) room!.style.height = `${to}px`;
+        else frame = requestAnimationFrame(step);
+      };
+      step();
+    }
+
+    /** iOS can slide the view all the same. Once it has stopped, the window goes where it is. */
+    function settle() {
+      clearTimeout(settling);
+      settling = setTimeout(() => {
+        if (zoomed()) return;
+        const slid = keys > BAR ? Math.max(0, Math.round(viewport!.offsetTop)) : 0;
+        box!.style.setProperty("--slid", `${slid}px`);
+      }, 160);
+    }
+
+    function onResize() {
+      if (zoomed()) return;
+      clearTimeout(waiting);
+      const now = covered();
+      const typing = document.activeElement === field;
+      // Late word of a keyboard that is already leaving.
+      if (!typing && now > BAR) return;
+      if (!typing) least = now;
+      else if (now > BAR) remember(now);
+      rise(now);
+      settle();
+    }
+
+    function onFocus(event: FocusEvent) {
+      if (event.target !== field || zoomed()) return;
+      const now = covered();
+      // With Safari's bar at the bottom the word only comes once the keyboard is up.
+      const expected = now > BAR ? now : remembered();
+      if (!expected) return;
+      rise(expected);
+      // No keyboard after all: there is a real one.
+      clearTimeout(waiting);
+      waiting = setTimeout(() => rise(covered()), 1200);
+    }
+
+    function onBlur(event: FocusEvent) {
+      const to = event.relatedTarget;
+      if (to === field) {
+        // About to be focused by a tap. This way iOS leaves the view where it is.
+        field!.focus({ preventScroll: true });
+      } else if (event.target === field) {
+        // The word that the keyboard has gone comes after it has.
+        clearTimeout(waiting);
+        rise(least);
+        settle();
+        // From nothing, the next tap on the field would come without the line above.
+        if (!to && document.hasFocus()) box!.focus({ preventScroll: true });
+      }
+    }
+
+    /** Only now does the window have its full height to measure. */
+    const onOpened = (event: AnimationEvent) => event.target === box && onResize();
+    const take = () => void (taken = true);
+
+    rise(least);
+    viewport.addEventListener("resize", onResize);
+    viewport.addEventListener("scroll", settle);
+    box.addEventListener("animationend", onOpened);
+    box.addEventListener("focus", onFocus, true);
+    box.addEventListener("blur", onBlur, true);
+    list.addEventListener("pointerdown", take);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(settling);
+      clearTimeout(waiting);
+      viewport.removeEventListener("resize", onResize);
+      viewport.removeEventListener("scroll", settle);
+      box.removeEventListener("animationend", onOpened);
+      box.removeEventListener("focus", onFocus, true);
+      box.removeEventListener("blur", onBlur, true);
+      list.removeEventListener("pointerdown", take);
+      box.style.removeProperty("--keys");
+      box.style.removeProperty("--slid");
+      room.style.height = "";
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refs
+  }, [active]);
+}
