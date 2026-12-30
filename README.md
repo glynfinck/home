@@ -160,11 +160,29 @@ only the admin, everyone), which model answers, and every limit below. Closing
 it there works from the next question.
 
 **What it can see.** Only `lib/chat/library.ts`: published records, projects,
-posts, papers and the About page, read with the same readers the pages use. It
-has two lookups, `search` and `read`, and nothing that writes. The model never
-writes a link or a card: it names a record's id on a line of its own
+posts, papers and the About page, read with the same readers the pages use,
+and the READMEs of public repositories (below). It has four lookups, `search`,
+`read`, `files` and `open`, and nothing that writes. The model never writes a
+link or a card: it names a record's id on a line of its own
 (`::entry experience/jonz`), `lib/chat/pieces.ts` drops any it hasn't looked
 at, and the window draws the card from published data.
+
+**Public code.** Once an hour Vercel calls `/api/check-github` (`schedules` in
+`vercel.json`), which copies the README and the list of files of each public
+repository of the accounts in the chat's settings, and of any a published page
+links to, into `github_repos` (`lib/github-sync.ts`). `files` searches that
+list and `open` fetches one file from GitHub at the commit it was copied at,
+so a path that isn't on the list leads nowhere. `::code` quotes up to 16 lines
+of an opened file, taken from the file and not from the model.
+
+- GitHub is asked without signing in, so it can't name a private repository.
+  One that is made private or deleted goes at the next check.
+- Lists leave out lockfiles, generated and vendored files, anything that isn't
+  text, and names that look like secrets.
+- That is 60 requests an hour: one for each account and one for each
+  repository that changed. When they run out, the next check goes on from
+  there, and `/admin/settings?tab=chat` says so.
+- The same page has a switch for each repository, and "Check GitHub now".
 
 **What stops someone running up the bill.** In order, before the AI is called:
 
@@ -178,7 +196,7 @@ at, and the window draws the card from published data.
 | Questions in one conversation, from one visitor a day, from everyone a day | `ask_chat` in Postgres | 15, 20, 100 |
 | Dollars a day, and in 30 days | `ask_chat` in Postgres | 2, 20 |
 
-One answer gets 3 lookups, 40,000 tokens to read and 2,000 to write. Its most
+One answer gets 5 lookups, 60,000 tokens to read and 2,000 to write. Its most
 expensive outcome is held back from the day's money before it starts and
 swapped for the real cost after. Any check that can't run is a refusal. A
 budget on the AI Gateway is a second lock on the same door.
@@ -353,6 +371,7 @@ app/api/download/    signed-URL PDF downloads (+ logging)
 app/api/comments/    a post's comment thread, as the reader may see it
 app/api/views/       post view counter
 app/api/chat/        the visitor chat, and the records its cards are drawn from
+app/api/check-links/, app/api/check-github/  what Vercel calls on a schedule
 app/api/revalidate/  cache webhook (Studio edits)
 lib/supabase/        server/browser/proxy/service-role clients
 lib/data/            cached data layer (unstable_cache + tags)

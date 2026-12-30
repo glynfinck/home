@@ -425,7 +425,7 @@ function menuFor(draft: string, catalogue: Catalogue | null): Choice[] {
   if (!at) return [];
   return [
     ...catalogue.records.map((r) => ({ id: recordId(r), title: r.title })),
-    ...catalogue.pages.map(({ id, title }) => ({ id, title })),
+    ...[...catalogue.pages, ...(catalogue.repos ?? [])].map(({ id, title }) => ({ id, title })),
   ]
     .filter((x) => has(x.id, at[2]) || has(x.title, at[2]))
     .slice(0, 8)
@@ -492,7 +492,7 @@ function Welcome({ where }: { where: string }) {
       <Facts
         rows={[
           ["page", where],
-          ["access", "read-only, published pages"],
+          ["access", "read-only, published pages and public code"],
         ]}
       />
     </Boxed>
@@ -518,7 +518,11 @@ function TurnLines({
   model: string;
   onStop: () => void;
 }) {
-  const read = turn.lines.filter((l) => l.kind === "step" && l.opened).length;
+  const opened = turn.lines.flatMap((l) => (l.kind === "step" && l.opened ? [l.tool === "Open" ? "file" : "page"] : []));
+  const read = ["page", "file"]
+    .map((what) => ({ what, n: opened.filter((o) => o === what).length }))
+    .filter(({ n }) => n > 0)
+    .map(({ what, n }) => `${n} ${what}${n === 1 ? "" : "s"}`);
   const answered = !turn.working && turn.lines.some((l) => l.kind === "step" || l.kind === "text");
   return (
     <div data-turn="" className="flex flex-col gap-3" aria-busy={turn.working}>
@@ -546,7 +550,7 @@ function TurnLines({
       {answered ? (
         <p className="text-xs text-muted-foreground">
           AI answer, {model}
-          {read > 0 ? `, read ${read} ${read === 1 ? "page" : "pages"}` : null}
+          {read.length > 0 ? `, read ${read.join(" and ")}` : null}
         </p>
       ) : null}
     </div>

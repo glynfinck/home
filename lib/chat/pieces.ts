@@ -1,5 +1,6 @@
 import type { Card, ChatEvent } from "@/lib/chat/events";
 import type { Source } from "@/lib/chat/library";
+import type { OpenFile } from "@/lib/chat/lookups";
 
 /**
  * Reads the model's answer as it streams in. Text passes straight through. A
@@ -9,6 +10,9 @@ import type { Source } from "@/lib/chat/library";
  */
 export const MAX_CARDS = 3;
 export const MAX_NEXT = 3;
+/** Lines of code one piece may show, and how much of each. */
+export const MAX_CODE_LINES = 16;
+const MAX_CODE_WIDTH = 200;
 
 /** `::entry experience/jonz` */
 const PIECE = /^::(\w+)[ \t]*(.*)$/;
@@ -29,6 +33,8 @@ export class AnswerReader {
     private readonly library: Source[],
     /** Whether the chat has looked at it, in this answer or an earlier one. */
     private readonly seen: (id: string) => boolean,
+    /** A file it opened for this answer. */
+    private readonly file: (id: string, path: string) => OpenFile | undefined = () => undefined,
   ) {}
 
   push(delta: string): ChatEvent[] {
@@ -95,6 +101,17 @@ export class AnswerReader {
         const used = this.library.filter((s) => s.kind === "record" || s.kind === "project");
         const known = used.flatMap((s) => s.stack).find((w) => w.toLowerCase() === name);
         return known ? { card: "stack", name: known } : null;
+      }
+      case "code": {
+        // The lines come from the file, so what is shown is what is there.
+        const [, id, path, first, last] = rest.match(/^(\S+)\s+(.+?)\s+(\d+)(?:\s*-\s*(\d+))?$/) ?? [];
+        const file = id && this.file(id, path);
+        if (!file) return null;
+        const from = Number(first);
+        const to = Math.min(Number(last ?? first), from + MAX_CODE_LINES - 1, file.lines.length);
+        if (from < 1 || to < from) return null;
+        const lines = file.lines.slice(from - 1, to).map((l) => l.replaceAll("\t", "  ").slice(0, MAX_CODE_WIDTH));
+        return { card: "code", id, path, from, lines, href: `${file.href}#L${from}-L${to}` };
       }
       case "timeline":
       case "contact":

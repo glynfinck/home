@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { allowed } from "@/lib/actions/guard";
 import { answerQuestion } from "@/lib/chat/answer";
+import { repoCode } from "@/lib/chat/code";
 import type { ChatEvent } from "@/lib/chat/events";
 import { getLibrary } from "@/lib/chat/library";
 import {
@@ -94,7 +95,7 @@ export async function POST(request: Request) {
         };
         try {
           const result = await answerQuestion(
-            { library, turns, question, page, model: chatModel(settings.model), signal: request.signal },
+            { library, code: repoCode, turns, question, page, model: chatModel(settings.model), signal: request.signal },
             emit,
           );
           await recordAnswer(taken.id, settings.model, result);

@@ -186,14 +186,13 @@ function PageCard({ page }: { page: SitePage }) {
   const facts: [string, React.ReactNode][] = [];
   if (page.stack.length > 0) facts.push(["stack", page.stack.join(", ")]);
   if (page.links.length > 0) facts.push(["proof", <ProofLine key="proof" links={page.links} />]);
-  facts.push(["open", <Links key="open" links={[{ label: page.href, href: page.href }]} />]);
+  facts.push(["open", <Links key="open" links={[{ label: page.href.replace(/^https:\/\//, ""), href: page.href }]} />]);
   return (
     <Boxed label={page.id}>
       <div className="space-y-2">
         <p>
           <strong className="font-medium text-foreground">{page.title}</strong>
-          <br />
-          <span className="line-clamp-4">{page.line}</span>
+          {page.line ? <span className="line-clamp-4">{page.line}</span> : null}
         </p>
         <Facts rows={facts} />
       </div>
@@ -219,6 +218,33 @@ function Change({ id, catalogue }: { id: string; catalogue: Catalogue }) {
         {row.title}
       </Opens>
       <Diff changes={changes} className="max-w-none text-[length:inherit]" />
+    </Boxed>
+  );
+}
+
+/** Lines of a file, as they are in the repository. */
+function CodeCard({ of: { id, path, from, lines, href } }: { of: Extract<Card, { card: "code" }> }) {
+  const last = from + lines.length - 1;
+  return (
+    <Boxed label={path}>
+      <pre tabIndex={0} aria-label={`Lines ${from} to ${last}`} className="-mx-3.5 mb-2.5 overflow-x-auto px-3.5 text-xs leading-5 outline-none focus-visible:bg-muted">
+        <code className="block w-max min-w-full font-mono text-foreground">
+          {lines.map((line, i) => (
+            <span key={i} className="block">
+              <span aria-hidden className="mr-[2ch] inline-block text-right text-muted-foreground select-none" style={{ width: `${String(last).length}ch` }}>
+                {from + i}
+              </span>
+              {line || " "}
+            </span>
+          ))}
+        </code>
+      </pre>
+      <Facts
+        rows={[
+          ["lines", lines.length === 1 ? from : `${from} to ${last}`],
+          ["in", <SiteLink key="in" href={href}>{id.replace("github/", "")}</SiteLink>],
+        ]}
+      />
     </Boxed>
   );
 }
@@ -376,6 +402,7 @@ function HelpCard() {
 export function ChatCard({ of, catalogue }: { of: Card | LocalCard; catalogue: Catalogue | null }) {
   const { failed } = React.useContext(ToolsContext);
   if (of.card === "help") return <HelpCard />;
+  if (of.card === "code") return <CodeCard of={of} />;
   if (!catalogue) {
     return (
       <p className="text-muted-foreground">{failed ? "The records didn't load." : "Opening the records…"}</p>

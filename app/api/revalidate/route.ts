@@ -40,6 +40,7 @@ const TABLE_TAGS: Record<string, string[]> = {
   dataset_versions: [CACHE_TAGS.datasets, CACHE_TAGS.charts],
   charts: [CACHE_TAGS.charts],
   chart_datasets: [CACHE_TAGS.charts],
+  github_repos: [CACHE_TAGS.github],
 };
 
 export async function POST(request: Request) {

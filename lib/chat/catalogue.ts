@@ -20,6 +20,8 @@ export type SitePage = {
 export type Catalogue = {
   records: ExperienceRow[];
   pages: SitePage[];
+  /** Public repositories on GitHub. Beside the pages and not among them: what was made is counted from those. */
+  repos: SitePage[];
   contact: ProofLink[];
 };
 
@@ -29,7 +31,7 @@ export const idOf = (href: string) => href.replace(/^\//, "");
 export const recordId = (row: Pick<ExperienceRow, "slug">) => `experience/${row.slug}`;
 
 export const findRecord = (c: Catalogue, id: string) => c.records.find((r) => recordId(r) === id);
-export const findPage = (c: Catalogue, id: string) => c.pages.find((p) => p.id === id);
+export const findPage = (c: Catalogue, id: string) => [...c.pages, ...(c.repos ?? [])].find((p) => p.id === id);
 
 /** Pages no record tells the story of, so a list of both says each thing once. */
 function pagesOnTheirOwn(c: Catalogue): SitePage[] {

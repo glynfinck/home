@@ -867,6 +867,75 @@ export type Database = {
         }
         Relationships: []
       }
+      github_repos: {
+        Row: {
+          archived: boolean
+          commit_sha: string
+          copied_at: string
+          created_at: string
+          description: string
+          files: string[]
+          full_name: string
+          language: string | null
+          layout: string
+          linked: boolean
+          pushed_at: string
+          readme: string
+          topics: string[]
+        }
+        Insert: {
+          archived?: boolean
+          commit_sha: string
+          copied_at?: string
+          created_at: string
+          description?: string
+          files?: string[]
+          full_name: string
+          language?: string | null
+          layout?: string
+          linked?: boolean
+          pushed_at: string
+          readme?: string
+          topics?: string[]
+        }
+        Update: {
+          archived?: boolean
+          commit_sha?: string
+          copied_at?: string
+          created_at?: string
+          description?: string
+          files?: string[]
+          full_name?: string
+          language?: string | null
+          layout?: string
+          linked?: boolean
+          pushed_at?: string
+          readme?: string
+          topics?: string[]
+        }
+        Relationships: []
+      }
+      github_sync: {
+        Row: {
+          finished_at: string | null
+          id: boolean
+          problem: string | null
+          started_at: string
+        }
+        Insert: {
+          finished_at?: string | null
+          id?: boolean
+          problem?: string | null
+          started_at?: string
+        }
+        Update: {
+          finished_at?: string | null
+          id?: boolean
+          problem?: string | null
+          started_at?: string
+        }
+        Relationships: []
+      }
       link_check_days: {
         Row: { day: string }
         Insert: { day?: string }

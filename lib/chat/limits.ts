@@ -93,8 +93,11 @@ export function costOf(model: ChatModel, usage: Usage): number {
   );
 }
 
+/** Searches, pages and files one answer may use. */
+export const MAX_LOOKUPS = 5;
+
 /** Tokens one answer may read in all, and write in all. */
-export const MAX_READ = 40_000;
+export const MAX_READ = 60_000;
 export const MAX_WRITTEN = 2_000;
 
 /** The most an answer can cost, held back while it is being written. */

@@ -22,6 +22,7 @@ export const CACHE_TAGS = {
   tagKinds: "tag-kinds",
   charts: "charts",
   datasets: "datasets",
+  github: "github",
   post: (slug: string) => `post:${slug}`,
   paper: (slug: string) => `paper:${slug}`,
   project: (slug: string) => `project:${slug}`,
@@ -42,6 +43,7 @@ export const ALL_CACHE_TAGS = [
   CACHE_TAGS.tagKinds,
   CACHE_TAGS.charts,
   CACHE_TAGS.datasets,
+  CACHE_TAGS.github,
 ] as const;
 
 const getRawSettingsCached = unstable_cache(

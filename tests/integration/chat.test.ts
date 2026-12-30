@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { repoCode } from "@/lib/chat/code";
 import { getLibrary, libraryIndex, type Source } from "@/lib/chat/library";
 import { chatLookups } from "@/lib/chat/lookups";
 
@@ -72,7 +73,7 @@ afterAll(async () => {
 
 describe("what the chat can read", () => {
   it("has what is published", () => {
-    const { read, search } = chatLookups(library);
+    const { read, search } = chatLookups(library, repoCode);
     expect(read(`experience/${slug("open")}`)?.text).toContain("Anyone may read this");
     expect(read(`blog/${slug("shown")}`)?.text).toBe("Shown post\n\nEveryone sees this.\n\nAnd this.");
     expect(search("shown post").map((f) => f.id)).toContain(`blog/${slug("shown")}`);
@@ -87,7 +88,7 @@ describe("what the chat can read", () => {
   });
 
   it("can't be asked for a draft by its name", () => {
-    const { read, search } = chatLookups(library);
+    const { read, search } = chatLookups(library, repoCode);
     expect(search(SECRET)).toEqual([]);
     for (const at of ["experience", "projects", "blog", "research", "admin/posts", "posts"]) {
       for (const name of ["draft", "archived", "soon", "job", "under", "linked", "on-branch"]) {

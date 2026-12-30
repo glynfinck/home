@@ -9,12 +9,14 @@ export type Card =
   /** No ids: everything a visitor can check. */
   | { card: "proof"; ids: string[] }
   | { card: "stack"; name: string }
+  /** Lines of a file in a public repository, as they are there. */
+  | { card: "code"; id: string; path: string; from: number; lines: string[]; href: string }
   | { card: "timeline" }
   | { card: "contact" };
 
 export type ChatEvent =
   /** A lookup starting, such as Search("kdb+"), then what came of it. */
-  | { type: "step"; id: string; tool: "Search" | "Read"; about: string }
+  | { type: "step"; id: string; tool: "Search" | "Read" | "Files" | "Open"; about: string }
   | { type: "result"; id: string; text: string; opened?: string }
   | { type: "text"; text: string }
   | { type: "card"; card: Card }
