@@ -299,6 +299,20 @@ export async function adminGetSettings(client?: DbClient) {
   return Object.fromEntries(data.map((row) => [row.key, row.value]));
 }
 
+/** The repositories the chat has a copy of, and how the last check went (lib/github-sync.ts). */
+export async function adminGetGitHub(client?: DbClient) {
+  unstable_noStore();
+  const supabase = client ?? (await adminDb());
+  const [repos, sync] = await Promise.all([
+    supabase.from("github_repos").select("full_name, description, linked, archived").order("full_name"),
+    supabase.from("github_sync").select("finished_at, problem").maybeSingle(),
+  ]);
+  if (repos.error) throw repos.error;
+  if (sync.error) throw sync.error;
+  return { repos: repos.data, checked: sync.data?.finished_at ?? null, problem: sync.data?.problem ?? null };
+}
+export type AdminGitHub = Awaited<ReturnType<typeof adminGetGitHub>>;
+
 export async function adminGetStats(client?: DbClient) {
   unstable_noStore();
   const supabase = client ?? (await adminDb());

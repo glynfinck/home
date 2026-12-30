@@ -58,7 +58,7 @@ export function nextChecks(
 }
 
 /** Every outside address a published record or project gives as proof, once each. */
-async function proofLinks(): Promise<string[]> {
+export async function proofLinks(): Promise<string[]> {
   const db = createAdminClient();
   const [projects, evidence] = await Promise.all([
     db.from("projects").select("live_url, github_url").eq("status", "published"),

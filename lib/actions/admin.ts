@@ -155,6 +155,11 @@ export async function saveAllSettings(input: {
   return run(settings.saveSettings, input, "Could not save settings");
 }
 
+/** The chat settings' "Check GitHub now". It also runs once an hour by itself. */
+export async function checkGithub(): Promise<ActionResult> {
+  return run(settings.checkGithub, {}, "GitHub couldn't be checked");
+}
+
 /* ------------------------------- refresh -------------------------------- */
 
 /**

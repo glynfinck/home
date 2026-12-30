@@ -77,6 +77,13 @@ const dollars = (name: string, min: number, max: number) =>
   z.number().min(min, `${name} must be at least ${min}`).max(max, `${name} can be ${max} at most`);
 const limit = (name: string, min: number, max: number) => dollars(name, min, max).int(`${name} must be a whole number`);
 
+/** Accounts and repositories on GitHub are the same in capitals or not. */
+const githubAccount = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9][a-z0-9-]{0,38}$/, "A GitHub account is letters, digits and dashes");
+
 /** The visitor chat: who it is open to, and what stops anyone running up its bill. */
 export const chatSettingsSchema = z.object({
   /** `me` is for trying it: only the admin sees it, or gets an answer. */
@@ -89,6 +96,9 @@ export const chatSettingsSchema = z.object({
   /** Dollars a day, and over the last 30 days. */
   day_spend: dollars("Spend in a day", 0.2, 50).default(2),
   month_spend: dollars("Spend in a month", 0.2, 500).default(20),
+  /** Whose public repositories it may read, and which of them it may not. */
+  github_accounts: z.array(githubAccount).max(10, "At most 10 GitHub accounts").default(["glynfinck", "jonzapp"]),
+  github_leave_out: z.array(z.string().trim().toLowerCase().max(140)).max(300).default([]),
 });
 export type ChatSettings = z.infer<typeof chatSettingsSchema>;
 

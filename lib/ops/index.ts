@@ -62,6 +62,7 @@ export const OPERATIONS: readonly Operation[] = [
   media.deleteMedia,
   settings.getSettings,
   settings.saveSettings,
+  settings.checkGithub,
   comments.listComments,
   comments.setCommentStatus,
   comments.deleteComment,

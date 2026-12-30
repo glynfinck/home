@@ -1,16 +1,20 @@
 import "server-only";
 
 import { idOf, type Catalogue } from "@/lib/chat/catalogue";
+import { repoId, repoSource } from "@/lib/chat/code";
 import { plainText } from "@/lib/chat/plain";
 import { getBrokenLinks, getPublishedExperience } from "@/lib/data/experience";
+import { getPublicRepos } from "@/lib/data/github";
 import { getPostBySlug, getPublishedPosts } from "@/lib/data/posts";
 import { getPublishedProjects } from "@/lib/data/projects";
 import { getPublishedPapers } from "@/lib/data/research";
 import { getProfileSettings, getSocialLinks } from "@/lib/data/settings";
 import { formatWhen, type ExperienceRow } from "@/lib/experience";
+import { repoOf } from "@/lib/github-repo";
 
 /**
- * Everything the visitor chat may read: what the public pages show, as text.
+ * Everything the visitor chat may read: what the public pages show, as text,
+ * and the READMEs of the public repositories (lib/chat/code.ts).
  *
  * It is built from the readers those pages use (lib/data), which return
  * published rows only, and from nothing else. The admin's readers and
@@ -19,9 +23,9 @@ import { formatWhen, type ExperienceRow } from "@/lib/experience";
  * plants drafts and looks for them in all the chat could ever be given.
  */
 export type Source = {
-  /** What it is asked for by: `experience/jonz`, `projects/jonz`, `about`. */
+  /** What it is asked for by: `experience/jonz`, `projects/jonz`, `about`, `github/jonzapp/jonz`. */
   id: string;
-  kind: "record" | "project" | "post" | "paper" | "page";
+  kind: "record" | "project" | "post" | "paper" | "page" | "repo";
   title: string;
   /** One line that says what it is. */
   line: string;
@@ -48,7 +52,7 @@ const unique = (words: string[]) => [...new Set(words.map((w) => w.trim()).filte
 const lines = (...rows: (string | false | 0 | null | undefined)[]) => rows.filter(Boolean).join("\n");
 
 /** A record as text: what its row on /experience shows once it is open, in Glyn's own voice as the records are. */
-export function recordText(row: ExperienceRow, rows: ExperienceRow[], branch?: string): string {
+export function recordText(row: ExperienceRow, rows: ExperienceRow[], branch?: string, code: string[] = []): string {
   const parent = rows.find((r) => r.id === row.parent);
   const under = rows.filter((r) => r.parent === row.id).map((r) => r.title);
   const proof = row.links.map((l) => l.label);
@@ -70,19 +74,24 @@ export function recordText(row: ExperienceRow, rows: ExperienceRow[], branch?: s
     under.length > 0 && `Done there: ${under.join("; ")}`,
     proof.length > 0 && `A visitor can open: ${proof.join(", ")}`,
     row.pages.length > 0 && `More on the site: ${row.pages.map((p) => idOf(p.href)).join(", ")}`,
+    code.length > 0 && `Its code: ${code.join(", ")}`,
   );
 }
 
-
 /** Every published record and page. Empty only when the site itself can't be read. */
 export async function getLibrary(): Promise<Source[]> {
-  const [experience, posts, projects, papers, profile] = await Promise.all([
+  const [experience, posts, projects, papers, profile, repos] = await Promise.all([
     getPublishedExperience(),
     getPublishedPosts(),
     getPublishedProjects(),
     getPublishedPapers(),
     getProfileSettings(),
+    getPublicRepos(),
   ]);
+  const ids = new Set(repos.map((r) => repoId(r.full_name)));
+  /** The repositories among some links, so one thing leads to the other. */
+  const codeAt = (links: (string | null)[]) =>
+    unique(links.map((url) => repoId(repoOf(url ?? "") ?? "")).filter((id) => ids.has(id)));
   const bodies = await Promise.all(posts.map((post) => getPostBySlug(post.slug)));
   const rows = experience.rows.map(({ rec }) => rec);
   const branches = new Map(experience.branches.map((b) => [b.id, b.name]));
@@ -95,7 +104,7 @@ export async function getLibrary(): Promise<Source[]> {
       line: rec.summary,
       stack: rec.stack,
       words: unique(experience.words[rec.slug] ?? []),
-      text: recordText(rec, rows, branch ? branches.get(branch) : undefined),
+      text: recordText(rec, rows, branch ? branches.get(branch) : undefined, codeAt(rec.links.map((l) => l.href))),
     })),
     ...projects.map((p) => ({
       id: `projects/${p.slug}`,
@@ -104,7 +113,7 @@ export async function getLibrary(): Promise<Source[]> {
       line: p.summary ?? "",
       stack: p.tech_stack,
       words: unique(p.topics),
-      text: pageText(p.title, p.summary, p.content),
+      text: lines(pageText(p.title, p.summary, p.content), ...codeAt([p.github_url]).map((id) => `\nIts code: ${id}`)),
     })),
     ...papers.map((p) => ({
       id: `research/${p.slug}`,
@@ -134,9 +143,10 @@ export async function getLibrary(): Promise<Source[]> {
   if (sources.length === 0) return [];
 
   const about = plainText(profile.about || profile.bio);
-  return about
-    ? [...sources, { id: "about", kind: "page", title: `About ${profile.name}`, line: profile.headline, stack: [], words: [], text: cut(about) }]
-    : sources;
+  if (about) {
+    sources.push({ id: "about", kind: "page", title: `About ${profile.name}`, line: profile.headline, stack: [], words: [], text: cut(about) });
+  }
+  return [...sources, ...repos.map(repoSource)];
 }
 
 /** The whole library in a line each, which the chat is given before it is asked anything. */
@@ -155,7 +165,7 @@ export const libraryIndex = (library: Source[]): string =>
  * (app/api/chat/catalogue), so it holds nothing the site doesn't show.
  */
 export async function getCatalogue(): Promise<Catalogue> {
-  const [experience, broken, posts, projects, papers, profile, social] = await Promise.all([
+  const [experience, broken, posts, projects, papers, profile, social, repos] = await Promise.all([
     getPublishedExperience(),
     getBrokenLinks(),
     getPublishedPosts(),
@@ -163,6 +173,7 @@ export async function getCatalogue(): Promise<Catalogue> {
     getPublishedPapers(),
     getProfileSettings(),
     getSocialLinks(),
+    getPublicRepos(),
   ]);
   const page = (href: string, title: string, line: string | null) => ({
     id: idOf(href),
@@ -190,6 +201,14 @@ export async function getCatalogue(): Promise<Catalogue> {
       ...posts.map((p) => page(`/blog/${p.slug}`, p.title, p.excerpt)),
       page("/about", `About ${profile.name}`, profile.headline),
     ],
+    repos: repos.map((r) => ({
+      id: repoId(r.full_name),
+      href: `https://github.com/${r.full_name}`,
+      title: r.full_name,
+      line: r.description,
+      stack: r.language ? [r.language] : [],
+      links: [],
+    })),
     contact: [
       ...(profile.email ? [{ label: "email", href: `mailto:${profile.email}` }] : []),
       ...social

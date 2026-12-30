@@ -23,6 +23,8 @@ const TABLES = [
   "chat_questions",
   "link_checks",
   "link_check_days",
+  "github_repos",
+  "github_sync",
   "comments",
   "tag_kinds",
   "datasets",

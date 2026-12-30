@@ -57,6 +57,39 @@ test("one spinner turns while an answer is on its way", async ({ page }) => {
   await expect(spinner).toHaveCount(0);
 });
 
+test("lines of code scroll sideways in their card, not the window", async ({ page }) => {
+  // No test asks GitHub for a file, so the answer that shows one is made up.
+  const wide = `export const deal = ${"chores, ".repeat(30)}`;
+  const events = [
+    { type: "step", id: "a", tool: "Open", about: "glynfinck/home/lib/deal.ts" },
+    { type: "result", id: "a", text: "Read all 9 lines", opened: "github/glynfinck/home" },
+    { type: "text", text: "It deals them out." },
+    { type: "card", card: { card: "code", id: "github/glynfinck/home", path: "lib/deal.ts", from: 8, lines: ["<b>not bold</b>", wide], href: "https://github.com/glynfinck/home/blob/c0/lib/deal.ts#L8-L9" } },
+    { type: "end", outcome: "answered" },
+  ];
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({ contentType: "application/x-ndjson", body: events.map((e) => `${JSON.stringify(e)}\n`).join("") }),
+  );
+  const chat = await open(page);
+  await chat.getByLabel("Your question").fill("how does it work");
+  await chat.getByRole("button", { name: "Send" }).tap();
+
+  const card = chat.getByRole("region", { name: "lib/deal.ts" });
+  await expect(card.getByText("<b>not bold</b>")).toBeVisible();
+  await expect(card.getByRole("link", { name: "glynfinck/home" })).toHaveAttribute("href", /#L8-L9$/);
+  await expect(chat.getByText("read 1 file")).toBeVisible();
+
+  const code = card.getByLabel("Lines 8 to 9");
+  expect(await code.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect(await chat.getByRole("log").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  const stopped = await code.evaluate((el) => {
+    const move = new Event("touchmove", { bubbles: true, cancelable: true });
+    el.dispatchEvent(move);
+    return move.defaultPrevented;
+  });
+  expect(stopped).toBe(false);
+});
+
 test("it fills the screen, and the page behind it is out of reach", async ({ page }) => {
   const chat = await open(page);
   const { width, height } = page.viewportSize()!;

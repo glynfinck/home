@@ -22,6 +22,24 @@ const repoSchema = z.object({
   created_at: z.string().optional(),
 });
 
+/* ------------------------------- addresses ------------------------------- */
+
+const inPath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
+
+/** `https://github.com/owner/name/…` → `owner/name`. */
+export const repoOf = (url: string): string | null => {
+  const [, name] = url.match(/^https?:\/\/(?:www\.)?github\.com\/([\w-]+\/[\w.-]+)/) ?? [];
+  return name?.replace(/\.git$/, "") ?? null;
+};
+
+/** A file as it was at a commit, as text. This address isn't part of the 60 requests an hour. */
+export const rawUrl = (fullName: string, commit: string, path: string) =>
+  `https://raw.githubusercontent.com/${fullName}/${commit}/${inPath(path)}`;
+
+/** The same file as GitHub shows it. */
+export const blobUrl = (fullName: string, commit: string, path: string) =>
+  `https://github.com/${fullName}/blob/${commit}/${inPath(path)}`;
+
 /** "owner/repo", "github.com/owner/repo" or a full URL, to "owner/repo". */
 function repoPath(input: string): string | null {
   const match = input

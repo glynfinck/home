@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DetailSection,
@@ -40,7 +42,8 @@ import { ResumeUploadField } from "@/components/admin/upload-fields";
 import { CommandLine } from "@/components/site/command-line";
 import { GitHubIcon, LinkedInIcon, XIcon } from "@/components/site/social-icons";
 import { SITE_COMMANDS } from "@/lib/commands";
-import { saveAllSettings } from "@/lib/actions/admin";
+import { checkGithub, saveAllSettings } from "@/lib/actions/admin";
+import type { AdminGitHub } from "@/lib/data/admin";
 import {
   CHAT_MODELS,
   profileFacts,
@@ -82,10 +85,13 @@ const FACTS_MAX = 10;
  */
 export function SettingsEditor({
   initial,
+  github,
   charts,
   papers,
 }: {
   initial: SettingsValues;
+  /** What the chat has of GitHub. */
+  github: AdminGitHub;
   charts: { slug: string; title: string }[];
   papers: { slug: string; title: string }[];
 }) {
@@ -95,6 +101,7 @@ export function SettingsEditor({
   const [tab, setTab] = useTabParam(TABS.map((t) => t.value), "about");
   const [mode, setMode] = React.useState<WriterMode>("split");
   const [pending, startTransition] = React.useTransition();
+  const [checking, startChecking] = React.useTransition();
 
   const dirty = JSON.stringify(values) !== JSON.stringify(saved);
   useUnsavedGuard(dirty);
@@ -113,6 +120,15 @@ export function SettingsEditor({
     papers,
     milestones: true,
   });
+
+  function checkRepos() {
+    startChecking(async () => {
+      const result = await checkGithub();
+      if (result.ok) toast.success(result.message);
+      else toast.error(result.error);
+      router.refresh();
+    });
+  }
 
   function save() {
     // Half-filled rows are dropped rather than blocking the save.
@@ -136,6 +152,7 @@ export function SettingsEditor({
       setSaved(next);
       toast.success("Settings saved, live now");
       router.refresh();
+      if (next.chat.github_accounts.join() !== saved.chat.github_accounts.join()) checkRepos();
     });
   }
 
@@ -386,7 +403,15 @@ export function SettingsEditor({
       </EditorTab>
 
       <EditorTab value="chat">
-        <ChatFields chat={values.chat} onChange={(chat) => setValues((v) => ({ ...v, chat }))} />
+        <ChatFields chat={values.chat} onChange={(chat) => setValues((v) => ({ ...v, chat }))}>
+          <ChatRepos
+            chat={values.chat}
+            onChange={(chat) => setValues((v) => ({ ...v, chat }))}
+            github={github}
+            checking={checking}
+            onCheck={checkRepos}
+          />
+        </ChatFields>
       </EditorTab>
     </EditorShell>
   );
@@ -535,10 +560,18 @@ const OPEN_TO: { value: ChatSettings["open"]; label: string; about: string }[] =
   { value: "everyone", label: "Everyone", about: "The button is on every public page." },
 ];
 
-type ChatNumber = Exclude<keyof ChatSettings, "open" | "model">;
+type ChatNumber = Exclude<keyof ChatSettings, "open" | "model" | "github_accounts" | "github_leave_out">;
 
 /** Who the chat is open to, what answers, and what stops anyone running up its bill. */
-function ChatFields({ chat, onChange }: { chat: ChatSettings; onChange: (chat: ChatSettings) => void }) {
+function ChatFields({
+  chat,
+  onChange,
+  children,
+}: {
+  chat: ChatSettings;
+  onChange: (chat: ChatSettings) => void;
+  children: React.ReactNode;
+}) {
   const number = (key: ChatNumber, label: string, aside: string) => (
     <Field label={label} aside={aside}>
       <NumberInput
@@ -604,7 +637,107 @@ function ChatFields({ chat, onChange }: { chat: ChatSettings; onChange: (chat: C
           </Select>
         </Field>
       </DetailSection>
+      {children}
     </EditorColumns>
+  );
+}
+
+/** Whose public repositories the chat reads, and a switch for each of them. */
+function ChatRepos({
+  chat,
+  onChange,
+  github: { repos, checked, problem },
+  checking,
+  onCheck,
+}: {
+  chat: ChatSettings;
+  onChange: (chat: ChatSettings) => void;
+  github: AdminGitHub;
+  checking: boolean;
+  onCheck: () => void;
+}) {
+  const out = chat.github_leave_out;
+  const on = repos.filter((r) => !out.includes(r.full_name.toLowerCase())).length;
+  return (
+    <DetailSection title="Public code" note={repos.length > 0 ? `${on} of ${repos.length} on` : undefined}>
+      <Field label="GitHub accounts" aside="yours and your organizations'">
+        <AccountsInput
+          value={chat.github_accounts}
+          onChange={(github_accounts) => onChange({ ...chat, github_accounts })}
+        />
+      </Field>
+      <p className="text-sm text-muted-foreground">
+        The chat reads the README of each repository, and opens its files when a question needs them. Private
+        repositories never get here: GitHub is asked without signing in.
+      </p>
+      {repos.length > 0 ? (
+        <ul aria-label="Repositories" className="max-h-96 divide-y divide-border/70 overflow-y-auto rounded-md border border-border/70">
+          {repos.map(({ full_name, description, linked, archived }) => {
+            const name = full_name.toLowerCase();
+            const about = [linked && "linked from the site", archived && "archived", description].filter(Boolean).join(", ");
+            return (
+              <li key={name}>
+                <label className="flex min-h-11 items-center justify-between gap-4 px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="block truncate font-mono text-sm">{full_name}</span>
+                    {about ? <span className="block truncate text-xs text-muted-foreground">{about}</span> : null}
+                  </span>
+                  <Switch
+                    aria-label={`The chat reads ${full_name}`}
+                    checked={!out.includes(name)}
+                    onCheckedChange={(checked) =>
+                      onChange({ ...chat, github_leave_out: checked ? out.filter((o) => o !== name) : [...out, name] })
+                    }
+                  />
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button type="button" variant="outline" onClick={onCheck} disabled={checking} className="max-md:h-11">
+          {checking ? <Spinner /> : <RefreshCw />}
+          {checking ? "Checking…" : "Check GitHub now"}
+        </Button>
+        <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
+          {problem ??
+            (checked
+              ? `Checked ${new Date(checked).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC. It runs every hour.`
+              : "Not checked yet. It runs every hour.")}
+        </p>
+      </div>
+    </DetailSection>
+  );
+}
+
+/** Names with commas or spaces between them, as they are typed. */
+function AccountsInput({
+  id,
+  value,
+  onChange,
+}: {
+  /** From the Field around it, for its label. */
+  id?: string;
+  value: string[];
+  onChange: (value: string[]) => void;
+}) {
+  const [text, setText] = React.useState<string>();
+  return (
+    <Input
+      id={id}
+      value={text ?? value.join(", ")}
+      placeholder="glynfinck, jonzapp"
+      autoCapitalize="off"
+      autoCorrect="off"
+      spellCheck={false}
+      onChange={(event) => {
+        setText(event.target.value);
+        onChange([...new Set(event.target.value.toLowerCase().split(/[\s,]+/).filter(Boolean))]);
+      }}
+      onBlur={() => setText(undefined)}
+      className="font-mono"
+    />
   );
 }
 

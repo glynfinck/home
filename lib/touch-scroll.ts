@@ -74,7 +74,8 @@ export function useTouchesStayInside(panel: RefObject<HTMLElement | null>, activ
     }
     function onTouchMove(event: TouchEvent) {
       if (event.touches?.length > 1 || (window.visualViewport?.scale ?? 1) > 1.01) return;
-      if (panel.current && scrollerWithin(event.target, panel.current)) return;
+      const inside = panel.current;
+      if (inside && (scrollerWithin(event.target, inside) || scrollerWithin(event.target, inside, true))) return;
       if (event.cancelable) event.preventDefault();
     }
 
@@ -87,17 +88,17 @@ export function useTouchesStayInside(panel: RefObject<HTMLElement | null>, activ
   }, [panel, active]);
 }
 
-/** The nearest element from `target` up to `root` that can scroll vertically. */
-function scrollerWithin(target: EventTarget | null, root: Element) {
+/** The nearest element from `target` up to `root` that can scroll up and down, or sideways. */
+function scrollerWithin(target: EventTarget | null, root: Element, sideways = false) {
   if (!(target instanceof Node) || !root.contains(target)) return null;
   for (
     let element = target instanceof Element ? target : null;
     element;
     element = element.parentElement
   ) {
-    if (element.scrollHeight > element.clientHeight) {
-      const { overflowY } = getComputedStyle(element);
-      if (overflowY === "auto" || overflowY === "scroll") return element;
+    if (sideways ? element.scrollWidth > element.clientWidth : element.scrollHeight > element.clientHeight) {
+      const { overflowX, overflowY } = getComputedStyle(element);
+      if (["auto", "scroll"].includes(sideways ? overflowX : overflowY)) return element;
     }
     if (element === root) break;
   }
