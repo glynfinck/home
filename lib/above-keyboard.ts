@@ -40,7 +40,9 @@ function remember(keys: number) {
  *   scrolled clear of it. The list goes along with `foot`, frame by frame.
  *
  * iOS doesn't slide for a field focused from a script with `preventScroll`, so
- * a tap on `field` is turned into that.
+ * a tap on `field` is turned into that. It takes a tap that moves the focus, so
+ * `field` must not keep it once the keyboard has gone. In Chrome on an iPhone
+ * it would: the keyboard's Done only takes the focus from the page.
  */
 export function useAboveKeyboard(
   active: boolean,
@@ -69,6 +71,8 @@ export function useAboveKeyboard(
     let frame = 0;
     /** Whether a finger has taken the list over since. */
     let taken = false;
+    /** Whether typing here is done on the screen. */
+    let onScreen = remembered() > 0;
     let settling: ReturnType<typeof setTimeout> | undefined;
     let waiting: ReturnType<typeof setTimeout> | undefined;
 
@@ -132,7 +136,10 @@ export function useAboveKeyboard(
       // Late word of a keyboard that is already leaving.
       if (!typing && now > BAR) return;
       if (!typing) least = now;
-      else if (now > BAR) remember(now);
+      else if (now > BAR) {
+        onScreen = true;
+        remember(now);
+      }
       rise(now);
       settle();
     }
@@ -159,9 +166,14 @@ export function useAboveKeyboard(
         clearTimeout(waiting);
         rise(least);
         settle();
-        // From nothing, the next tap on the field would come without the line above.
-        if (!to && document.hasFocus()) box!.focus({ preventScroll: true });
+        if (!to && (onScreen || document.hasFocus())) letGo();
       }
+    }
+
+    /** So that the next tap on the field moves the focus. */
+    const letGo = () => box!.focus({ preventScroll: true });
+    function onTouch() {
+      if (onScreen && document.activeElement === field && covered() <= BAR && !zoomed()) letGo();
     }
 
     /** Only now does the window have its full height to measure. */
@@ -174,6 +186,7 @@ export function useAboveKeyboard(
     box.addEventListener("animationend", onOpened);
     box.addEventListener("focus", onFocus, true);
     box.addEventListener("blur", onBlur, true);
+    field.addEventListener("touchstart", onTouch, { passive: true });
     list.addEventListener("pointerdown", take);
     return () => {
       cancelAnimationFrame(frame);
@@ -184,6 +197,7 @@ export function useAboveKeyboard(
       box.removeEventListener("animationend", onOpened);
       box.removeEventListener("focus", onFocus, true);
       box.removeEventListener("blur", onBlur, true);
+      field.removeEventListener("touchstart", onTouch);
       list.removeEventListener("pointerdown", take);
       box.style.removeProperty("--keys");
       box.style.removeProperty("--slid");

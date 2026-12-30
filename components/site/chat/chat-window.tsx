@@ -328,6 +328,7 @@ export function ChatWindow({
                     label={last ? "Ask next" : "Try one of these"}
                     choices={suggestions}
                     selected={choices === suggestions ? at : -1}
+                    onSelect={setSelected}
                     numbered
                     onPick={pick}
                   />
@@ -352,7 +353,7 @@ export function ChatWindow({
                 onMouseDown={stay}
                 className="absolute inset-x-4 bottom-full max-h-[clamp(5.5rem,calc(100dvh-var(--keys,0px)-9rem),16rem)] overflow-y-auto rounded-t-md border border-foreground/20 bg-card px-3 py-2"
               >
-                <Choices label="Commands and pages" hidden choices={menu} selected={at} onPick={pick} />
+                <Choices label="Commands and pages" hidden choices={menu} selected={at} onSelect={setSelected} onPick={pick} />
               </div>
             ) : null}
             <div
@@ -473,13 +474,16 @@ function Choices({
   choices,
   selected,
   numbered,
+  onSelect,
   onPick,
 }: {
   label: string;
   hidden?: boolean;
   choices: Choice[];
+  /** The one that Enter takes, or -1 while Enter does something else. */
   selected: number;
   numbered?: boolean;
+  onSelect: (index: number) => void;
   onPick: (choice: Choice) => void;
 }) {
   return (
@@ -490,8 +494,15 @@ function Choices({
           key={choice.key}
           type="button"
           onClick={() => onPick(choice)}
+          // The arrow keys, the mouse and Tab all move the one marker. Only a
+          // mouse that moves: the list can also scroll by under a still one.
+          onMouseMove={selected < 0 || i === selected ? undefined : () => onSelect(i)}
+          onFocus={selected < 0 ? undefined : () => onSelect(i)}
           data-selected={i === selected || undefined}
-          className="group flex min-h-7 w-full items-center gap-[1ch] text-left text-foreground hover:text-brand focus-visible:text-brand focus-visible:outline-none data-selected:text-brand max-md:min-h-11"
+          className={cn(
+            "flex min-h-7 w-full items-center gap-[1ch] text-left text-foreground focus-visible:outline-none data-selected:text-brand max-md:min-h-11",
+            selected < 0 && "hover:text-brand focus-visible:text-brand",
+          )}
         >
           {numbered ? (
             <span className="min-w-0">
