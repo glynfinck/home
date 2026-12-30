@@ -968,6 +968,12 @@
     max-width: 808px;
     margin-inline: auto;
   }
+  /* Not painted over but not painted: where the window ends, there is only the background. */
+  @media screen {
+    html[data-chat="covers"] body > :not(.chat-root) {
+      visibility: hidden !important;
+    }
+  }
   .chat-morph {
     position: absolute;
     z-index: 1;
@@ -1013,8 +1019,7 @@
       height: var(--vv-height, 100dvh);
       border-width: 0;
       border-radius: 0;
-      /* An iPhone's keyboard is see-through, and the window ends above it. This covers the page around it. */
-      box-shadow: 0 0 0 100vmax var(--background);
+      box-shadow: none;
       transition: none;
     }
   }

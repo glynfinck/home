@@ -94,7 +94,7 @@ test("it fills the screen, and the page behind it is out of reach", async ({ pag
   const chat = await open(page);
   const { width, height } = page.viewportSize()!;
   expect(await chat.boundingBox()).toEqual({ x: 0, y: 0, width, height });
-  const behind = page.getByRole("link", { name: "View projects" });
+  const behind = page.getByRole("link", { name: "View projects", includeHidden: true });
   const reachable = () => behind.evaluate((el) => !el.closest("[inert]"));
   expect(await reachable()).toBe(false);
 
@@ -106,6 +106,14 @@ test("it fills the screen, and the page behind it is out of reach", async ({ pag
   await expect(chat).toHaveCount(0);
   await expect.poll(reachable).toBe(true);
 });
+
+/** What the browser still draws of the page the chat covers. */
+const drawnBehind = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("body *")]
+      .filter((el) => !el.closest(".chat-root") && getComputedStyle(el).visibility !== "hidden")
+      .map((el) => el.tagName),
+  );
 
 test("with the keyboard up, the page behind neither moves nor shows", async ({ page }) => {
   const chat = await open(page);
@@ -124,17 +132,11 @@ test("with the keyboard up, the page behind neither moves nor shows", async ({ p
   expect((await drag("log")).end).toBe(0);
   expect((await drag("log")).stopped).toBe(true);
 
-  // Room for a few lines, as above a keyboard. The page is not to be seen below it.
+  // The keyboard is see-through and the window ends above it, so the page isn't drawn at all.
+  await expect.poll(() => drawnBehind(page)).toEqual([]);
+
+  // Room for a few lines, as above a keyboard.
   await page.evaluate(() => document.documentElement.style.setProperty("--vv-height", "300px"));
-  const { width, height } = page.viewportSize()!;
-  const below = () => page.screenshot({ clip: { x: 0, y: 300, width, height: height - 300 } });
-  const covered = await below();
-  await page.evaluate(() => {
-    for (const el of document.body.children) {
-      if (el instanceof HTMLElement && el.inert) el.style.visibility = "hidden";
-    }
-  });
-  expect(covered.equals(await below())).toBe(true);
 
   // The conversation scrolls, and from either end there is always something to scroll.
   const first = await drag("log");
@@ -149,12 +151,19 @@ test("with the keyboard up, the page behind neither moves nor shows", async ({ p
 
   await chat.getByRole("button", { name: "Close" }).tap();
   await expect(chat).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "View projects" })).toBeVisible();
   const after = await page.evaluate(() => {
     const move = new Event("touchmove", { bubbles: true, cancelable: true });
     document.body.dispatchEvent(move);
     return move.defaultPrevented;
   });
   expect(after).toBe(false);
+});
+
+test("the page behind is hidden without the opening animation too", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page);
+  await expect.poll(() => drawnBehind(page)).toEqual([]);
 });
 
 test("commands work without the AI", async ({ page }) => {
