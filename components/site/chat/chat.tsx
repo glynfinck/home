@@ -3,30 +3,32 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 
-import { onOpenChat, setChatIsHere } from "@/components/site/chat/open-chat";
+import { Dock } from "@/components/site/chat/dock";
+import { loadWindow, onOpenChat, tellChat, useAskBox } from "@/components/site/chat/open-chat";
 import { sessionIsAdmin } from "@/lib/actions/session";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-/** The window and all it needs load when someone first opens it. */
-const loadWindow = () => import("@/components/site/chat/chat-window").then((m) => m.ChatWindow);
 const ChatWindow = dynamic(loadWindow, { ssr: false });
 
 /** Whether the window was open when the page was left, and whether the button has had its turn. */
 const OPEN = "glyn-chat-open";
 const SEEN = "glyn-chat-seen";
+/** Whether the last check in this browser found the admin. Kept between visits. */
+const MINE = "glyn-chat-mine";
 
+const keptIn = (key: string) => (key === MINE ? localStorage : sessionStorage);
 const remember = (key: string, value: boolean) => {
   try {
-    if (value) sessionStorage.setItem(key, "1");
-    else sessionStorage.removeItem(key);
+    if (value) keptIn(key).setItem(key, "1");
+    else keptIn(key).removeItem(key);
   } catch {
-    // Not allowed. It only means the button plays again.
+    // Not allowed. It only means the button plays again, or waits for the check.
   }
 };
 const remembers = (key: string) => {
   try {
-    return sessionStorage.getItem(key) === "1";
+    return keptIn(key).getItem(key) === "1";
   } catch {
     return false;
   }
@@ -38,7 +40,8 @@ const remembers = (key: string) => {
  *
  * It sits between the page and the footer, stuck to the bottom of the screen,
  * so at the end of a page it comes to rest above the footer's links instead
- * of on them.
+ * of on them. On the home page the chat has a box of its own, and the button
+ * takes over once that has scrolled away (see dock.tsx).
  */
 export function Chat({
   open: openTo,
@@ -61,17 +64,24 @@ export function Chat({
   const [loaded, setLoaded] = React.useState(false);
   const [question, setQuestion] = React.useState<string>();
   const button = React.useRef<HTMLButtonElement>(null);
+  const box = useAskBox();
 
   React.useEffect(() => {
     if (openTo === "everyone") return;
     let gone = false;
+    // The check takes a round trip. Going by the last one meanwhile only shows
+    // the button sooner: the route checks every question itself.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- what the browser remembers isn't known until it's in the browser
+    if (remembers(MINE)) setHere(true);
     // The session is read from this browser first, so a visitor who isn't
     // signed in never sends the question.
     void createClient()
       .auth.getSession()
       .then(({ data }) => (data.session ? sessionIsAdmin() : false))
       .then((mine) => {
-        if (!gone) setHere(mine);
+        if (gone) return;
+        setHere(mine);
+        remember(MINE, mine);
       });
     return () => {
       gone = true;
@@ -88,7 +98,7 @@ export function Chat({
   }, []);
 
   React.useEffect(() => {
-    setChatIsHere(here);
+    tellChat({ here });
     if (!here) return;
     if (remembers(OPEN) && window.matchMedia("(min-width: 768px)").matches) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- what the tab remembers isn't known until it's in the browser
@@ -98,16 +108,25 @@ export function Chat({
     }
     const stopListening = onOpenChat(show);
     return () => {
-      setChatIsHere(false);
+      tellChat({ here: false });
       stopListening();
     };
   }, [here, show]);
 
-  // It moves when the page opens and once more past halfway down, then never again.
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
+    tellChat({ open });
+    return () => tellChat({ open: false });
+  }, [open]);
+
+  // It moves when the page opens (it comes that way from the server, or it would
+  // be seen whole first) and once more past halfway down, then never again.
+  React.useLayoutEffect(() => {
     const el = button.current;
-    if (!here || !el || remembers(SEEN)) return;
-    el.dataset.play = "";
+    if (!here || !el || box) return;
+    if (remembers(SEEN)) {
+      delete el.dataset.play;
+      return;
+    }
     function onScroll() {
       const room = document.documentElement.scrollHeight - window.innerHeight;
       if (room < window.innerHeight / 2 || window.scrollY < room / 2) return;
@@ -120,19 +139,29 @@ export function Chat({
     }
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [here]);
+  }, [here, box]);
 
-  const buttonBox = React.useCallback(() => button.current?.getBoundingClientRect(), []);
+  /** What the window opens out of and folds back into: the box while it can be seen, or the button. */
+  const home = React.useCallback(() => {
+    const el = button.current;
+    if (!el) return;
+    return box && el.dataset.docked === undefined ? { of: "box" as const, el: box } : { of: "button" as const, el };
+  }, [box]);
   const close = React.useCallback(() => {
     setOpen(false);
     remember(OPEN, false);
   }, []);
 
-  // Closed, however that happened: back to the button, once it can be seen again.
+  // Closed, however that happened: back to where it came from, once that can be seen again.
   React.useEffect(() => {
-    const el = button.current;
-    if (open) return () => el?.focus({ preventScroll: true });
-  }, [open]);
+    if (!open) return;
+    return () => {
+      const to = home();
+      // On a phone the keyboard would come up with the box's line.
+      const line = to?.of === "box" && window.matchMedia("(pointer: fine)").matches ? to.el.querySelector("input") : null;
+      requestAnimationFrame(() => (line ?? to?.el)?.focus({ preventScroll: true }));
+    };
+  }, [open, home]);
 
   if (!here) return null;
   return (
@@ -147,6 +176,7 @@ export function Chat({
           onClick={() => show()}
           onPointerEnter={() => void loadWindow()}
           data-chat-button=""
+          data-play=""
           // Hidden, not gone, while the window is up: the window opens from
           // where it is and folds back into it.
           className={cn("chat-button pointer-events-auto absolute right-5 bottom-1 md:right-6 md:bottom-4", open && "invisible")}
@@ -155,12 +185,13 @@ export function Chat({
           <span>ask glyn.dev</span>
         </button>
       </div>
+      {box ? <Dock box={box} button={button} open={open} /> : null}
       {loaded ? (
         <ChatWindow
           open={open}
           instant={restored}
           question={question}
-          buttonBox={buttonBox}
+          home={home}
           model={model}
           maxLength={maxLength}
           protect={protect}

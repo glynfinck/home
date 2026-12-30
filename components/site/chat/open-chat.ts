@@ -1,16 +1,18 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * How the rest of the site reaches the chat: ⌘K asks whether it is on this
- * page for this visitor, and opens it, with a question if there is one.
+ * How the rest of the site reaches the chat: ⌘K and the home page's box ask
+ * whether it is on this page for this visitor, and open it, with a question
+ * if there is one.
  */
 const EVENT = "open-chat";
 
-let here = false;
+/** `box` is the home page's box, while it is on the page. The chat opens out of it and folds back into it. */
+const state = { here: false, open: false, box: null as HTMLElement | null };
 const listeners = new Set<() => void>();
 
-export function setChatIsHere(value: boolean) {
-  here = value;
+export function tellChat(change: Partial<typeof state>) {
+  Object.assign(state, change);
   listeners.forEach((tell) => tell());
 }
 
@@ -19,7 +21,25 @@ const subscribe = (tell: () => void) => {
   return () => void listeners.delete(tell);
 };
 
-export const useChatIsHere = () => useSyncExternalStore(subscribe, () => here, () => false);
+export const useChatIsHere = () => useSyncExternalStore(subscribe, () => state.here, () => false);
+export const useChatIsOpen = () => useSyncExternalStore(subscribe, () => state.open, () => false);
+export const useAskBox = () => useSyncExternalStore(subscribe, () => state.box, () => null);
+
+/** Where the tab keeps its conversation (use-chat.ts). */
+export const SAVED = "glyn-chat";
+
+const hasTurns = () => {
+  try {
+    return (sessionStorage.getItem(SAVED) ?? "").includes('"turns":[{');
+  } catch {
+    return false;
+  }
+};
+/** Whether this tab has a conversation to go back to. Looked at again as the window opens and closes. */
+export const useHasTalked = () => useSyncExternalStore(subscribe, hasTurns, () => false);
+
+/** The window and all it needs load when someone first opens it, or is about to. */
+export const loadWindow = () => import("@/components/site/chat/chat-window").then((m) => m.ChatWindow);
 
 export const openChat = (question?: string) =>
   window.dispatchEvent(new CustomEvent(EVENT, { detail: question?.trim() || undefined }));

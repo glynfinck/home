@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, FileDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { AskBox, WithoutChat } from "@/components/site/chat/ask-box";
 import { PostLog } from "@/components/site/post-log";
 import { OuPath } from "@/components/site/ou-path";
 import { ProjectCard } from "@/components/site/project-card";
@@ -16,12 +17,12 @@ import {
 import { getFeaturedProjects } from "@/lib/data/projects";
 import { getPublishedPosts } from "@/lib/data/posts";
 import { getPublishedPapers } from "@/lib/data/research";
-import { getProfileSettings, getSocialLinks } from "@/lib/data/settings";
+import { getChatSettings, getProfileSettings, getSocialLinks } from "@/lib/data/settings";
 import { getTagIconMap } from "@/lib/data/tag-kinds";
 import { cn } from "@/lib/utils";
 
 export default async function HomePage() {
-  const [profile, socialLinks, projects, posts, papers, tagIcons] =
+  const [profile, socialLinks, projects, posts, papers, tagIcons, chat] =
     await Promise.all([
       getProfileSettings(),
       getSocialLinks(),
@@ -29,17 +30,27 @@ export default async function HomePage() {
       getPublishedPosts(),
       getPublishedPapers(),
       getTagIconMap(),
+      getChatSettings(),
     ]);
 
   const github = socialLinks.find((l) => l.icon === "github");
   const linkedin = socialLinks.find((l) => l.icon === "linkedin");
   const x = socialLinks.find((l) => l.icon === "x" || l.icon === "twitter");
 
+  // Beside the copy from lg, faded in from the left so it never sits under the
+  // text; below the copy on narrower screens, where there is no room beside it.
+  const graph = (
+    <OuPath className="mt-12 lg:absolute lg:inset-y-24 lg:right-6 lg:left-[56%] lg:mt-0 lg:[mask-image:linear-gradient(to_right,transparent,#000_35%,#000_94%,transparent)]" />
+  );
+
   return (
     <>
       {/* Hero */}
       <section className="relative overflow-hidden border-b border-border/60">
-        <div className="relative mx-auto w-full max-w-5xl px-6 py-24 sm:py-32">
+        {/* With the chat's box the hero is two columns from lg: the box takes the
+            graph's place beside the copy, and on narrower screens it comes
+            before the buttons, so a phone has it on the first screen. */}
+        <div className="relative mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] px-6 py-24 has-[[data-ask-box]]:max-lg:py-14 sm:py-32 lg:has-[[data-ask-box]]:grid-cols-[minmax(0,1fr)_27rem] lg:has-[[data-ask-box]]:gap-x-12">
           <div className="relative z-10 lg:max-w-xl">
             <p className="font-mono text-sm text-brand">
               <TypedText text="~/glyn.dev" caret="blink" delayMs={250} />
@@ -52,45 +63,49 @@ export default async function HomePage() {
                 {profile.bio}
               </p>
             ) : null}
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Button asChild>
-                <Link href="/projects">
-                  View projects <ArrowRight className="size-4" />
-                </Link>
+          </div>
+          {chat.open === "off" ? null : (
+            <AskBox
+              open={chat.open}
+              maxLength={chat.question_length}
+              className="z-10 mt-9 w-full max-w-xl lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-center"
+            />
+          )}
+          <div className="relative z-10 mt-8 flex flex-wrap items-center gap-3 self-start">
+            <Button asChild>
+              <Link href="/projects">
+                View projects <ArrowRight className="size-4" />
+              </Link>
+            </Button>
+            {profile.resume_url ? (
+              <Button asChild variant="outline">
+                {/* `/api/resume` logs the click, then redirects to the PDF.
+                  Keep `referrerPolicy` default so the route can record
+                  which page the download started from. */}
+                <a href="/api/resume" target="_blank" rel="noopener">
+                  <FileDown className="size-4" /> Resume
+                </a>
               </Button>
-              {profile.resume_url ? (
-                <Button asChild variant="outline">
-                  {/* `/api/resume` logs the click, then redirects to the PDF.
-                    Keep `referrerPolicy` default so the route can record
-                    which page the download started from. */}
-                  <a href="/api/resume" target="_blank" rel="noopener">
-                    <FileDown className="size-4" /> Resume
-                  </a>
-                </Button>
+            ) : null}
+            <div className="ml-1 flex items-center gap-1">
+              {github ? (
+                <SocialIconLink href={github.url} label="GitHub">
+                  <GitHubIcon className="size-4" />
+                </SocialIconLink>
               ) : null}
-              <div className="ml-1 flex items-center gap-1">
-                {github ? (
-                  <SocialIconLink href={github.url} label="GitHub">
-                    <GitHubIcon className="size-4" />
-                  </SocialIconLink>
-                ) : null}
-                {linkedin ? (
-                  <SocialIconLink href={linkedin.url} label="LinkedIn">
-                    <LinkedInIcon className="size-4" />
-                  </SocialIconLink>
-                ) : null}
-                {x ? (
-                  <SocialIconLink href={x.url} label="X">
-                    <XIcon className="size-4" />
-                  </SocialIconLink>
-                ) : null}
-              </div>
+              {linkedin ? (
+                <SocialIconLink href={linkedin.url} label="LinkedIn">
+                  <LinkedInIcon className="size-4" />
+                </SocialIconLink>
+              ) : null}
+              {x ? (
+                <SocialIconLink href={x.url} label="X">
+                  <XIcon className="size-4" />
+                </SocialIconLink>
+              ) : null}
             </div>
           </div>
-          {/* Beside the copy from lg, faded in from the left so it never sits
-              under the text; below the copy on narrower screens, where there
-              is no room beside it. */}
-          <OuPath className="mt-12 lg:absolute lg:inset-y-24 lg:right-6 lg:left-[56%] lg:mt-0 lg:[mask-image:linear-gradient(to_right,transparent,#000_35%,#000_94%,transparent)]" />
+          {chat.open === "off" ? graph : chat.open === "me" ? <WithoutChat>{graph}</WithoutChat> : null}
         </div>
       </section>
 

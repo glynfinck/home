@@ -20,6 +20,13 @@ export const FIRST_QUESTIONS = [
   "what can I check for myself?",
 ];
 
+/** In the box on the home page, where someone may know nothing about me yet. */
+export const BOX_QUESTIONS = [
+  "how do you work with AI agents?",
+  "what have you built with kdb+?",
+  "what went wrong with pairs trading?",
+];
+
 const card = (of: Extract<Line, { kind: "card" }>["card"]): Line[] => [{ kind: "card", card: of }];
 
 /**
