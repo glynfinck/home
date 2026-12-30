@@ -32,6 +32,31 @@ test("a question is answered with a card, and following it closes the window", a
   await expect(page.getByRole("region", { name: "projects/recycling-robot" })).toBeVisible();
 });
 
+test("one spinner turns while an answer is on its way", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/chat", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const chat = await open(page);
+  await chat.getByLabel("Your question").fill("what did you do with robotics");
+  await chat.getByRole("button", { name: "Send" }).tap();
+
+  // Its four characters sit side by side and one shows. On two lines it looks like two spinners.
+  const spinner = chat.getByRole("status").locator(".chat-spin");
+  await expect(spinner).toHaveCount(1);
+  const lines = await spinner.evaluate((el) => {
+    const text = document.createRange();
+    text.selectNodeContents(el.firstElementChild!);
+    return new Set([...text.getClientRects()].map((r) => Math.round(r.top))).size;
+  });
+  expect(lines).toBe(1);
+
+  answer();
+  await expect(spinner).toHaveCount(0);
+});
+
 test("it fills the screen, and the page behind it is out of reach", async ({ page }) => {
   const chat = await open(page);
   const { width, height } = page.viewportSize()!;
