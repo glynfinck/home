@@ -193,12 +193,12 @@ of an opened file, taken from the file and not from the model.
 
 | Check | Where | Default |
 | --- | --- | --- |
-| Requests a minute from one address | Vercel Firewall rule on `/api/chat` | 10 |
 | Size of the request, and it comes from this site | `app/api/chat/route.ts` | 10 kB |
 | Whether the chat is open | settings | only the admin |
 | Length of the question | settings | 500 characters |
 | Captcha nobody sees, on every question | Vercel BotID, `looksLikeABot` | on, in production |
 | Questions in one conversation, from one visitor a day, from everyone a day | `ask_chat` in Postgres | 15, 20, 100 |
+| Questions a minute from one visitor | `ask_chat` in Postgres | 10 |
 | Dollars a day, and in 30 days | `ask_chat` in Postgres | 2, 20 |
 
 One answer gets 5 lookups, 60,000 tokens to read and 2,000 to write. Its most

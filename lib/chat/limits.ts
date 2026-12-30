@@ -21,6 +21,7 @@ export type Refusal =
   | "closed"
   | "bot"
   | "conversation"
+  | "busy"
   | "asker"
   | "day"
   | "month"
@@ -104,9 +105,12 @@ export const MAX_WRITTEN = 2_000;
 export const worstCost = (model: ChatModel) =>
   costOf(model, { read: 0, cacheRead: 0, cacheWrite: MAX_READ, written: MAX_WRITTEN * 2 });
 
+/** Questions one visitor may ask in a minute. Nobody reads the answers faster than that. */
+const PER_MINUTE = 10;
+
 export type Taken = { id: string } | { refused: Refusal };
 
-/** Counts the question against every daily, monthly and conversation limit, all at once. */
+/** Counts the question against every limit there is, all at once. */
 export async function takeQuestion(
   asked: { conversation: string; asker: string; page: string; question: string },
   settings: ChatSettings,
@@ -126,6 +130,7 @@ export async function takeQuestion(
       p_per_day: settings.per_day,
       p_day_spend: settings.day_spend,
       p_month_spend: settings.month_spend,
+      p_per_minute: PER_MINUTE,
     })
     .single();
   if (error) throw error;
