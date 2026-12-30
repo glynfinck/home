@@ -47,6 +47,9 @@ jobs:
 
       - name: Start local Supabase
         run: |
+          # The runner hands out 54320 to 54329 for outgoing connections too, and
+          # one of those can be holding a port Supabase needs.
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
           supabase start
           supabase db reset   # deterministic: re-applies migrations + seed
 
