@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * The chat's place on the home page: some questions to pick and a line to
- * write one in. Sending it opens the window out of the box. Once the box has
- * scrolled away its green square is the button in the corner (see dock.tsx).
+ * write one in. Sending it opens the window out of the box. As the box
+ * scrolls away its green square turns into the button in the corner (see dock.ts).
  */
 export function AskBox({
   open: openTo,
