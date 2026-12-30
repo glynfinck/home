@@ -1,4 +1,4 @@
-import { useCallback, useRef, type Ref } from "react";
+import { useCallback, useEffect, useRef, type Ref, type RefObject } from "react";
 
 /**
  * Lets lists inside a Radix modal (Dialog, Sheet, Select) scroll by touch on
@@ -49,8 +49,47 @@ export function useTouchScrollUnderLock<T extends HTMLElement>(
   );
 }
 
+/**
+ * Keeps a finger from moving anything but the lists inside `panel`, while
+ * `active`. For a panel that covers the screen without a Radix lock.
+ *
+ * `overflow: hidden` holds the page still, but with the keyboard up iOS can
+ * also slide the visible part of the page about, and everything fixed goes
+ * with it. It does so for any drag that has nothing left to scroll. So a drag
+ * that isn't over a list is cancelled, and a list at either end is moved one
+ * pixel off it as the finger lands, which leaves it something to scroll.
+ *
+ * Two fingers, and any drag once zoomed in, are left alone.
+ */
+export function useTouchesStayInside(panel: RefObject<HTMLElement | null>, active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+
+    function onTouchStart(event: TouchEvent) {
+      const list = panel.current && scrollerWithin(event.target, panel.current);
+      if (!list) return;
+      const end = list.scrollHeight - list.clientHeight;
+      if (list.scrollTop <= 0) list.scrollTop = 1;
+      else if (list.scrollTop >= end) list.scrollTop = end - 1;
+    }
+    function onTouchMove(event: TouchEvent) {
+      if (event.touches?.length > 1 || (window.visualViewport?.scale ?? 1) > 1.01) return;
+      if (panel.current && scrollerWithin(event.target, panel.current)) return;
+      if (event.cancelable) event.preventDefault();
+    }
+
+    document.addEventListener("touchstart", onTouchStart, { passive: true });
+    document.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      document.removeEventListener("touchstart", onTouchStart);
+      document.removeEventListener("touchmove", onTouchMove);
+    };
+  }, [panel, active]);
+}
+
 /** The nearest element from `target` up to `root` that can scroll vertically. */
 function scrollerWithin(target: EventTarget | null, root: Element) {
+  if (!(target instanceof Node) || !root.contains(target)) return null;
   for (
     let element = target instanceof Element ? target : null;
     element;
