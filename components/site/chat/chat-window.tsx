@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { findPage, findRecord, recordId, technologies, type Catalogue } from "@/lib/chat/catalogue";
 import { COMMANDS, FIRST_QUESTIONS } from "@/lib/chat/commands";
 import { openedIn, type Line, type Turn } from "@/lib/chat/transcript";
+import { useTouchesStayInside } from "@/lib/touch-scroll";
 import { useSitePathname } from "@/lib/use-site-pathname";
 import { cn } from "@/lib/utils";
 import { useVisualViewportVars } from "@/lib/visual-viewport";
@@ -81,6 +82,7 @@ export function ChatWindow({
   const following = React.useRef(true);
 
   useVisualViewportVars(open && small);
+  useTouchesStayInside(panel, open && covers);
 
   /** To the end of the conversation, or the last question if what follows it is taller than the window. */
   const follow = React.useCallback(() => {

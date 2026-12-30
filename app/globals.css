@@ -1013,6 +1013,8 @@
       height: var(--vv-height, 100dvh);
       border-width: 0;
       border-radius: 0;
+      /* An iPhone's keyboard is see-through, and the window ends above it. This covers the page around it. */
+      box-shadow: 0 0 0 100vmax var(--background);
       transition: none;
     }
   }

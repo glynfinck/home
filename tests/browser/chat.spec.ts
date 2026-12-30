@@ -74,6 +74,56 @@ test("it fills the screen, and the page behind it is out of reach", async ({ pag
   await expect.poll(reachable).toBe(true);
 });
 
+test("with the keyboard up, the page behind neither moves nor shows", async ({ page }) => {
+  const chat = await open(page);
+  // WebKit has no Touch constructor, so a plain event stands in for a finger. Whether it is cancelled is what counts.
+  const drag = (name: string) =>
+    page.evaluate((name) => {
+      const log = document.querySelector<HTMLElement>('[role="log"]')!;
+      const on = { log, prompt: document.querySelector('[aria-label="Your question"]')!, page: document.body }[name]!;
+      on.dispatchEvent(new Event("touchstart", { bubbles: true, cancelable: true }));
+      const move = new Event("touchmove", { bubbles: true, cancelable: true });
+      on.dispatchEvent(move);
+      return { stopped: move.defaultPrevented, top: log.scrollTop, end: log.scrollHeight - log.clientHeight };
+    }, name);
+
+  // Nothing to scroll yet.
+  expect((await drag("log")).end).toBe(0);
+  expect((await drag("log")).stopped).toBe(true);
+
+  // Room for a few lines, as above a keyboard. The page is not to be seen below it.
+  await page.evaluate(() => document.documentElement.style.setProperty("--vv-height", "300px"));
+  const { width, height } = page.viewportSize()!;
+  const below = () => page.screenshot({ clip: { x: 0, y: 300, width, height: height - 300 } });
+  const covered = await below();
+  await page.evaluate(() => {
+    for (const el of document.body.children) {
+      if (el instanceof HTMLElement && el.inert) el.style.visibility = "hidden";
+    }
+  });
+  expect(covered.equals(await below())).toBe(true);
+
+  // The conversation scrolls, and from either end there is always something to scroll.
+  const first = await drag("log");
+  expect(first.end).toBeGreaterThan(2);
+  expect(first).toMatchObject({ stopped: false, top: 1 });
+  await chat.getByRole("log").evaluate((el) => (el.scrollTop = el.scrollHeight));
+  const last = await drag("log");
+  expect(last.stopped).toBe(false);
+  expect(last.top).toBeLessThan(last.end);
+  expect((await drag("prompt")).stopped).toBe(true);
+  expect((await drag("page")).stopped).toBe(true);
+
+  await chat.getByRole("button", { name: "Close" }).tap();
+  await expect(chat).toHaveCount(0);
+  const after = await page.evaluate(() => {
+    const move = new Event("touchmove", { bubbles: true, cancelable: true });
+    document.body.dispatchEvent(move);
+    return move.defaultPrevented;
+  });
+  expect(after).toBe(false);
+});
+
 test("commands work without the AI", async ({ page }) => {
   let asked = 0;
   await page.route("**/api/chat", (route) => {
