@@ -162,6 +162,8 @@ test("the keyboard moves the prompt line up and down, and never the window", asy
   await keyboard(300);
   await expect.poll(foot).toBe(height - 300);
   expect(await chat.boundingBox()).toEqual(whole);
+  // The cursor is hidden on the way, and back once there.
+  await expect.poll(() => input.evaluate((el) => el.style.caretColor)).toBe("");
   // All of the conversation can still be scrolled to.
   const clear = await log.evaluate((el) => {
     el.scrollTop = el.scrollHeight;

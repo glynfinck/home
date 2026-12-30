@@ -90,6 +90,8 @@ export function useAboveKeyboard(
       const said = list!.scrollHeight - room!.offsetHeight;
       keys = to;
       box!.style.setProperty("--keys", `${to}px`);
+      // iOS draws the cursor itself, and leaves it behind while the line moves.
+      field!.style.caretColor = "transparent";
       room!.style.height = `${Math.max(to, from)}px`;
 
       // Up only as far as the last line needs, down as far as there is to go.
@@ -102,8 +104,12 @@ export function useAboveKeyboard(
         const done = Math.abs(now - to) < 0.5;
         const part = done || from === to ? 1 : (now - from) / (to - from);
         if (goal !== top && !taken) list!.scrollTop = top + (goal - top) * part;
-        if (done) room!.style.height = `${to}px`;
-        else frame = requestAnimationFrame(step);
+        if (!done) {
+          frame = requestAnimationFrame(step);
+          return;
+        }
+        room!.style.height = `${to}px`;
+        field!.style.caretColor = "";
       };
       step();
     }
@@ -182,6 +188,7 @@ export function useAboveKeyboard(
       box.style.removeProperty("--keys");
       box.style.removeProperty("--slid");
       room.style.height = "";
+      field.style.caretColor = "";
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refs
   }, [active]);
