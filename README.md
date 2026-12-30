@@ -179,6 +179,8 @@ of an opened file, taken from the file and not from the model.
   One that is made private or deleted goes at the next check.
 - Lists leave out lockfiles, generated and vendored files, anything that isn't
   text, and names that look like secrets.
+- Phone numbers, keys and passwords in a README or a file are hidden before the
+  AI reads them, and on the card that shows the lines (`lib/chat/hide.ts`).
 - That is 60 requests an hour: one for each account and one for each
   repository that changed. When they run out, the next check goes on from
   there, and `/admin/settings?tab=chat` says so.

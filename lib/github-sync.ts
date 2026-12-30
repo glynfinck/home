@@ -93,7 +93,7 @@ const NAMED = /(?:^|\/)(?:dockerfile|makefile|cmakelists\.txt|procfile|gemfile|r
 const MADE =
   /(?:^|\/)(?:node_modules|bower_components|vendor|third_party|dist|build|out|target|coverage|__pycache__|site-packages|venv|\.venv|\.next|\.git|\.idea|\.vscode|pods)\/|\.min\.|\.(?:bundle|generated|pb)\.|(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|composer\.lock|npm-shrinkwrap\.json)$/i;
 /** Shouldn't be in a public repository. The chat won't be what points one out. */
-const SECRET = /(?:^|\/)(?:\.env[^/]*|\.npmrc|\.netrc|\.htpasswd|id_[a-z0-9]+|[^/]*(?:credential|secret|password|private[-_]?key|service[-_]?account)[^/]*\.(?:json|ya?ml|txt|ini|cfg|toml|xml))$/i;
+const SECRET = /(?:^|\/)(?:\.env[^/]*|\.npmrc|\.netrc|\.htpasswd|id_[a-z0-9]+|secrets?(?:[_.-][^/]*)?\.[a-z0-9]+|[^/]*(?:credential|secret|password|private[-_]?key|service[-_]?account)[^/]*\.(?:json|ya?ml|txt|ini|cfg|toml|xml))$/i;
 
 const MAX_SIZE = 200_000;
 /** Data, more often than not. */

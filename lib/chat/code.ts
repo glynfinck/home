@@ -1,5 +1,6 @@
 import "server-only";
 
+import { hidePrivate } from "@/lib/chat/hide";
 import type { Source } from "@/lib/chat/library";
 import { plainText } from "@/lib/chat/plain";
 import { getPublicRepos, getRepoFiles, openRepoFile, type PublicRepo } from "@/lib/data/github";
@@ -25,17 +26,18 @@ const MAX_README = 8_000;
 const month = (at: string) => new Date(at).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
 export function repoSource(repo: PublicRepo): Source {
-  const readme = plainText(repo.readme);
+  const readme = hidePrivate(plainText(repo.readme));
+  const description = hidePrivate(repo.description);
   return {
     id: repoId(repo.full_name),
     kind: "repo",
     title: repo.full_name,
-    line: repo.description || (repo.archived ? "An old repository" : "A repository"),
+    line: description || (repo.archived ? "An old repository" : "A repository"),
     stack: repo.language ? [repo.language] : [],
     words: repo.topics,
     text: [
       `${repo.full_name}, a public repository on GitHub`,
-      repo.description,
+      description,
       `Started ${month(repo.created_at)}, last changed ${month(repo.pushed_at)}${repo.archived ? ", archived since" : ""}`,
       repo.layout && `In it: ${repo.layout}`,
       readme ? `\nIts README:\n${readme.length > MAX_README ? `${readme.slice(0, MAX_README).trimEnd()}\n[The rest is on GitHub.]` : readme}` : "It has no README.",
@@ -53,6 +55,6 @@ export const repoCode: Code = {
   open: async (id, path) => {
     const repo = (await getPublicRepos()).find((r) => repoId(r.full_name) === id);
     const text = repo && (await openRepoFile(repo, path));
-    return typeof text === "string" ? { text, href: blobUrl(repo!.full_name, repo!.commit_sha, path) } : null;
+    return typeof text === "string" ? { text: hidePrivate(text), href: blobUrl(repo!.full_name, repo!.commit_sha, path) } : null;
   },
 };
