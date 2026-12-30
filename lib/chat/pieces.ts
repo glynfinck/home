@@ -29,6 +29,33 @@ const SENTENCE = /[\s\S]*?[.!?]["')\]]*\s+/y;
 export const idsNamed = (answer: string): string[] =>
   answer.split("\n").flatMap((line) => line.match(PIECE)?.[2].split(/[\s,]+/).filter(Boolean) ?? []);
 
+/**
+ * A kept answer as someone would read it: its words, with the set reply where
+ * it said `::unknown`, and the names of the cards it showed.
+ */
+export function readBack(answer: string): ({ text: string } | { card: string })[] {
+  const parts: ({ text: string } | { card: string })[] = [];
+  for (const line of answer.split("\n")) {
+    const [, kind, rest] = line.match(PIECE) ?? [];
+    if (!kind) {
+      const last = parts.at(-1);
+      if (last && "text" in last) last.text += `\n${line}`;
+      else parts.push({ text: line });
+    } else if (kind.toLowerCase() === "unknown") parts.push({ text: unsure(missing(rest)) });
+    // `::next` is what it offered to ask next, not part of the answer.
+    else if (kind.toLowerCase() !== "next") parts.push({ card: rest.trim() || kind.toLowerCase() });
+  }
+  return parts
+    .map((part) => ("text" in part ? { text: part.text.replaceAll("**", "").replace(/\n{3,}/g, "\n\n").trim() } : part))
+    .filter((part) => !("text" in part) || part.text);
+}
+
+/** What `::unknown` says is missing, when it fits in the set reply. */
+const missing = (about: string): string | undefined => {
+  const words = about.trim().replace(/[.!?\s]+$/, "");
+  return words && words.length <= MAX_UNKNOWN ? words : undefined;
+};
+
 export class AnswerReader {
   private line = "";
   private passed = 0;
@@ -97,8 +124,7 @@ export class AnswerReader {
   private unknown(about: string): ChatEvent[] {
     if (this.unsure) return [];
     this.unsure = this.spoke = true;
-    const words = about.replace(/[.!?\s]+$/, "");
-    const text: ChatEvent = { type: "text", text: unsure(words && words.length <= MAX_UNKNOWN ? words : undefined) };
+    const text: ChatEvent = { type: "text", text: unsure(missing(about)) };
     const card = this.reach();
     return card ? [text, { type: "card", card }] : [text];
   }

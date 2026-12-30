@@ -56,6 +56,8 @@ const redirectsToHome = (res: Response) => {
 // matrix over all of them proves the guard is applied uniformly.
 const ADMIN_PAGES = [
   "/admin",
+  "/admin/analytics",
+  "/admin/analytics/questions",
   "/admin/charts",
   "/admin/charts/new",
   "/admin/comments",

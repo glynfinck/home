@@ -15,6 +15,7 @@ import {
   saysItIsAScript,
   takeQuestion,
   turnAway,
+  whereFrom,
   type Refusal,
 } from "@/lib/chat/limits";
 import { chatModel } from "@/lib/chat/model";
@@ -72,6 +73,7 @@ export async function POST(request: Request) {
 
     const taken = await takeQuestion(
       { conversation, asker: askerId(clientIp(request.headers)), page, question },
+      whereFrom(request.headers, mine),
       settings,
       mine,
     );

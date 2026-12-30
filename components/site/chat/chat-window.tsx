@@ -499,7 +499,7 @@ function Welcome({ where }: { where: string }) {
     <Boxed label="glyn.dev/ask" brand className="space-y-2.5">
       <p>
         <strong className="font-medium text-foreground">Ask me about my work.</strong>{" "}
-        {"This is an AI that answers as me, Glyn, from what I've published here. It can get things wrong."}
+        {"This is an AI that answers as me, Glyn, from what I've published here. It can get things wrong. Questions are saved, so I can see what people ask."}
       </p>
       <Facts
         rows={[

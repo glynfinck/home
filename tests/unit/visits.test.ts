@@ -6,8 +6,10 @@ import {
   deviceOf,
   externalReferrer,
   isBot,
+  isOwnBrowser,
   sharePreviewHtml,
   visitorId,
+  visitorOf,
 } from "@/lib/visits";
 
 const SAFARI =
@@ -42,6 +44,23 @@ describe("visit tracking", () => {
     expect(visitorId("1.2.3.4", CHROME, next)).not.toBe(id);
     expect(visitorId("1.2.3.5", CHROME, day)).not.toBe(id);
     expect(id).not.toContain("1.2.3.4");
+  });
+
+  it("keeps the same few things about a visitor everywhere, and nothing when they ask not to be tracked", () => {
+    const headers = { "user-agent": SAFARI, "x-forwarded-for": "1.2.3.4", "x-vercel-ip-country": "GB" };
+    expect(visitorOf(new Headers(headers))).toEqual({
+      visitor: visitorId("1.2.3.4", SAFARI),
+      country: "GB",
+      device: "mobile",
+    });
+    expect(visitorOf(new Headers({ ...headers, dnt: "1" }))).toBeNull();
+  });
+
+  it("knows Glyn's own browser by its cookie", () => {
+    const own = (cookie: string) => isOwnBrowser(new Headers({ cookie }));
+    expect(own("theme=dark; gf_self=1")).toBe(true);
+    expect(own("not_gf_self=1")).toBe(false);
+    expect(isOwnBrowser(new Headers())).toBe(false);
   });
 
   it("counts public pages only", () => {

@@ -8,7 +8,7 @@ import type { Usage } from "@/lib/chat/answer";
 import { CAPTCHA } from "@/lib/chat/captcha";
 import { CHAT_MODELS, readChatSettings, type ChatModel, type ChatSettings } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isBot } from "@/lib/visits";
+import { isBot, isOwnBrowser, visitorOf } from "@/lib/visits";
 
 /**
  * What stands between a visitor and the bill. The route (app/api/chat) runs
@@ -120,9 +120,28 @@ const PER_MINUTE = 10;
 
 export type Taken = { id: string } | { refused: Refusal };
 
-/** Counts the question against every limit there is, all at once. */
+/**
+ * Where a question comes from, as the visit counts keep it. The site or share
+ * link that brought them is looked up from their page views (ask_chat).
+ */
+export function whereFrom(headers: Headers, mine: boolean) {
+  const who = visitorOf(headers);
+  return {
+    p_visitor: who?.visitor,
+    p_country: who?.country ?? undefined,
+    p_device: who?.device,
+    // The cookie is only good for this: anyone could set it.
+    p_mine: mine || isOwnBrowser(headers),
+  };
+}
+
+/**
+ * Counts the question against every limit there is, all at once, and writes it
+ * down with where it came from.
+ */
 export async function takeQuestion(
   asked: { conversation: string; asker: string; page: string; question: string },
+  from: ReturnType<typeof whereFrom>,
   settings: ChatSettings,
   mine: boolean,
 ): Promise<Taken> {
@@ -141,6 +160,7 @@ export async function takeQuestion(
       p_day_spend: settings.day_spend,
       p_month_spend: settings.month_spend,
       p_per_minute: PER_MINUTE,
+      ...from,
     })
     .single();
   if (error) throw error;

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { SELF_COOKIE, isBot } from "@/lib/visits";
+import { isBot, isOwnBrowser } from "@/lib/visits";
 
 export type DownloadFlag = "agent" | "referrer" | "self";
 
@@ -10,16 +10,10 @@ export type DownloadFlag = "agent" | "referrer" | "self";
  * Flagged downloads are still served; they just aren't counted.
  */
 export function downloadFlag(headers: Headers): DownloadFlag | undefined {
-  if (hasSelfCookie(headers)) return "self";
+  if (isOwnBrowser(headers)) return "self";
   if (isBot(headers.get("user-agent"))) return "agent";
   if (forgedReferrer(headers.get("referer"))) return "referrer";
   return undefined;
-}
-
-function hasSelfCookie(headers: Headers) {
-  return (headers.get("cookie") ?? "")
-    .split(";")
-    .some((c) => c.trim().startsWith(`${SELF_COOKIE}=`));
 }
 
 /**

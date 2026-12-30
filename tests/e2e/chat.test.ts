@@ -79,6 +79,32 @@ describe("an ordinary question", () => {
     expect(JSON.stringify(row)).not.toMatch(/198\.51|Safari/);
   });
 
+  it("is kept with the site the visitor came from, like their page views", async () => {
+    const [address, country] = [freshAddress(), { "X-Vercel-Ip-Country": "CA" }];
+    const visit = (path: string, referrer: string) =>
+      fetch("http://localhost:3000/api/visit", {
+        method: "POST",
+        headers: { "User-Agent": SAFARI, "X-Forwarded-For": address, ...country },
+        body: JSON.stringify({ path, referrer, ref: null }),
+      });
+    await visit("/", "https://news.ycombinator.com/item?id=1");
+    // A page view is written down after it is answered.
+    const views = async () =>
+      (await db.from("page_views").select("id, visitor").eq("referrer", "news.ycombinator.com").eq("country", "CA")).data!;
+    await expect.poll(async () => (await views()).length).toBeGreaterThan(0);
+    await (await ask({ page: "/experience" }, { address, headers: country })).text();
+    const [row] = await rows();
+    const seen = await views();
+    await db.from("page_views").delete().in("id", seen.map((v) => v.id));
+    expect(row).toMatchObject({ referrer: "news.ycombinator.com", ref_code: null, country: "CA", device: "mobile", mine: false });
+    expect(seen.map((v) => v.visitor)).toContain(row.visitor);
+  });
+
+  it("is kept without any of that for someone who asks not to be tracked", async () => {
+    await (await ask({}, { headers: { DNT: "1", "X-Vercel-Ip-Country": "CA" } })).text();
+    expect((await rows())[0]).toMatchObject({ visitor: null, referrer: null, country: null, device: null });
+  });
+
   it("keeps the conversation itself, and takes no notice of one it is sent", async () => {
     const conversation = randomUUID();
     await (await ask({ conversation })).text();
@@ -97,7 +123,8 @@ describe("turned away before the AI is asked", () => {
     const said = await Promise.all(all.map(async (r) => (r.ok ? (await r.text(), "answered") : (await refusal(r))[1])));
     expect(said.filter((s) => s === "answered")).toHaveLength(3);
     expect(said.filter((s) => s === "asker")).toHaveLength(17);
-    expect(await rows()).toHaveLength(3);
+    // The three, and the first three it refused.
+    expect((await rows()).map((r) => r.outcome).sort()).toEqual([...Array(3).fill("answered"), ...Array(3).fill("limit")]);
   });
 
   it("a visitor who asks faster than anyone could read", async () => {
@@ -125,7 +152,7 @@ describe("turned away before the AI is asked", () => {
     const all = await Promise.all(Array.from({ length: 20 }, () => ask()));
     await Promise.all(all.map((r) => r.text()));
     expect(all.filter((r) => r.ok)).toHaveLength(4);
-    expect(await rows()).toHaveLength(4);
+    expect((await rows()).filter((r) => r.outcome !== "limit")).toHaveLength(4);
   });
 
   it("anything once the day's money is spoken for", async () => {
@@ -228,6 +255,59 @@ describe("while it is open to the admin alone", () => {
     const mine = () => ask({}, { address: "203.0.113.50", headers: { cookie: admin } });
     for (let i = 0; i < 3; i++) expect((await events(await mine())).at(-1)).toEqual({ type: "end", outcome: "answered" });
     expect((await mine()).status).toBe(429);
+    // Kept apart from what visitors ask.
+    expect((await rows()).every((r) => r.mine)).toBe(true);
+  });
+});
+
+describe("the questions in the admin", () => {
+  const stamp = `${Date.now()}q`;
+  let id = "";
+  let admin = "";
+  beforeAll(async () => {
+    id = await createUser(`chat-questions-${stamp}@ci.test`, "Chat Questions");
+    await db.from("profiles").update({ is_admin: true }).eq("id", id);
+    admin = await sessionCookie(`chat-questions-${stamp}@ci.test`);
+  });
+  afterAll(async () => void (await db.auth.admin.deleteUser(id)));
+
+  const page = async (query: string) => {
+    const response = await fetch(`http://localhost:3000/admin/analytics/questions${query}`, { headers: { cookie: admin } });
+    expect(response.status).toBe(200);
+    // What was asked, without the marks the search puts in it.
+    return (await response.text()).replace(/<\/?mark[^>]*>|<!-- -->/g, "");
+  };
+
+  it("are found by their words, by where they came from and by how they ended", async () => {
+    const asked = (question: string, over: Record<string, unknown>) => ({
+      conversation_id: randomUUID(),
+      asker: randomUUID(),
+      question,
+      outcome: "answered",
+      model: "test",
+      cost: 0.01,
+      // Rows sent together need the same columns.
+      referrer: null,
+      mine: false,
+      ...over,
+    });
+    const { error } = await db.from("chat_questions").insert([
+      asked("Have you built a robot?", { answer: "One that sorts recycling.", referrer: "linkedin.com" }),
+      asked("What do you charge?", { answer: "::unknown what I charge", referrer: "google.com" }),
+      asked("Is this thing on?", { answer: "Yes.", mine: true }),
+    ]);
+    if (error) throw error;
+    const [robot, charge, own] = ["Have you built a robot?", "What do you charge?", "Is this thing on?"];
+    const seen = async (query: string) => {
+      const html = await page(query);
+      return [robot, charge, own].filter((q) => html.includes(q));
+    };
+    expect(await seen("")).toEqual([robot, charge]);
+    expect(await seen("?q=recycling")).toEqual([robot]);
+    expect(await seen("?from=google.com")).toEqual([charge]);
+    expect(await seen("?show=unsure")).toEqual([charge]);
+    expect(await seen("?show=mine")).toEqual([own]);
+    expect(await seen("?q=nothing-like-it")).toEqual([]);
   });
 });
 

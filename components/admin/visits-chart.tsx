@@ -1,4 +1,4 @@
-import type { VisitDay } from "@/lib/data/visits";
+import type { VisitDay } from "@/lib/visit-stats";
 
 /**
  * Daily visitors as bars, page views as a thin line over them. Plain SVG in
@@ -48,7 +48,8 @@ export function VisitsChart({ series }: { series: VisitDay[] }) {
             fill="var(--brand)"
             opacity={i === series.length - 1 ? 1 : 0.55}
             className="admin-grow"
-            style={{ "--i": i } as React.CSSProperties}
+            // The sweep takes as long for a year as for 30 days.
+            style={{ "--i": (i / series.length) * 30 } as React.CSSProperties}
           >
             <title>{`${d.date}: ${d.visitors} visitors, ${d.views} views`}</title>
           </rect>

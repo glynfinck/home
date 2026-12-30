@@ -78,21 +78,19 @@ export const ADMIN_PAGES = {
   },
 } satisfies Record<string, AdminPageInfo>;
 
-/** Analytics' date ranges; its command names the one being shown. */
-export const ANALYTICS_RANGES = [7, 30, 90] as const;
-export const DEFAULT_ANALYTICS_DAYS = 30;
-
-export function analyticsDays(requested: string | null | undefined): number {
-  const days = Number(requested);
-  return ANALYTICS_RANGES.includes(days as (typeof ANALYTICS_RANGES)[number])
-    ? days
-    : DEFAULT_ANALYTICS_DAYS;
-}
-
+/** The two halves of Analytics. Their commands name the range being shown. */
 export function analyticsPage(days: number): AdminPageInfo {
   return {
     command: `tail -f visits --days ${days}`,
     title: "Analytics",
     description: "Cookieless. Bots and your own browser are left out.",
+  };
+}
+
+export function questionsPage(days: number): AdminPageInfo {
+  return {
+    command: `tail -f questions --days ${days}`,
+    title: "Questions",
+    description: "What people asked the chat, what it said, and how they got there. Kept for a year.",
   };
 }

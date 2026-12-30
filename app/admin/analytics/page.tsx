@@ -1,275 +1,245 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
+import { AdminList } from "@/components/admin/admin-list";
 import { AnalyticsBodySkeleton } from "@/components/admin/admin-skeletons";
-import {
-  ANALYTICS_RANGES,
-  analyticsDays,
-  analyticsPage,
-} from "@/components/admin/admin-pages";
+import { analyticsPage } from "@/components/admin/admin-pages";
+import { AnalyticsToolbar } from "@/components/admin/analytics-toolbar";
+import { Kpi, KpiStrip, RankCard } from "@/components/admin/stats";
+import { ListPages, Source, Trail, whereabouts } from "@/components/admin/visit-parts";
 import { VisitsChart } from "@/components/admin/visits-chart";
 import { adminGetAnalytics } from "@/lib/data/admin";
-import {
-  adminGetVisits,
-  adminListShareLinks,
-  type Ranked,
-} from "@/lib/data/visits";
+import { adminGetTraffic } from "@/lib/data/visits";
+import { formatDateTime } from "@/lib/format";
+import { filterHref, narrows, readFilter, type NarrowedBy, type VisitFilter } from "@/lib/visit-filter";
+import { DEVICES, countryName, linkSource, rank, trailOf, type Visit } from "@/lib/visit-stats";
+
+const PATH = "/admin/analytics";
+
+/** Rows in each ranking. */
+const RANKED = 6;
 
 export default async function AnalyticsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ days?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const days = analyticsDays((await searchParams).days);
+  const filter = readFilter(await searchParams);
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <AdminPageHeader
-          {...analyticsPage(days)}
-        />
-        <Tabs value={String(days)}>
-          <TabsList aria-label="Date range">
-            {ANALYTICS_RANGES.map((range) => (
-              <TabsTrigger
-                key={range}
-                value={String(range)}
-                className="px-2.5 font-mono text-xs"
-                asChild
-              >
-                <Link href={`/admin/analytics?days=${range}`}>{range}d</Link>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
+      <AdminPageHeader {...analyticsPage(filter.days)} />
+      <AnalyticsToolbar part="visits" />
 
       {/* Switching the range keeps you on this route, so the route's
           loading.tsx does not show again. Keyed on the range, this boundary
           is a new one for each, so the header and tabs switch at once and
-          the numbers below fall back to their skeleton while they load. */}
-      <Suspense key={days} fallback={<AnalyticsBodySkeleton />}>
-        <AnalyticsBody days={days} />
+          the numbers below fall back to their skeleton while they load. A
+          search keeps what is there until the new numbers are in. */}
+      <Suspense key={filter.days} fallback={<AnalyticsBodySkeleton />}>
+        <AnalyticsBody filter={filter} />
       </Suspense>
     </div>
   );
 }
 
-async function AnalyticsBody({ days }: { days: number }) {
-  const [visits, downloads, links] = await Promise.all([
-    adminGetVisits(days),
-    adminGetAnalytics(days),
-    adminListShareLinks(),
-  ]);
-  const labels = new Map(links.map((l) => [l.code, l.label]));
+async function AnalyticsBody({ filter }: { filter: VisitFilter }) {
+  const [traffic, downloads] = await Promise.all([adminGetTraffic(filter), adminGetAnalytics(filter.days)]);
+  const { labels, questions } = traffic;
+  const narrowed = narrows(filter);
   const change =
-    visits.previousWeek > 0
-      ? Math.round(
-          ((visits.lastWeek - visits.previousWeek) / visits.previousWeek) * 100,
-        )
+    traffic.previousWeek > 0
+      ? Math.round(((traffic.lastWeek - traffic.previousWeek) / traffic.previousWeek) * 100)
       : null;
-  const totalDownloads =
-    downloads.recentPaperDownloads + downloads.recentResumeDownloads;
+  const totalDownloads = downloads.recentPaperDownloads + downloads.recentResumeDownloads;
+  const narrowTo = (name: NarrowedBy, wrap = (key: string) => key) => (key: string | null) =>
+    filterHref(PATH, filter, { [name]: key && wrap(key) });
+  const range = filter.days === 365 ? "1y" : `${filter.days}d`;
 
   return (
     <>
-      <section className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/70 bg-border/70 lg:grid-cols-4">
+      <KpiStrip>
         <Kpi
           i={0}
-          label="on site now"
-          value={visits.onSiteNow}
-          note="last 5 minutes"
-          live={visits.onSiteNow > 0}
-        />
-        <Kpi
-          i={1}
-          label="visitors today"
-          value={visits.today}
-          note="unique, UTC day"
-        />
-        <Kpi
-          i={2}
-          label="visitors 7d"
-          value={visits.lastWeek}
+          label={`visitors ${range}`}
+          value={traffic.visitors}
           note={
             change === null
-              ? "no week before to compare"
-              : `${change >= 0 ? "+" : ""}${change}% on the week before`
+              ? `${traffic.lastWeek} in the last 7 days`
+              : `${change >= 0 ? "+" : ""}${change}% this week on last`
           }
         />
         <Kpi
-          i={3}
-          label={`downloads ${days}d`}
-          value={totalDownloads}
-          note={`${downloads.recentPaperDownloads} papers · ${downloads.recentResumeDownloads} resume${downloads.botDownloads ? ` · ${downloads.botDownloads} bot${downloads.botDownloads === 1 ? "" : "s"} not counted` : ""}`}
+          i={1}
+          label="on site now"
+          value={traffic.onSiteNow}
+          note={`${traffic.today} today`}
+          live={traffic.onSiteNow > 0}
         />
-      </section>
+        <Kpi
+          i={2}
+          label={`questions ${range}`}
+          value={questions.asked}
+          note={questions.asked ? `${questions.unsure} it couldn't answer` : "asked in the chat"}
+          href={filterHref(`${PATH}/questions`, filter)}
+        />
+        <Kpi
+          i={3}
+          label={`downloads ${range}`}
+          value={totalDownloads}
+          note={
+            narrowed
+              ? "everyone's, not only these"
+              : `${downloads.recentPaperDownloads} papers · ${downloads.recentResumeDownloads} resume${downloads.botDownloads ? ` · ${downloads.botDownloads} bot${downloads.botDownloads === 1 ? "" : "s"} not counted` : ""}`
+          }
+        />
+      </KpiStrip>
 
       <section
         className="admin-rise mt-4 rounded-xl border border-border/70 bg-card p-4 sm:p-5"
         style={{ "--i": 4 } as React.CSSProperties}
       >
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-mono text-[11px] font-medium tracking-wider uppercase">
-            Visitors per day
-          </h2>
+          <h2 className="font-mono text-[11px] font-medium tracking-wider uppercase">Visitors per day</h2>
           <span className="font-mono text-[11px] text-muted-foreground">
-            {visits.visitors.toLocaleString("en-US")} visitors ·{" "}
-            {visits.views.toLocaleString("en-US")} views ·{" "}
-            {Math.round(visits.mobileShare * 100)}% on phones
+            {traffic.views.toLocaleString("en-US")} {traffic.views === 1 ? "page" : "pages"} read · {Math.round(traffic.mobileShare * 100)}% on phones
           </span>
         </div>
-        {visits.views > 0 ? (
-          <VisitsChart series={visits.series} />
+        {traffic.views > 0 ? (
+          <VisitsChart series={traffic.series} />
         ) : (
           <p className="py-10 text-center text-sm text-muted-foreground">
-            No visits recorded yet. They start the moment this is deployed.
+            {narrowed ? "No visits match that." : "No visits in this time."}
           </p>
         )}
       </section>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      {/* The same visits counted six ways, side by side. The longer lists share
+          a line, and on a phone the two narrow ones do. */}
+      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3">
         <RankCard
           i={5}
-          title="Top pages"
-          rows={visits.pages}
-          render={(key) => (
-            <Link href={key} className="hover:text-brand">
-              {key}
-            </Link>
-          )}
-          empty="No pages viewed yet."
+          className="max-md:col-span-2"
+          title="Where they came from"
+          rows={traffic.sources.slice(0, RANKED)}
+          render={(key) => <Source source={key} labels={labels} />}
+          href={narrowTo("from")}
+          active={filter.from}
+          empty="Nobody yet."
         />
         <RankCard
           i={6}
-          title="Where they came from"
-          rows={visits.referrers}
-          render={(key) => key}
-          empty="No outside referrers yet. Direct visits and our own links aren't listed."
+          className="max-md:col-span-2"
+          title="Pages"
+          rows={traffic.pages.slice(0, RANKED)}
+          href={narrowTo("page")}
+          active={filter.page}
+          empty="No pages read."
         />
         <RankCard
           i={7}
-          title="Share links"
-          rows={visits.links}
+          narrow
+          className="max-md:order-1"
+          title="Countries"
+          rows={traffic.countries.slice(0, RANKED)}
           render={(key) => (
-            <span>
-              {labels.get(key) ?? key}{" "}
-              <span className="font-mono text-[11px] text-muted-foreground">
-                /r/{key}
+            <>
+              <span className="max-md:hidden">{countryName(key)}</span>
+              <span className="md:hidden" title={countryName(key)}>
+                {key}
               </span>
-            </span>
+            </>
           )}
-          empty="No visits from share links yet."
+          href={narrowTo("country")}
+          active={filter.country}
+          empty="Vercel adds the country, so there is none when it runs elsewhere."
+        />
+        <RankCard
+          i={8}
+          className="max-md:col-span-2"
+          title="Share links"
+          rows={traffic.links.slice(0, RANKED)}
+          render={(key) => labels.get(linkSource(key)) ?? linkSource(key)}
+          href={narrowTo("from", linkSource)}
+          active={filter.from?.replace(linkSource(""), "")}
+          empty="No visits from share links."
           action={
-            <Link
-              href="/admin/links"
-              className="font-mono text-[11px] text-brand hover:underline"
-            >
+            <Link href="/admin/links" className="shrink-0 font-mono text-[11px] text-brand hover:underline">
               manage →
             </Link>
           }
         />
         <RankCard
-          i={8}
-          title="Countries"
-          rows={visits.countries}
-          render={(key) => <span className="font-mono">{key}</span>}
-          empty="Country comes from the edge, so it only appears in production."
+          i={9}
+          className="max-md:col-span-2"
+          title="Downloads"
+          unit="downloads"
+          rows={rank(downloads.events.map((d) => ({ key: d.label, visitor: d.id }))).map(({ key, visitors }) => ({
+            key,
+            visitors,
+          }))}
+          empty="No downloads."
+        />
+        <RankCard
+          i={10}
+          narrow
+          className="max-md:order-1"
+          title="Devices"
+          rows={traffic.devices}
+          render={(key) => DEVICES[key as keyof typeof DEVICES]}
+          href={narrowTo("device")}
+          active={filter.device}
+          empty="Nobody yet."
         />
       </div>
+
+      <AdminList
+        className="mt-10"
+        summary={`${traffic.visits.total.toLocaleString("en-US")} ${traffic.visits.total === 1 ? "visit" : "visits"}`}
+        hint="newest first, times in UTC"
+        empty={narrowed ? "No visits match that. Take a filter off, or look further back." : "No visits in this time."}
+      >
+        {traffic.visits.rows.map((visit) => (
+          <VisitRow key={visit.visitor} visit={visit} labels={labels} filter={filter} />
+        ))}
+      </AdminList>
+      <ListPages
+        at={filter.list}
+        more={traffic.visits.more}
+        href={(list) => filterHref(PATH, filter, { list })}
+      />
     </>
   );
 }
 
-function Kpi({
-  label,
-  value,
-  note,
-  live,
-  i,
-}: {
-  label: string;
-  value: number;
-  note: string;
-  live?: boolean;
-  i: number;
-}) {
+/** One person's day: where from, the pages in order, and what they asked. */
+function VisitRow({ visit, labels, filter }: { visit: Visit; labels: Map<string, string>; filter: VisitFilter }) {
+  const minutes = Math.round((Date.parse(visit.end) - Date.parse(visit.start)) / 60_000);
+  const stayed = minutes < 1 ? null : minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+  const asked = visit.questions.filter((q) => !q.mine).length;
   return (
-    <div
-      className="admin-rise grid gap-1 bg-card px-4 py-3.5"
-      style={{ "--i": i } as React.CSSProperties}
-    >
-      <span className="flex items-center gap-1.5 font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
-        {live ? (
-          <span className="admin-pulse size-1.5 rounded-full bg-brand" />
-        ) : null}
-        {label}
-      </span>
-      <span className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-        {value.toLocaleString("en-US")}
-      </span>
-      <span className="font-mono text-[11px] text-pretty text-muted-foreground">
-        {note}
-      </span>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 py-3.5 sm:gap-x-6">
+      <p className="min-w-0 text-sm font-medium">
+        <Source source={visit.sources[0]} labels={labels} q={filter.q} />
+      </p>
+      <p className="font-mono text-xs text-right leading-5 text-muted-foreground tabular-nums">
+        {[formatDateTime(visit.start), stayed].filter(Boolean).join(" · ")}
+      </p>
+      <p className="min-w-0 max-sm:col-span-2">
+        <Trail pages={trailOf(visit.views)} q={filter.q} />
+      </p>
+      <p className="font-mono text-xs leading-5 text-muted-foreground sm:text-right">
+        {whereabouts(visit.country, visit.device)}
+      </p>
+      {asked > 0 ? (
+        <Link
+          href={filterHref(`${PATH}/questions`, filter, { visitor: visit.visitor, q: "", from: null, page: null, country: null, device: null })}
+          className="w-fit font-mono text-xs leading-5 text-brand hover:underline max-sm:justify-self-end"
+        >
+          asked {asked} {asked === 1 ? "question" : "questions"} →
+        </Link>
+      ) : null}
     </div>
-  );
-}
-
-function RankCard({
-  title,
-  rows,
-  render,
-  empty,
-  action,
-  i,
-}: {
-  title: string;
-  rows: Ranked[];
-  render: (key: string) => React.ReactNode;
-  empty: string;
-  action?: React.ReactNode;
-  i: number;
-}) {
-  const max = Math.max(1, ...rows.map((r) => r.visitors));
-  return (
-    <section
-      className="admin-rise overflow-hidden rounded-xl border border-border/70 bg-card"
-      style={{ "--i": i } as React.CSSProperties}
-    >
-      <header className="flex items-baseline justify-between gap-3 border-b border-border/70 px-4 py-2.5">
-        <h2 className="font-mono text-[11px] font-medium tracking-wider uppercase">
-          {title}
-        </h2>
-        {action ?? (
-          <span className="font-mono text-[11px] text-muted-foreground">
-            visitors · views
-          </span>
-        )}
-      </header>
-      {rows.length > 0 ? (
-        <ul className="divide-y divide-border/50">
-          {rows.slice(0, 8).map((row) => (
-            <li key={row.key} className="relative px-4 py-2 text-sm">
-              <span
-                aria-hidden
-                className="absolute inset-y-1 left-0 rounded-r bg-brand/10"
-                style={{ width: `${(row.visitors / max) * 100}%` }}
-              />
-              <span className="relative flex items-baseline justify-between gap-3">
-                <span className="min-w-0 truncate">{render(row.key)}</span>
-                <span className="shrink-0 font-mono text-xs tabular-nums">
-                  {row.visitors}
-                  <span className="text-muted-foreground"> · {row.views}</span>
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="px-4 py-6 text-sm text-muted-foreground">{empty}</p>
-      )}
-    </section>
   );
 }

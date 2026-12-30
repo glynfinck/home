@@ -225,8 +225,20 @@ stays on that address's count and off the site's, so a bot can neither run up
 that bill nor use up everyone else's questions. `lib/chat/captcha.ts` sets how
 closely it looks, whatever Vercel's dashboard says.
 
-`chat_questions` keeps each question and answer for 30 days. An address is
-only kept as a scrambled id that changes every day (`askerId`).
+**What was asked.** `/admin/analytics/questions` lists every question with its
+answer and where it came from, next to the visits. `chat_questions` keeps them
+for a year, and the chat's window says that questions are saved.
+
+- `ask_chat` writes down what a page view does (`visitorOf` in
+  `lib/visits.ts`): country, kind of device, and the id that visitor's page
+  views have that day. It looks the site or share link that brought them up in
+  those page views. Someone who asks not to be tracked is kept without any of
+  it, and an address only as a scrambled id that changes every day.
+- A question over a limit is kept too, three a day for each visitor and 100 in
+  all. It costs nothing and counts towards nothing.
+- Glyn's own are marked `mine` and left out of the numbers.
+- Visits and questions share one search and one set of filters, kept in the
+  address (`lib/visit-filter.ts`). The counting is in `lib/visit-stats.ts`.
 
 **Proof that still opens.** Once a day Vercel calls `/api/check-links`
 (`schedules` in `vercel.json`, 09:00 UTC), which opens every outside link that

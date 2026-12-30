@@ -1,5 +1,5 @@
 import { AnalyticsSkeleton } from "@/components/admin/analytics-skeleton";
 
 export default function Loading() {
-  return <AnalyticsSkeleton />;
+  return <AnalyticsSkeleton part="visits" />;
 }
