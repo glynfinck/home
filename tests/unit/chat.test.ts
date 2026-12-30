@@ -10,7 +10,7 @@ import { figuresClaimed, figuresIn } from "@/lib/chat/figures";
 import type { Source } from "@/lib/chat/library";
 import { askerId, costOf, MAX_LOOKUPS, MAX_READ, MAX_WRITTEN, networkOf, saysItIsAScript, worstCost } from "@/lib/chat/limits";
 import { chatModel } from "@/lib/chat/model";
-import { AnswerReader, idsNamed, MAX_CARDS, MAX_CODE_LINES, MAX_NEXT } from "@/lib/chat/pieces";
+import { AnswerReader, idsNamed, MAX_CARDS, MAX_CODE_LINES, MAX_NEXT, readBack } from "@/lib/chat/pieces";
 import { asked, instructions } from "@/lib/chat/prompt";
 import { openedIn, readConversation, withEvent, type Turn } from "@/lib/chat/transcript";
 import { refusalLines, unsure } from "@/lib/chat/words";
@@ -235,6 +235,18 @@ describe("what the chat says when it doesn't know", () => {
   it("still says it when what is missing isn't a few words", () => {
     for (const about of ["", "   ", "a".repeat(81)]) expect(read(`::unknown ${about}`).text).toBe(unsure());
     expect(read("::unknown why I left physics.").text).toBe(unsure("why I left physics"));
+    // The admin reads the same words back.
+    expect(readBack("::unknown why I left physics.")).toEqual([{ text: unsure("why I left physics") }]);
+  });
+
+  it("is read back in the admin as its words and the names of its cards", () => {
+    const kept = "I built **an arm**.\n\nIt sorts cans.\n::entry experience/robot\n::contact\n::next and then?";
+    expect(readBack(kept)).toEqual([
+      { text: "I built an arm.\n\nIt sorts cans." },
+      { card: "experience/robot" },
+      { card: "contact" },
+    ]);
+    expect(readBack("")).toEqual([]);
   });
 
   it("says it once, after the part it does know", () => {

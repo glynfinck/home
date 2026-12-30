@@ -2,32 +2,28 @@
 
 import { useSearchParams } from "next/navigation";
 
-import { AdminHeaderSkeleton, AnalyticsBodySkeleton } from "@/components/admin/admin-skeletons";
 import {
-  ANALYTICS_RANGES,
-  analyticsDays,
-  analyticsPage,
-} from "@/components/admin/admin-pages";
-import { Skeleton } from "@/components/ui/skeleton";
+  AdminHeaderSkeleton,
+  AnalyticsBodySkeleton,
+  QuestionsBodySkeleton,
+} from "@/components/admin/admin-skeletons";
+import { analyticsPage, questionsPage } from "@/components/admin/admin-pages";
+import { AnalyticsToolbar, type AnalyticsPart } from "@/components/admin/analytics-toolbar";
+import { readFilter } from "@/lib/visit-filter";
 
 /**
- * Analytics while it loads. A client component only because its command names
- * the range being loaded (`--days 7` after clicking 7d) and a loading file is
- * not handed the search params; it reads them the same way the page does.
+ * Either half of Analytics while it loads. A client component only because
+ * its command names the range being loaded (`--days 7` after clicking 7d) and
+ * a loading file is not handed the search params; it reads them the same way
+ * the page does. The range, the tabs and the search are the real ones.
  */
-export function AnalyticsSkeleton() {
-  const days = analyticsDays(useSearchParams().get("days"));
+export function AnalyticsSkeleton({ part }: { part: AnalyticsPart }) {
+  const { days } = readFilter(useSearchParams());
   return (
-    <div className="mx-auto max-w-6xl">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <AdminHeaderSkeleton page={analyticsPage(days)} />
-        {/* The range tabs: a 32px list, about 42px a range. */}
-        <Skeleton
-          className="h-8"
-          style={{ width: `${ANALYTICS_RANGES.length * 2.625 + 0.25}rem` }}
-        />
-      </div>
-      <AnalyticsBodySkeleton announce={false} />
+    <div>
+      <AdminHeaderSkeleton page={part === "visits" ? analyticsPage(days) : questionsPage(days)} />
+      <AnalyticsToolbar part={part} />
+      {part === "visits" ? <AnalyticsBodySkeleton announce={false} /> : <QuestionsBodySkeleton announce={false} />}
     </div>
   );
 }

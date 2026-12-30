@@ -299,32 +299,53 @@ export function OverviewSkeleton() {
   );
 }
 
-/**
- * Analytics below its header: the KPI strip, the chart and four rankings.
- * Shown by the route's loading state, and on its own when you switch the
- * range, where the header above stays put and this region announces itself.
- */
-export function AnalyticsBodySkeleton({
-  announce = true,
-}: {
-  announce?: boolean;
-}) {
+/** The strip of four numbers both Analytics pages open with. */
+function KpiStripSkeleton() {
   return (
-    <>
-      {announce ? (
-        <span role="status" className="sr-only">
-          Loading
-        </span>
-      ) : null}
-      <section className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/70 bg-border/70 lg:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="grid gap-1 bg-card px-4 py-3.5">
-            <TextLines widths={["w-20"]} row="h-[0.9375rem]" bar="h-2" />
-            <TextLines widths={["w-10"]} row="h-8 sm:h-9" bar="h-6 sm:h-7" />
-            <TextLines widths={["w-24"]} row="h-4" bar="h-2.5" />
+    <section className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/70 bg-border/70 lg:grid-cols-4">
+      {Array.from({ length: 4 }, (_, i) => (
+        <div key={i} className="grid gap-1 bg-card px-4 py-3.5">
+          <TextLines widths={["w-20"]} row="h-[0.9375rem]" bar="h-2" />
+          <TextLines widths={["w-10"]} row="h-8 sm:h-9" bar="h-6 sm:h-7" />
+          <TextLines widths={["w-24"]} row="h-4" bar="h-2.5" />
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function RankCardSkeleton({ className, rows = 4 }: { className?: string; rows?: number }) {
+  return (
+    <PanelSkeleton className={className}>
+      <div className="divide-y divide-border/50">
+        {Array.from({ length: rows }, (_, j) => (
+          <div key={j} className="flex h-10 items-center justify-between gap-3 px-4 md:h-9">
+            <Skeleton className={cn("h-3.5", j % 2 ? "w-1/3" : "w-1/2")} />
+            <Skeleton className="h-3 w-10" />
           </div>
         ))}
-      </section>
+      </div>
+    </PanelSkeleton>
+  );
+}
+
+const Announce = () => (
+  <span role="status" className="sr-only">
+    Loading
+  </span>
+);
+
+/**
+ * Analytics below its toolbar: the KPI strip, the chart, six rankings side by
+ * side and the list of visits. Shown by the route's loading state, and on its
+ * own when you switch the range, where the header above stays put and this
+ * region announces itself.
+ */
+export function AnalyticsBodySkeleton({ announce = true }: { announce?: boolean }) {
+  return (
+    <>
+      {announce ? <Announce /> : null}
+      <KpiStripSkeleton />
 
       <section className="mt-4 rounded-xl border border-border/70 bg-card p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -339,21 +360,64 @@ export function AnalyticsBodySkeleton({
         </div>
       </section>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        {Array.from({ length: 4 }, (_, i) => (
-          <PanelSkeleton key={i}>
+      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3">
+        {Array.from({ length: 6 }, (_, i) => (
+          <RankCardSkeleton key={i} rows={i < 3 ? 5 : 2} className={i < 4 ? "max-md:col-span-2" : undefined} />
+        ))}
+      </div>
+
+      <div className="mt-10">
+        <div className="flex h-[1.5625rem] items-start border-b border-border/60">
+          <Skeleton className="mt-0.5 h-3 w-20" />
+        </div>
+        <div className="divide-y divide-border/60">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 py-3.5 sm:gap-x-6">
+              <TextLines widths={["w-32"]} row="h-5" bar="h-3.5" />
+              <TextLines widths={["w-28"]} row="h-5" bar="h-2.5" />
+              <div className="max-sm:col-span-2">
+                <TextLines widths={[i % 2 ? "w-1/2" : "w-3/4"]} row="h-5" bar="h-2.5" />
+              </div>
+              <TextLines widths={["w-28"]} row="h-5" bar="h-2.5" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Questions below its toolbar: the KPI strip, three rankings, then a card for each conversation. */
+export function QuestionsBodySkeleton({ announce = true }: { announce?: boolean }) {
+  return (
+    <>
+      {announce ? <Announce /> : null}
+      <KpiStripSkeleton />
+      <div className="mt-4 grid gap-4 md:grid-cols-3">
+        {Array.from({ length: 3 }, (_, i) => (
+          <RankCardSkeleton key={i} />
+        ))}
+      </div>
+      <Skeleton className="mt-8 h-8 w-full sm:w-80" />
+      <div className="mt-4 grid gap-4">
+        {[2, 1, 1].map((questions, i) => (
+          <section
+            key={i}
+            className="overflow-hidden rounded-xl border border-border/70 bg-card lg:grid lg:grid-cols-[minmax(0,1fr)_17rem]"
+          >
+            <div className="grid content-start gap-1.5 border-b border-border/70 px-4 py-3 lg:order-last lg:border-b-0 lg:border-l lg:py-4">
+              <TextLines widths={["w-28"]} row="h-5" bar="h-3.5" />
+              <TextLines widths={["w-3/4", "w-2/3"]} row="h-5" bar="h-2.5" />
+            </div>
             <div className="divide-y divide-border/50">
-              {Array.from({ length: 4 }, (_, j) => (
-                <div
-                  key={j}
-                  className="flex h-9 items-center justify-between gap-3 px-4"
-                >
-                  <Skeleton className={cn("h-3.5", j % 2 ? "w-1/3" : "w-1/2")} />
-                  <Skeleton className="h-3 w-10" />
+              {Array.from({ length: questions }, (_, j) => (
+                <div key={j} className="grid gap-1.5 px-4 py-3 lg:py-4">
+                  <TextLines widths={["w-1/2"]} row="h-6" bar="h-4" />
+                  <TextLines widths={["w-full", "w-2/3"]} row="h-[1.42rem]" bar="h-3" />
                 </div>
               ))}
             </div>
-          </PanelSkeleton>
+          </section>
         ))}
       </div>
     </>

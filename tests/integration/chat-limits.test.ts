@@ -50,7 +50,8 @@ const past = async (days: number, over: Record<string, unknown> = {}) => {
   });
   if (error) throw error;
 };
-const count = async () => (await db.from("chat_questions").select("*", { head: true, count: "exact" })).count;
+const count = async () =>
+  (await db.from("chat_questions").select("*", { head: true, count: "exact" }).neq("outcome", "limit")).count;
 
 beforeAll(clear);
 beforeEach(clear);
@@ -74,8 +75,22 @@ describe("ask_chat", () => {
     expect((await ask(limits, { asker })).over_limit).toBe("asker");
     expect((await ask(limits)).over_limit).toBeNull();
     expect((await ask(limits)).over_limit).toBe("day");
-    // The ones it refused left nothing behind.
     expect(await count()).toBe(4);
+  });
+
+  it("writes down what it refused, for nothing and against nobody's count", async () => {
+    const [conversation, asker] = [randomUUID(), "visitor"];
+    await ask({}, { conversation, asker });
+    for (let i = 0; i < 6; i++) {
+      const { question_id, over_limit } = await ask({ p_per_asker: 1 }, { conversation, asker });
+      expect([question_id, over_limit]).toEqual([null, "asker"]);
+    }
+    // The first three, so that a flood can't fill the table.
+    const { data } = await db.from("chat_questions").select("question, over_limit, cost").eq("outcome", "limit");
+    expect(data).toEqual(Array(3).fill({ question: "hello", over_limit: "asker", cost: 0 }));
+    // One question was taken, so there is room for a second.
+    const limits = { p_per_asker: 2, p_per_conversation: 2, p_per_day: 2, p_per_minute: 2 };
+    expect((await ask(limits, { conversation, asker })).over_limit).toBeNull();
   });
 
   it("slows down a visitor who asks faster than anyone could read, and only them", async () => {
@@ -123,11 +138,84 @@ describe("ask_chat", () => {
     expect((await ask({ p_per_asker: 1 }, { asker })).over_limit).toBe("asker");
   });
 
-  it("forgets every question after 30 days", async () => {
-    await past(31);
-    await past(29);
+  it("forgets every question after a year", async () => {
+    await past(367);
+    await past(363);
     await ask();
     const { data } = await db.from("chat_questions").select("asked_at").eq("question", "before");
     expect(data).toHaveLength(1);
+  });
+
+  it("counts the last 30 days' money, however long the questions are kept", async () => {
+    await past(31, { cost: 50 });
+    await past(29, { cost: 5 });
+    expect((await ask({ p_month_spend: 5.15 })).over_limit).toBeNull();
+    expect((await ask({ p_month_spend: 5.15 })).over_limit).toBe("month");
+  });
+});
+
+describe("where a question came from", () => {
+  const VISITOR = "chat-limits-test";
+  const clearViews = async () => void (await db.from("page_views").delete().like("visitor", `${VISITOR}%`));
+  const viewed = async (path: string, minutes: number, over: Record<string, unknown> = {}) => {
+    const { error } = await db.from("page_views").insert({
+      path,
+      visitor: VISITOR,
+      created_at: new Date(Date.now() - minutes * 60_000).toISOString(),
+      ...over,
+    });
+    if (error) throw error;
+  };
+  const from = async (args: Record<string, unknown> = {}) => {
+    const { data: asked, error } = await db
+      .rpc("ask_chat", {
+        p_conversation: randomUUID(),
+        p_asker: randomUUID(),
+        p_page: "/",
+        p_question: "hello",
+        p_model: "test",
+        ...LIMITS,
+        ...args,
+      })
+      .single<{ question_id: string }>();
+    if (error) throw error;
+    const { data } = await db
+      .from("chat_questions")
+      .select("visitor, referrer, ref_code, country, device, mine")
+      .eq("id", asked.question_id)
+      .single();
+    return data;
+  };
+  beforeEach(clearViews);
+  afterAll(clearViews);
+
+  it("is the site or share link their latest arrival that day was from", async () => {
+    await viewed("/", 60, { referrer: "google.com" });
+    await viewed("/", 30, { referrer: "linkedin.com", ref_code: "linkedin" });
+    await viewed("/experience", 20);
+    await viewed("/", 10, { visitor: `${VISITOR}-2`, referrer: "reddit.com" });
+    expect(await from({ p_visitor: VISITOR, p_country: "GB", p_device: "mobile" })).toEqual({
+      visitor: VISITOR,
+      referrer: "linkedin.com",
+      ref_code: "linkedin",
+      country: "GB",
+      device: "mobile",
+      mine: false,
+    });
+  });
+
+  it("is left empty when it isn't known", async () => {
+    await viewed("/", 30, { referrer: "linkedin.com" });
+    const nothing = { visitor: null, referrer: null, ref_code: null, country: null, device: null, mine: false };
+    // As the app that is live while the migration runs calls it.
+    expect(await from()).toEqual(nothing);
+    expect(await from({ p_visitor: "someone-else", p_mine: true })).toEqual({ ...nothing, visitor: "someone-else", mine: true });
+  });
+
+  it("marks an answer that said the site doesn't have it", async () => {
+    await past(0, { question: "salary", answer: "::unknown salary\n::contact" });
+    await past(0, { question: "code", answer: "Rust writes paths as std::unknown." });
+    const { data } = await db.from("chat_questions").select("question, unsure").order("question");
+    expect(data).toEqual([{ question: "code", unsure: false }, { question: "salary", unsure: true }]);
   });
 });

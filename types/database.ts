@@ -111,14 +111,22 @@ export type Database = {
           asker: string
           conversation_id: string
           cost: number
+          country: string | null
+          device: string | null
           id: string
+          mine: boolean
           model: string
           opened: string[]
           outcome: string
+          over_limit: string | null
           page: string
           question: string
+          ref_code: string | null
+          referrer: string | null
           tokens_in: number
           tokens_out: number
+          unsure: boolean
+          visitor: string | null
         }
         Insert: {
           answer?: string | null
@@ -127,14 +135,22 @@ export type Database = {
           asker: string
           conversation_id: string
           cost: number
+          country?: string | null
+          device?: string | null
           id?: string
+          mine?: boolean
           model: string
           opened?: string[]
           outcome?: string
+          over_limit?: string | null
           page?: string
           question: string
+          ref_code?: string | null
+          referrer?: string | null
           tokens_in?: number
           tokens_out?: number
+          unsure?: never
+          visitor?: string | null
         }
         Update: {
           answer?: string | null
@@ -143,14 +159,22 @@ export type Database = {
           asker?: string
           conversation_id?: string
           cost?: number
+          country?: string | null
+          device?: string | null
           id?: string
+          mine?: boolean
           model?: string
           opened?: string[]
           outcome?: string
+          over_limit?: string | null
           page?: string
           question?: string
+          ref_code?: string | null
+          referrer?: string | null
           tokens_in?: number
           tokens_out?: number
+          unsure?: never
+          visitor?: string | null
         }
         Relationships: []
       }
@@ -1089,7 +1113,10 @@ export type Database = {
         Args: {
           p_asker: string
           p_conversation: string
+          p_country?: string
           p_day_spend: number
+          p_device?: string
+          p_mine?: boolean
           p_model: string
           p_month_spend: number
           p_page: string
@@ -1099,6 +1126,7 @@ export type Database = {
           p_per_minute?: number
           p_question: string
           p_reserve: number
+          p_visitor?: string
         }
         Returns: {
           over_limit: string

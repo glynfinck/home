@@ -37,6 +37,25 @@ export function clientIp(headers: Headers): string {
   );
 }
 
+/** Glyn's own browser, going by the cookie the admin sets on it. */
+export const isOwnBrowser = (headers: Headers): boolean =>
+  (headers.get("cookie") ?? "").split(";").some((c) => c.trim().startsWith(`${SELF_COOKIE}=`));
+
+/**
+ * What is kept about someone, on a page view and on a question to the chat, so
+ * that the two can be put side by side. Null when they ask not to be tracked.
+ */
+export function visitorOf(headers: Headers) {
+  if (headers.get("dnt") === "1") return null;
+  const userAgent = headers.get("user-agent") ?? "";
+  return {
+    visitor: visitorId(clientIp(headers), userAgent),
+    // From Vercel's edge, so there is none in local development.
+    country: headers.get("x-vercel-ip-country"),
+    device: deviceOf(userAgent),
+  };
+}
+
 /** Paths worth counting: public pages only. */
 export function countablePath(path: unknown): path is string {
   return (

@@ -3,13 +3,11 @@ import { NextResponse, after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   REF_CODE,
-  SELF_COOKIE,
-  clientIp,
   countablePath,
-  deviceOf,
   externalReferrer,
   isBot,
-  visitorId,
+  isOwnBrowser,
+  visitorOf,
 } from "@/lib/visits";
 
 /**
@@ -20,9 +18,10 @@ import {
  */
 export async function POST(request: Request) {
   const done = new NextResponse(null, { status: 204 });
-  const userAgent = request.headers.get("user-agent");
-  if (isBot(userAgent)) return done;
-  if (request.headers.get("cookie")?.includes(`${SELF_COOKIE}=1`)) return done;
+  if (isBot(request.headers.get("user-agent"))) return done;
+  if (isOwnBrowser(request.headers)) return done;
+  const who = visitorOf(request.headers);
+  if (!who) return done;
 
   let body: { path?: unknown; referrer?: unknown; ref?: unknown };
   try {
@@ -35,11 +34,9 @@ export async function POST(request: Request) {
   const siteHost = request.headers.get("host");
   const row = {
     path: body.path.split("?")[0].split("#")[0],
-    visitor: visitorId(clientIp(request.headers), userAgent!),
+    ...who,
     referrer: externalReferrer(body.referrer, siteHost),
     ref_code: typeof body.ref === "string" && REF_CODE.test(body.ref) ? body.ref : null,
-    country: request.headers.get("x-vercel-ip-country"),
-    device: deviceOf(userAgent!),
   };
 
   after(async () => {

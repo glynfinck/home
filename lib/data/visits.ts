@@ -4,104 +4,178 @@ import { unstable_noStore } from "next/cache";
 
 import { adminDb } from "@/lib/actions/guard";
 import type { DbClient } from "@/lib/supabase/server";
+import type { VisitFilter } from "@/lib/visit-filter";
+import {
+  conversationsOf,
+  endingOf,
+  firstDay,
+  linkSource,
+  questionMatches,
+  rank,
+  sourceOf,
+  summarise,
+  trailOf,
+  visitMatches,
+  visitsOf,
+  type PageView,
+  type Question,
+} from "@/lib/visit-stats";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** PostgREST answers with at most 1,000 rows, so everything is read a page at a time. */
+const PAGE = 1000;
 
-export type VisitDay = { date: string; visitors: number; views: number };
-export type Ranked = { key: string; views: number; visitors: number };
-
-function rank(rows: { key: string | null; visitor: string }[], limit = 8): Ranked[] {
-  const map = new Map<string, { views: number; visitors: Set<string> }>();
-  for (const row of rows) {
-    if (!row.key) continue;
-    const entry = map.get(row.key) ?? { views: 0, visitors: new Set() };
-    entry.views += 1;
-    entry.visitors.add(row.visitor);
-    map.set(row.key, entry);
+async function all<T>(
+  most: number,
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  while (rows.length < most) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < PAGE) break;
   }
-  return [...map.entries()]
-    .map(([key, v]) => ({ key, views: v.views, visitors: v.visitors.size }))
-    .sort((a, b) => b.visitors - a.visitors || b.views - a.views)
-    .slice(0, limit);
+  return rows;
 }
 
+const VIEW = "path, visitor, referrer, ref_code, country, device, created_at";
+
+const viewsSince = (supabase: DbClient, since: Date): Promise<PageView[]> =>
+  all(50_000, (from, to) =>
+    supabase
+      .from("page_views")
+      .select(VIEW)
+      .gte("created_at", since.toISOString())
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to),
+  );
+
+const questionsSince = (supabase: DbClient, since: Date): Promise<Question[]> =>
+  all(10_000, (from, to) =>
+    supabase
+      .from("chat_questions")
+      .select(
+        "id, conversation_id, asker, visitor, page, question, answer, outcome, over_limit, unsure, mine, referrer, ref_code, country, device, cost, asked_at",
+      )
+      .gte("asked_at", since.toISOString())
+      .order("asked_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to),
+  );
+
 /**
- * Everything the Analytics page draws, from page_views over the last `days`
- * days (UTC). A visitor id only holds within a day, so "visitors" over a
- * range is the sum of daily uniques.
+ * Visits over the last `days` days (UTC). A visitor id only holds within a
+ * day, so "visitors" over a range is the sum of daily uniques.
  */
 export async function adminGetVisits(days = 30, client?: DbClient) {
   unstable_noStore();
   const supabase = client ?? (await adminDb());
-  const since = new Date(Date.now() - (days - 1) * DAY_MS);
-  since.setUTCHours(0, 0, 0, 0);
-
-  // Paged: PostgREST caps a response at 1,000 rows.
-  const rows: {
-    path: string;
-    visitor: string;
-    referrer: string | null;
-    ref_code: string | null;
-    country: string | null;
-    device: string | null;
-    created_at: string;
-  }[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from("page_views")
-      .select("path, visitor, referrer, ref_code, country, device, created_at")
-      .gte("created_at", since.toISOString())
-      .order("created_at", { ascending: false })
-      .range(from, from + 999);
-    if (error) throw error;
-    rows.push(...data);
-    if (data.length < 1000 || rows.length >= 50_000) break;
-  }
-
-  const buckets = new Map<string, { views: number; visitors: Set<string> }>();
-  for (let i = 0; i < days; i++) {
-    buckets.set(new Date(since.getTime() + i * DAY_MS).toISOString().slice(0, 10), {
-      views: 0,
-      visitors: new Set(),
-    });
-  }
-  for (const row of rows) {
-    const bucket = buckets.get(row.created_at.slice(0, 10));
-    if (!bucket) continue;
-    bucket.views += 1;
-    bucket.visitors.add(row.visitor);
-  }
-  const series: VisitDay[] = [...buckets.entries()].map(([date, b]) => ({
-    date,
-    views: b.views,
-    visitors: b.visitors.size,
-  }));
-
-  const sum = (list: VisitDay[]) => list.reduce((n, d) => n + d.visitors, 0);
-  const fiveMinutesAgo = Date.now() - 5 * 60 * 1000;
-  const mobile = rows.filter((r) => r.device === "mobile").length;
-
-  return {
-    days,
-    series,
-    views: rows.length,
-    visitors: sum(series),
-    today: series.at(-1)?.visitors ?? 0,
-    lastWeek: sum(series.slice(-7)),
-    previousWeek: sum(series.slice(-14, -7)),
-    onSiteNow: new Set(
-      rows.filter((r) => new Date(r.created_at).getTime() > fiveMinutesAgo).map((r) => r.visitor),
-    ).size,
-    mobileShare: rows.length ? mobile / rows.length : 0,
-    pages: rank(rows.map((r) => ({ key: r.path, visitor: r.visitor }))),
-    referrers: rank(rows.map((r) => ({ key: r.referrer, visitor: r.visitor }))),
-    countries: rank(rows.map((r) => ({ key: r.country, visitor: r.visitor })), 6),
-    links: rank(rows.map((r) => ({ key: r.ref_code, visitor: r.visitor })), 50),
-    recent: rows.slice(0, 15),
-  };
+  const views = await viewsSince(supabase, firstDay(days));
+  return { ...summarise(visitsOf(views), days), recent: views.slice(0, 15) };
 }
 
 export type AdminVisits = Awaited<ReturnType<typeof adminGetVisits>>;
+
+const labelsOf = (links: { code: string; label: string }[]) =>
+  new Map(links.map((link) => [linkSource(link.code), link.label]));
+
+const VISITS_LISTED = 20;
+const CONVERSATIONS_LISTED = 15;
+
+/** One page of a list, and whether there is more after it. */
+const listed = <T>(rows: T[], at: number, size: number) => ({
+  rows: rows.slice((at - 1) * size, at * size),
+  total: rows.length,
+  more: rows.length > at * size,
+});
+
+/** The Visits page: the counts and the list, both narrowed to the filter. */
+export async function adminGetTraffic(filter: VisitFilter, client?: DbClient) {
+  unstable_noStore();
+  const supabase = client ?? (await adminDb());
+  const since = firstDay(filter.days);
+  const [views, asked, links] = await Promise.all([
+    viewsSince(supabase, since),
+    questionsSince(supabase, since),
+    adminListShareLinks(supabase),
+  ]);
+  const labels = labelsOf(links);
+  const visits = visitsOf(views, asked).filter((v) => visitMatches(v, filter, labels));
+  const questions = asked.filter((q) => !q.mine && q.outcome !== "bot" && questionMatches(q, filter, labels));
+  return {
+    ...summarise(visits, filter.days),
+    labels,
+    visits: listed(visits, filter.list, VISITS_LISTED),
+    questions: { asked: questions.length, unsure: questions.filter((q) => q.unsure).length },
+  };
+}
+
+/** The Questions page: what was asked, with the visit it was asked on. */
+export async function adminGetQuestions(filter: VisitFilter, client?: DbClient) {
+  unstable_noStore();
+  const supabase = client ?? (await adminDb());
+  const [asked, links] = await Promise.all([
+    questionsSince(supabase, firstDay(filter.days)),
+    adminListShareLinks(supabase),
+  ]);
+  const labels = labelsOf(links);
+  const now = Date.now();
+  const matching = asked.filter((q) => questionMatches(q, filter, labels));
+  const theirs = matching.filter((q) => !q.mine);
+  // What the captcha stopped is only listed with what was refused.
+  const people = theirs.filter((q) => q.outcome !== "bot");
+  const groups = {
+    all: people,
+    unsure: people.filter((q) => endingOf(q, now) === "unsure"),
+    refused: theirs.filter((q) => endingOf(q, now) === "refused"),
+    mine: matching.filter((q) => q.mine),
+  };
+
+  const found = new Set(groups[filter.show].map((q) => q.id));
+  const page = listed(conversationsOf(asked, (q) => found.has(q.id)), filter.list, CONVERSATIONS_LISTED);
+
+  // The pages they read before asking.
+  const visitors = [...new Set(page.rows.map((c) => c.first.visitor).filter((v) => v !== null))];
+  const { data: views, error } = visitors.length
+    ? await supabase.from("page_views").select(VIEW).in("visitor", visitors).order("created_at").limit(PAGE)
+    : { data: [], error: null };
+  if (error) throw error;
+  const visits = new Map(visitsOf(views).map((v) => [v.visitor, v.views]));
+
+  const by = (key: (q: Question) => string | null) =>
+    rank(people.map((q) => ({ key: key(q), visitor: q.asker })), 5);
+  return {
+    labels,
+    counts: {
+      all: groups.all.length,
+      unsure: groups.unsure.length,
+      refused: groups.refused.length,
+      mine: groups.mine.length,
+    },
+    askers: new Set(people.map((q) => q.asker)).size,
+    /** Turned away, by what did it. */
+    refused: {
+      limit: groups.refused.filter((q) => q.outcome === "limit").length,
+      bot: groups.refused.filter((q) => q.outcome === "bot").length,
+    },
+    cost: theirs.reduce((sum, q) => sum + q.cost, 0),
+    costOfMine: groups.mine.reduce((sum, q) => sum + q.cost, 0),
+    sources: by(sourceOf),
+    pages: by((q) => q.page),
+    countries: by((q) => q.country),
+    conversations: {
+      ...page,
+      rows: page.rows.map((c) => ({
+        ...c,
+        trail: c.first.visitor ? trailOf(visits.get(c.first.visitor) ?? [], c.first.asked_at) : [],
+      })),
+    },
+  };
+}
+
+export type AdminTraffic = Awaited<ReturnType<typeof adminGetTraffic>>;
+export type AdminQuestions = Awaited<ReturnType<typeof adminGetQuestions>>;
 
 export async function adminListShareLinks(client?: DbClient) {
   unstable_noStore();
