@@ -3,6 +3,7 @@ import "server-only";
 import { unstable_noStore } from "next/cache";
 
 import { adminDb } from "@/lib/actions/guard";
+import { paged } from "@/lib/paging";
 import type { DbClient } from "@/lib/supabase/server";
 import type { VisitFilter } from "@/lib/visit-filter";
 import {
@@ -83,13 +84,6 @@ const labelsOf = (links: { code: string; label: string }[]) =>
 const VISITS_LISTED = 20;
 const CONVERSATIONS_LISTED = 15;
 
-/** One page of a list, and whether there is more after it. */
-const listed = <T>(rows: T[], at: number, size: number) => ({
-  rows: rows.slice((at - 1) * size, at * size),
-  total: rows.length,
-  more: rows.length > at * size,
-});
-
 /** The Visits page: the counts and the list, both narrowed to the filter. */
 export async function adminGetTraffic(filter: VisitFilter, client?: DbClient) {
   unstable_noStore();
@@ -106,7 +100,7 @@ export async function adminGetTraffic(filter: VisitFilter, client?: DbClient) {
   return {
     ...summarise(visits, filter.days),
     labels,
-    visits: listed(visits, filter.list, VISITS_LISTED),
+    visits: paged(visits, filter.list, VISITS_LISTED),
     questions: { asked: questions.length, unsure: questions.filter((q) => q.unsure).length },
   };
 }
@@ -133,7 +127,7 @@ export async function adminGetQuestions(filter: VisitFilter, client?: DbClient) 
   };
 
   const found = new Set(groups[filter.show].map((q) => q.id));
-  const page = listed(conversationsOf(asked, (q) => found.has(q.id)), filter.list, CONVERSATIONS_LISTED);
+  const page = paged(conversationsOf(asked, (q) => found.has(q.id)), filter.list, CONVERSATIONS_LISTED);
 
   // The pages they read before asking.
   const visitors = [...new Set(page.rows.map((c) => c.first.visitor).filter((v) => v !== null))];

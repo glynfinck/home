@@ -7,7 +7,7 @@ import { AnalyticsBodySkeleton } from "@/components/admin/admin-skeletons";
 import { analyticsPage } from "@/components/admin/admin-pages";
 import { AnalyticsToolbar } from "@/components/admin/analytics-toolbar";
 import { Kpi, KpiStrip, RankCard } from "@/components/admin/stats";
-import { ListPages, Source, Trail, whereabouts } from "@/components/admin/visit-parts";
+import { LIST, ListPages, Source, Trail, whereabouts } from "@/components/admin/visit-parts";
 import { VisitsChart } from "@/components/admin/visits-chart";
 import { adminGetAnalytics } from "@/lib/data/admin";
 import { adminGetTraffic } from "@/lib/data/visits";
@@ -194,6 +194,7 @@ async function AnalyticsBody({ filter }: { filter: VisitFilter }) {
         />
       </div>
 
+      <div {...LIST} />
       <AdminList
         className="mt-10"
         summary={`${traffic.visits.total.toLocaleString("en-US")} ${traffic.visits.total === 1 ? "visit" : "visits"}`}
@@ -204,11 +205,7 @@ async function AnalyticsBody({ filter }: { filter: VisitFilter }) {
           <VisitRow key={visit.visitor} visit={visit} labels={labels} filter={filter} />
         ))}
       </AdminList>
-      <ListPages
-        at={filter.list}
-        more={traffic.visits.more}
-        href={(list) => filterHref(PATH, filter, { list })}
-      />
+      <ListPages list={traffic.visits} href={(list) => filterHref(PATH, filter, { list })} />
     </>
   );
 }
