@@ -167,6 +167,15 @@ link or a card: it names a record's id on a line of its own
 (`::entry experience/jonz`), `lib/chat/pieces.ts` drops any it hasn't looked
 at, and the window draws the card from published data.
 
+**When it doesn't know.** It is told to say only what it can point at a line
+for. When the site doesn't have the answer it writes `::unknown <what>`, and
+the site says the rest, always in the same words (`unsure` in
+`lib/chat/words.ts`), with how to reach Glyn. Numbers aren't left to its word:
+`lib/chat/figures.ts` lists every number in the index and in what it looked
+up, and a sentence with any other is left out of the answer, even when the
+number was in the question. That catches a number that is nowhere on the site,
+and not one that belongs to something else.
+
 **Public code.** Once an hour Vercel calls `/api/check-github` (`schedules` in
 `vercel.json`), which copies the README, the list of files and the latest
 commits of each public repository of the accounts in the chat's settings, and
