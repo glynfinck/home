@@ -6,7 +6,9 @@ import { expect, test, type Page } from "@playwright/test";
 async function open(page: Page, path = "/") {
   await page.goto(path);
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Ask glyn.dev" }).tap();
+  // The home page has a box in the button's place.
+  const box = page.getByRole("region", { name: "Ask me about my work" });
+  await (path === "/" ? box.getByRole("button", { name: "Send" }) : page.getByRole("button", { name: "Ask glyn.dev" })).tap();
   const chat = page.getByRole("dialog", { name: "Ask glyn.dev" });
   await expect(chat).toHaveAttribute("data-phase", "open");
   return chat;
@@ -121,7 +123,7 @@ test("with the keyboard up, the page behind neither moves nor shows", async ({ p
   const drag = (name: string) =>
     page.evaluate((name) => {
       const log = document.querySelector<HTMLElement>('[role="log"]')!;
-      const on = { log, prompt: document.querySelector('[aria-label="Your question"]')!, page: document.body }[name]!;
+      const on = { log, prompt: document.querySelector('[role="dialog"] [aria-label="Your question"]')!, page: document.body }[name]!;
       on.dispatchEvent(new Event("touchstart", { bubbles: true, cancelable: true }));
       const move = new Event("touchmove", { bubbles: true, cancelable: true });
       on.dispatchEvent(move);
@@ -202,4 +204,61 @@ test("at the end of a page the button leaves the footer's links clear", async ({
     .toBeLessThanOrEqual((await page.locator("footer").boundingBox())!.y);
   expect(footer.height).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
+
+test("the home page starts with the chat, and scrolling moves it to the corner", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const box = page.getByRole("region", { name: "Ask me about my work" });
+  const button = page.getByRole("button", { name: "Ask glyn.dev" });
+
+  // All of it on the first screen, inside the page's margins, and no second way in.
+  const { x, y, width, height } = (await box.boundingBox())!;
+  const screen = page.viewportSize()!;
+  expect(y + height).toBeLessThanOrEqual(screen.height);
+  expect(x).toBeGreaterThanOrEqual(24);
+  expect(x + width).toBeLessThanOrEqual(screen.width - 24);
+  await expect(button).toBeHidden();
+  const size = await box.getByLabel("Your question").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(size).toBeGreaterThanOrEqual(16);
+
+  // Its square slides along the button's own line, never above or below it.
+  await page.evaluate(() => {
+    const tops = new Set<number>();
+    Object.assign(window, { tops });
+    const look = () => {
+      const square = document.querySelector<HTMLElement>("b.chat-key.fixed");
+      if (square && !square.hidden) tops.add(Math.round(square.getBoundingClientRect().top));
+      requestAnimationFrame(look);
+    };
+    look();
+    scrollTo(0, 1000);
+  });
+  await expect(button).toBeVisible();
+  const line = Math.round((await button.boundingBox())!.y);
+  expect(await page.evaluate(() => [...(window as unknown as { tops: Set<number> }).tops])).toEqual([line]);
+
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(button).toBeHidden();
+  await expect(box.getByText(">", { exact: true })).toBeVisible();
+});
+
+test("a question typed on the home page opens the window with it, and there is a way back", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const box = page.getByRole("region", { name: "Ask me about my work" });
+  await box.getByLabel("Your question").fill("what did you do with robotics");
+  await box.getByLabel("Your question").press("Enter");
+
+  const chat = page.getByRole("dialog", { name: "Ask glyn.dev" });
+  await expect(chat.getByText("what did you do with robotics")).toBeVisible();
+  await expect(chat.getByRole("region", { name: "projects/recycling-robot" })).toBeVisible();
+
+  // Closed, it is the box again, with nothing left in its line.
+  await chat.getByRole("button", { name: "Close" }).tap();
+  await expect(chat).toHaveCount(0);
+  await expect(box).toBeVisible();
+  await expect(box.getByLabel("Your question")).toHaveValue("");
+  await box.getByRole("button", { name: "back to our conversation" }).tap();
+  await expect(chat.getByText("what did you do with robotics")).toBeVisible();
 });

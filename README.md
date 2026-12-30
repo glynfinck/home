@@ -159,6 +159,11 @@ asked. `/admin/settings?tab=chat` says who it is open to (nobody,
 only the admin, everyone), which model answers, and every limit below. Closing
 it there works from the next question.
 
+The home page has a box for it (`ask-box.tsx`) where the graph is without the
+chat, and the window opens out of that. When the box scrolls away its green
+square slides along the bottom of the screen to the corner and is the button
+(`dock.tsx`).
+
 **What it can see.** Only `lib/chat/library.ts`: published records, projects,
 posts, papers and the About page, read with the same readers the pages use,
 and the READMEs of public repositories (below). It has four lookups, `search`,

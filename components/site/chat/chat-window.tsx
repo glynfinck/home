@@ -45,7 +45,7 @@ export function ChatWindow({
   open,
   instant,
   question,
-  buttonBox,
+  home,
   model,
   maxLength,
   protect,
@@ -55,8 +55,8 @@ export function ChatWindow({
   instant: boolean;
   /** Asked as soon as it opens. */
   question?: string;
-  /** Where the button is, for the opening and closing to come from and go to. */
-  buttonBox: () => DOMRect | undefined;
+  /** What the opening comes out of and the closing goes back into: the button, or the home page's box. */
+  home: () => { of: "button" | "box"; el: HTMLElement } | undefined;
   model: string;
   maxLength: number;
   protect: boolean;
@@ -93,13 +93,15 @@ export function ChatWindow({
     el.scrollTop = Math.min(el.scrollHeight - el.clientHeight, top);
   }, []);
 
-  /** Tells the opening and closing where the button and the prompt are, from the window's own edges. */
+  /** Tells the opening and closing where the button or the box is, and the prompt, from the window's own edges. */
   const measure = React.useCallback(() => {
     const box = panel.current?.getBoundingClientRect();
     const line = prompt.current?.getBoundingClientRect();
-    const from = buttonBox();
-    if (!box || !line || !from) return;
+    const place = home();
+    if (!box || !line || !place) return;
+    const from = place.el.getBoundingClientRect();
     const set = (name: string, value: number) => panel.current!.style.setProperty(name, `${Math.round(value)}px`);
+    panel.current!.dataset.from = place.of;
     set("--e", box.right - from.right);
     set("--f", box.bottom - from.bottom);
     set("--w", from.width);
@@ -107,7 +109,10 @@ export function ChatWindow({
     set("--l", line.left - box.left);
     set("--r", box.right - line.right);
     set("--b", box.bottom - line.bottom);
-  }, [buttonBox]);
+    // The window hangs from its right edge, and from the top on a phone or the bottom elsewhere.
+    set("--x", from.right - box.right);
+    set("--y", window.matchMedia(SMALL).matches ? from.top - box.top : from.bottom - box.bottom);
+  }, [home]);
 
   // Opening, in the order it has to happen: place it, then put the cursor in it.
   const [wasOpen, setWasOpen] = React.useState(false);

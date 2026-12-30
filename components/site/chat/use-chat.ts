@@ -2,14 +2,13 @@
 
 import * as React from "react";
 
+import { SAVED } from "@/components/site/chat/open-chat";
 import { CAPTCHA } from "@/lib/chat/captcha";
 import type { Catalogue } from "@/lib/chat/catalogue";
 import { runCommand } from "@/lib/chat/commands";
 import type { ChatEvent } from "@/lib/chat/events";
 import { readConversation, withEvent, withNote, type Conversation, type Turn } from "@/lib/chat/transcript";
 import { refusalLines } from "@/lib/chat/words";
-
-const SAVED = "glyn-chat";
 
 /** `crypto.randomUUID` needs https, which a phone on the local network hasn't got. */
 const newId = () =>

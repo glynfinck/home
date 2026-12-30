@@ -887,6 +887,7 @@
  * ------------------------------------------------------------------------- */
 @layer components {
   .chat-button,
+  .chat-key,
   .chat-morph {
     background: var(--brand);
     color: oklch(0.141 0.005 285.823);
@@ -911,6 +912,17 @@
   .chat-button:focus-visible {
     outline-color: var(--ring);
   }
+  /* The > on its own: in the home page's box, and on its way to the corner. */
+  .chat-key {
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1;
+  }
+  .chat-key[hidden] {
+    display: none;
+  }
   .chat-button b,
   .chat-morph b {
     flex: none;
@@ -927,6 +939,11 @@
   }
   .chat-button[data-play] span {
     animation: chat-unfold 1s steps(14) 1s backwards;
+  }
+  /* On the home page the chat's box comes first. The button is there once the
+     box's square has got to the corner, and then it unfolds. */
+  body:has([data-ask-box]) .chat-button:not([data-docked]) {
+    visibility: hidden;
   }
 
   .chat-window {
@@ -993,6 +1010,16 @@
   .chat-window[data-phase="closing"] .chat-morph {
     animation: chat-bar-close 0.34s both;
   }
+  /* Out of the home page's box, and back into it. */
+  .chat-window[data-from="box"][data-phase="opening"] {
+    animation: chat-from-box 0.46s cubic-bezier(0.3, 0, 0.1, 1) backwards;
+  }
+  .chat-window[data-from="box"][data-phase="closing"] {
+    animation: chat-to-box 0.36s cubic-bezier(0.3, 0, 0.1, 1) both;
+  }
+  .chat-window[data-from="box"] .chat-morph {
+    animation: none !important;
+  }
 
   /* | / - \ turning in one cell. Left to itself the text wraps after the |, which looks like two spinners. */
   .chat-spin {
@@ -1040,6 +1067,14 @@
       animation: chat-unfold-back 4.6s 1s backwards;
     }
   }
+  body:has([data-ask-box]) .chat-button span {
+    animation: none;
+  }
+  @media (min-width: 768px) {
+    body:has([data-ask-box]) .chat-button[data-docked="slid"] span {
+      animation: chat-unfold 0.42s steps(14) backwards;
+    }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .chat-button span,
@@ -1051,6 +1086,22 @@
     }
   }
 
+  @keyframes chat-from-box {
+    from {
+      width: var(--w);
+      height: var(--h);
+      border-radius: 10px;
+      translate: var(--x) var(--y);
+    }
+  }
+  @keyframes chat-to-box {
+    to {
+      width: var(--w);
+      height: var(--h);
+      border-radius: 10px;
+      translate: var(--x) var(--y);
+    }
+  }
   @keyframes chat-unfold {
     from {
       width: 0;
