@@ -1,6 +1,5 @@
-import { ADMIN_PAGES } from "@/components/admin/admin-pages";
-import { ListPageSkeleton } from "@/components/admin/admin-skeletons";
+import { adminScreen } from "@/components/admin/admin-screens";
 
 export default function Loading() {
-  return <ListPageSkeleton page={ADMIN_PAGES.posts} rows={5} />;
+  return adminScreen("/admin/posts");
 }

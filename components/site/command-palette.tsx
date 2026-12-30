@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/command";
 import type { SearchGroup, SearchItem } from "@/lib/data/search";
 import type { NavItem } from "@/lib/nav";
+import { setOff } from "@/lib/on-the-way";
 import { useVisualViewportVars } from "@/lib/visual-viewport";
 
 const GROUP_ORDER: SearchGroup[] = ["Posts", "Research", "Projects", "Experience", "Tags"];
@@ -144,7 +145,10 @@ export function CommandPalette({
     (href: string) => {
       const url = new URL(href, window.location.href);
       if (url.hash && url.pathname === window.location.pathname) window.location.hash = url.hash;
-      else router.push(href);
+      else {
+        setOff(href);
+        router.push(href);
+      }
     },
     [router],
   );
@@ -243,7 +247,7 @@ export function CommandPalette({
                   <CommandItem
                     key={item.href}
                     value={`go ${item.label} ${item.href}`}
-                    onSelect={() => run(() => router.push(item.href))}
+                    onSelect={() => run(() => go(item.href))}
                   >
                     <ArrowUpRight className="text-muted-foreground" />
                     {item.label}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { AdminPageOnTheWay } from "@/components/admin/admin-page-on-the-way";
 import { AdminNavbar } from "@/components/admin/admin-nav";
 import { AdminFooter } from "@/components/admin/admin-chrome";
 import { adminNavCounts } from "@/lib/data/admin";
@@ -45,14 +46,17 @@ export default async function AdminLayout({
       {/* Hidden while an editor is open: its own top row takes this place
           (`data-editor-shell`, see globals.css). */}
       <AdminNavbar counts={counts} />
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-12">{children}</main>
-        <AdminFooter
-          name={settings.name}
-          location={settings.location}
-          timezone={settings.timezone}
-          onSite={onSite}
-        />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-12">{children}</main>
+          <AdminFooter
+            name={settings.name}
+            location={settings.location}
+            timezone={settings.timezone}
+            onSite={onSite}
+          />
+        </div>
+        <AdminPageOnTheWay />
       </div>
       <SelfExclusion />
     </div>

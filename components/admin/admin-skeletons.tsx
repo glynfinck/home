@@ -335,6 +335,29 @@ const Announce = () => (
   </span>
 );
 
+/** The list of visits, while another page of it loads. */
+export function VisitsListSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="mt-10">
+      <div className="flex h-[1.5625rem] items-start border-b border-border/60">
+        <Skeleton className="mt-0.5 h-3 w-20" />
+      </div>
+      <div className="divide-y divide-border/60">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 py-3.5 sm:gap-x-6">
+            <TextLines widths={["w-32"]} row="h-5" bar="h-3.5" />
+            <TextLines widths={["w-28"]} row="h-5" bar="h-2.5" />
+            <div className="max-sm:col-span-2">
+              <TextLines widths={[i % 2 ? "w-1/2" : "w-3/4"]} row="h-5" bar="h-2.5" />
+            </div>
+            <TextLines widths={["w-28"]} row="h-5" bar="h-2.5" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Analytics below its toolbar: the KPI strip, the chart, six rankings side by
  * side and the list of visits. Shown by the route's loading state, and on its
@@ -366,24 +389,35 @@ export function AnalyticsBodySkeleton({ announce = true }: { announce?: boolean 
         ))}
       </div>
 
-      <div className="mt-10">
-        <div className="flex h-[1.5625rem] items-start border-b border-border/60">
-          <Skeleton className="mt-0.5 h-3 w-20" />
-        </div>
-        <div className="divide-y divide-border/60">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 py-3.5 sm:gap-x-6">
-              <TextLines widths={["w-32"]} row="h-5" bar="h-3.5" />
-              <TextLines widths={["w-28"]} row="h-5" bar="h-2.5" />
-              <div className="max-sm:col-span-2">
-                <TextLines widths={[i % 2 ? "w-1/2" : "w-3/4"]} row="h-5" bar="h-2.5" />
-              </div>
-              <TextLines widths={["w-28"]} row="h-5" bar="h-2.5" />
-            </div>
-          ))}
-        </div>
-      </div>
+      <VisitsListSkeleton />
     </>
+  );
+}
+
+/** The conversations, while others load. */
+export function ConversationsSkeleton() {
+  return (
+    <div className="mt-4 grid gap-4">
+      {[2, 1, 1].map((questions, i) => (
+        <section
+          key={i}
+          className="overflow-hidden rounded-xl border border-border/70 bg-card lg:grid lg:grid-cols-[minmax(0,1fr)_17rem]"
+        >
+          <div className="grid content-start gap-1.5 border-b border-border/70 px-4 py-3 lg:order-last lg:border-b-0 lg:border-l lg:py-4">
+            <TextLines widths={["w-28"]} row="h-5" bar="h-3.5" />
+            <TextLines widths={["w-3/4", "w-2/3"]} row="h-5" bar="h-2.5" />
+          </div>
+          <div className="divide-y divide-border/50">
+            {Array.from({ length: questions }, (_, j) => (
+              <div key={j} className="grid gap-1.5 px-4 py-3 lg:py-4">
+                <TextLines widths={["w-1/2"]} row="h-6" bar="h-4" />
+                <TextLines widths={["w-full", "w-2/3"]} row="h-[1.42rem]" bar="h-3" />
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -399,27 +433,7 @@ export function QuestionsBodySkeleton({ announce = true }: { announce?: boolean 
         ))}
       </div>
       <Skeleton className="mt-8 h-8 w-full sm:w-80" />
-      <div className="mt-4 grid gap-4">
-        {[2, 1, 1].map((questions, i) => (
-          <section
-            key={i}
-            className="overflow-hidden rounded-xl border border-border/70 bg-card lg:grid lg:grid-cols-[minmax(0,1fr)_17rem]"
-          >
-            <div className="grid content-start gap-1.5 border-b border-border/70 px-4 py-3 lg:order-last lg:border-b-0 lg:border-l lg:py-4">
-              <TextLines widths={["w-28"]} row="h-5" bar="h-3.5" />
-              <TextLines widths={["w-3/4", "w-2/3"]} row="h-5" bar="h-2.5" />
-            </div>
-            <div className="divide-y divide-border/50">
-              {Array.from({ length: questions }, (_, j) => (
-                <div key={j} className="grid gap-1.5 px-4 py-3 lg:py-4">
-                  <TextLines widths={["w-1/2"]} row="h-6" bar="h-4" />
-                  <TextLines widths={["w-full", "w-2/3"]} row="h-[1.42rem]" bar="h-3" />
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
+      <ConversationsSkeleton />
     </>
   );
 }

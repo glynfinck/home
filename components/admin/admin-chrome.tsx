@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/site/link";
 
 import { CommandLine } from "@/components/site/command-line";
 import { Footer } from "@/components/site/footer";

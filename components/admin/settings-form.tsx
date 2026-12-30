@@ -41,7 +41,7 @@ import {
 import { ResumeUploadField } from "@/components/admin/upload-fields";
 import { CommandLine } from "@/components/site/command-line";
 import { GitHubIcon, LinkedInIcon, XIcon } from "@/components/site/social-icons";
-import { SITE_COMMANDS } from "@/lib/commands";
+import { ABOUT_COMMAND } from "@/lib/commands";
 import { checkGithub, saveAllSettings } from "@/lib/actions/admin";
 import type { AdminGitHub } from "@/lib/data/admin";
 import {
@@ -813,7 +813,7 @@ function WhoamiPreview({ profile }: { profile: ProfileSettings }) {
     <LivePreview label="whoami" note="beside the story on /about" className="max-w-[19rem]">
       {facts.length > 0 ? (
         <div className="font-mono text-sm">
-          <CommandLine command={SITE_COMMANDS.about} className="text-sm text-foreground" />
+          <CommandLine command={ABOUT_COMMAND} className="text-sm text-foreground" />
           <dl className="mt-3 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
             {facts.map((fact, i) => (
               <div key={i} className="contents">

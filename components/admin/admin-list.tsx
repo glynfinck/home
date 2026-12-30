@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/site/link";
 
 import { StatusBadge } from "@/components/admin/status-badge";
 import { cn } from "@/lib/utils";

@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { ActionResult } from "@/lib/actions/admin";
+import { setOff } from "@/lib/on-the-way";
 
 export type DeleteProps = {
   /** What it is, with a capital: "Post". */
@@ -69,7 +70,10 @@ export function DeleteDialog({
         return;
       }
       toast.success(`${label} deleted`);
-      if (redirectTo) router.push(redirectTo);
+      if (redirectTo) {
+        setOff(redirectTo);
+        router.push(redirectTo);
+      }
       router.refresh();
     });
   }

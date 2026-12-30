@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
         {
           paths: [
             {
+              name: "next/link",
+              message: "Use Link from @/components/site/link: it shows the next page's skeleton from the tap.",
+            },
+            {
               name: "next/navigation",
               importNames: ["usePathname"],
               message:

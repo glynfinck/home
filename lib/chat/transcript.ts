@@ -46,7 +46,7 @@ export function withEvent(turn: Turn, event: ChatEvent): Turn {
     case "card":
       return { ...turn, lines: [...lines, { kind: "card", card: event.card }] };
     case "next":
-      return { ...turn, next: [...turn.next, event.question] };
+      return { ...turn, next: [...new Set([...turn.next, event.question])] };
     case "again":
       return { ...turn, lines: lines.filter((l) => l.kind === "step"), next: [] };
     case "end":

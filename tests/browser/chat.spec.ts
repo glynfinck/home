@@ -104,6 +104,9 @@ test("it fills the screen, and the page behind it is out of reach", async ({ pag
   const size = await chat.getByLabel("Your question").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(size).toBeGreaterThanOrEqual(16);
 
+  // Its contents can't slide up inside it, which a hidden overflow lets the browser do.
+  expect(await chat.evaluate((el) => ((el.scrollTop = 40), el.scrollTop))).toBe(0);
+
   await chat.getByRole("button", { name: "Close" }).tap();
   await expect(chat).toHaveCount(0);
   await expect.poll(reachable).toBe(true);

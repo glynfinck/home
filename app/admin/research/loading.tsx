@@ -1,6 +1,5 @@
-import { ADMIN_PAGES } from "@/components/admin/admin-pages";
-import { ListPageSkeleton } from "@/components/admin/admin-skeletons";
+import { adminScreen } from "@/components/admin/admin-screens";
 
 export default function Loading() {
-  return <ListPageSkeleton action="w-26.5" page={ADMIN_PAGES.research} rows={3} />;
+  return adminScreen("/admin/research");
 }

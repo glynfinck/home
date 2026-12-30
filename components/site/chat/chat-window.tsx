@@ -124,6 +124,12 @@ export function ChatWindow({
     set("--y", window.matchMedia(SMALL).matches ? from.top - box.top : from.bottom - box.bottom);
   }, [home]);
 
+  /** Puts the cursor in the prompt, but not on a phone: its keyboard would cover the questions to tap. */
+  const ready = React.useCallback(() => {
+    const to = window.matchMedia("(pointer: coarse)").matches ? panel.current : input.current;
+    to?.focus({ preventScroll: true });
+  }, []);
+
   // Opening, in the order it has to happen: place it, then put the cursor in it.
   const [wasOpen, setWasOpen] = React.useState(false);
   if (open !== wasOpen) {
@@ -134,10 +140,8 @@ export function ChatWindow({
     if (!open) return;
     measure();
     follow();
-    // A phone's keyboard would cover the questions to tap.
-    if (window.matchMedia("(pointer: coarse)").matches) panel.current?.focus({ preventScroll: true });
-    else if (!instant) input.current?.focus({ preventScroll: true });
-  }, [open, instant, measure, follow]);
+    if (!instant || window.matchMedia("(pointer: coarse)").matches) ready();
+  }, [open, instant, measure, follow, ready]);
 
   const close = React.useCallback(() => {
     // The keyboard goes as the window does, not once it has gone.
@@ -149,6 +153,17 @@ export function ChatWindow({
     measure();
     setPhase("closing");
   }, [measure, onClose]);
+
+  // Another page came behind it, by Back or the search: out of its way.
+  const [behind, setBehind] = React.useState(pathname);
+  React.useEffect(() => {
+    if (behind === pathname) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- closing measures the page that has just come
+    setBehind(pathname);
+    if (!open || !covers || phase === "closing") return;
+    if (small) close();
+    else setBig(false);
+  }, [behind, pathname, open, covers, phase, small, close]);
 
   // Covering the page means the page behind it is out of reach.
   React.useEffect(() => {
@@ -177,10 +192,14 @@ export function ChatWindow({
   }, [turns, catalogue, follow]);
 
   function ask(text: string) {
+    // One at a time. What is being written stays.
+    if (working) return;
     following.current = true;
     setDraft("");
     setSelected(0);
     void chat.ask(text);
+    // The question that was picked goes, and the focus would go with it.
+    if (document.activeElement !== input.current) ready();
   }
 
   const asked = React.useRef<string>(undefined);
@@ -227,6 +246,7 @@ export function ChatWindow({
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setSelected((at + (event.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length);
+      requestAnimationFrame(() => panel.current?.querySelector("[data-selected]")?.scrollIntoView({ block: "nearest" }));
     } else if (event.key === "Tab" && menu.length > 0 && !event.shiftKey) {
       event.preventDefault();
       pick(choices[at]);
@@ -268,7 +288,7 @@ export function ChatWindow({
           else setPhase("open");
         }}
         onKeyDown={onKeyDown}
-        className="chat-window fixed z-50 flex overflow-hidden bg-background font-mono text-[13px] leading-[1.6] text-foreground/80 outline-none"
+        className="chat-window fixed z-50 flex overflow-clip bg-background font-mono text-[13px] leading-[1.6] text-foreground/80 outline-none"
       >
         <span aria-hidden className="chat-morph">
           <b>&gt;</b>ask glyn.dev
@@ -320,7 +340,10 @@ export function ChatWindow({
                     doing={DOING[i % DOING.length]}
                     catalogue={catalogue}
                     model={model}
-                    onStop={chat.stop}
+                    onStop={() => {
+                      chat.stop();
+                      ready();
+                    }}
                   />
                 ))}
                 {suggestions.length > 0 ? (
@@ -505,7 +528,7 @@ function Choices({
           )}
         >
           {numbered ? (
-            <span className="min-w-0">
+            <span className="min-w-0 wrap-anywhere">
               <span aria-hidden className="inline-block w-[2ch]">
                 {i === selected ? ">" : ""}
               </span>
@@ -613,7 +636,7 @@ function LineOf({ line, catalogue }: { line: Line; catalogue: Catalogue | null }
           {line.result ? (
             <p className="flex items-start pl-3.5 text-muted-foreground">
               <Elbow />
-              {line.result}
+              <span className="min-w-0 wrap-anywhere">{line.result}</span>
             </p>
           ) : null}
         </div>
@@ -642,7 +665,7 @@ function LineOf({ line, catalogue }: { line: Line; catalogue: Catalogue | null }
       return (
         <p className="flex items-start text-muted-foreground">
           <Elbow />
-          <span className="min-w-0">{line.text}</span>
+          <span className="min-w-0 wrap-anywhere">{line.text}</span>
         </p>
       );
   }

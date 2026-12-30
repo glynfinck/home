@@ -1,5 +1,5 @@
-import { MediaSkeleton } from "@/components/admin/admin-skeletons";
+import { adminScreen } from "@/components/admin/admin-screens";
 
 export default function Loading() {
-  return <MediaSkeleton />;
+  return adminScreen("/admin/media");
 }

@@ -1,6 +1,5 @@
-import Link from "next/link";
+import Link from "@/components/site/link";
 
-import { LinkPending } from "@/components/site/route-progress";
 import { formatMonthDay, yearOf } from "@/lib/format";
 import type { PostListItem } from "@/lib/data/posts";
 import { cn } from "@/lib/utils";
@@ -83,7 +82,6 @@ function PostLogRow({
         <h3 className="font-medium tracking-tight transition-colors duration-150 group-hover:text-brand">
           {post.title}
         </h3>
-        <LinkPending />
       </Link>
       <span className="font-mono text-xs text-muted-foreground tabular-nums">
         {post.reading_minutes ? `${post.reading_minutes} min` : null}

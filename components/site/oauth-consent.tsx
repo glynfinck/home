@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/site/link";
 import type { OAuthAuthorizationDetails } from "@supabase/supabase-js";
 import { KeyRound, TriangleAlert } from "lucide-react";
 

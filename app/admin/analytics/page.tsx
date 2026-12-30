@@ -1,10 +1,11 @@
-import Link from "next/link";
+import Link from "@/components/site/link";
 import { Suspense } from "react";
 
 import { AdminPageHeader } from "@/components/admin/admin-chrome";
 import { AdminList } from "@/components/admin/admin-list";
-import { AnalyticsBodySkeleton } from "@/components/admin/admin-skeletons";
+import { AnalyticsBodySkeleton, VisitsListSkeleton } from "@/components/admin/admin-skeletons";
 import { analyticsPage } from "@/components/admin/admin-pages";
+import { WhileItChanges } from "@/components/admin/analytics-loads";
 import { AnalyticsToolbar } from "@/components/admin/analytics-toolbar";
 import { Kpi, KpiStrip, RankCard } from "@/components/admin/stats";
 import { LIST, ListPages, Source, Trail, whereabouts } from "@/components/admin/visit-parts";
@@ -32,14 +33,14 @@ export default async function AnalyticsPage({
       <AdminPageHeader {...analyticsPage(filter.days)} />
       <AnalyticsToolbar part="visits" />
 
-      {/* Switching the range keeps you on this route, so the route's
-          loading.tsx does not show again. Keyed on the range, this boundary
-          is a new one for each, so the header and tabs switch at once and
-          the numbers below fall back to their skeleton while they load. A
-          search keeps what is there until the new numbers are in. */}
-      <Suspense key={filter.days} fallback={<AnalyticsBodySkeleton />}>
-        <AnalyticsBody filter={filter} />
-      </Suspense>
+      {/* The route's loading.tsx doesn't show for a change after the "?", and
+          this fallback only once the server answers. WhileItChanges shows the
+          same skeleton from the tap until then. */}
+      <WhileItChanges part="body" skeleton={<AnalyticsBodySkeleton />}>
+        <Suspense key={filter.days} fallback={<AnalyticsBodySkeleton />}>
+          <AnalyticsBody filter={filter} />
+        </Suspense>
+      </WhileItChanges>
     </div>
   );
 }
@@ -195,17 +196,19 @@ async function AnalyticsBody({ filter }: { filter: VisitFilter }) {
       </div>
 
       <div {...LIST} />
-      <AdminList
-        className="mt-10"
-        summary={`${traffic.visits.total.toLocaleString("en-US")} ${traffic.visits.total === 1 ? "visit" : "visits"}`}
-        hint="newest first, times in UTC"
-        empty={narrowed ? "No visits match that. Take a filter off, or look further back." : "No visits in this time."}
-      >
-        {traffic.visits.rows.map((visit) => (
-          <VisitRow key={visit.visitor} visit={visit} labels={labels} filter={filter} />
-        ))}
-      </AdminList>
-      <ListPages list={traffic.visits} href={(list) => filterHref(PATH, filter, { list })} />
+      <WhileItChanges part="list" skeleton={<VisitsListSkeleton rows={traffic.visits.rows.length} />}>
+        <AdminList
+          className="mt-10"
+          summary={`${traffic.visits.total.toLocaleString("en-US")} ${traffic.visits.total === 1 ? "visit" : "visits"}`}
+          hint="newest first, times in UTC"
+          empty={narrowed ? "No visits match that. Take a filter off, or look further back." : "No visits in this time."}
+        >
+          {traffic.visits.rows.map((visit) => (
+            <VisitRow key={visit.visitor} visit={visit} labels={labels} filter={filter} />
+          ))}
+        </AdminList>
+        <ListPages list={traffic.visits} href={(list) => filterHref(PATH, filter, { list })} />
+      </WhileItChanges>
     </>
   );
 }

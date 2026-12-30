@@ -73,6 +73,16 @@ export function filterHref(path: string, filter: VisitFilter, change: Partial<Vi
   return query ? `${path}?${query}` : path;
 }
 
+/**
+ * What on an Analytics page is about to change on the way from one filter to
+ * another: everything under the toolbar, only its list, or nothing.
+ */
+export function changing(from: VisitFilter, to: VisitFilter): "body" | "list" | null {
+  const differ = (Object.keys(from) as (keyof VisitFilter)[]).filter((name) => from[name] !== to[name]);
+  if (differ.length === 0) return null;
+  return differ.every((name) => name === "show" || name === "list") ? "list" : "body";
+}
+
 /** Whether it leaves anyone out. */
 export const narrows = (filter: VisitFilter): boolean =>
   Boolean(filter.q) || NARROWED_BY.some((name) => filter[name]);

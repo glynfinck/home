@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/site/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Menu } from "lucide-react";
 
@@ -18,12 +18,11 @@ import { ScrollRow } from "@/components/admin/editor-shell";
 import { ADMIN_NAV, type AdminNavItem } from "@/components/admin/nav-items";
 import { RefreshSiteButton } from "@/components/admin/refresh-site-button";
 import { AuthButton } from "@/components/site/auth-button";
-import { LinkPending } from "@/components/site/route-progress";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { Wordmark } from "@/components/site/wordmark";
 import type { AdminNavCounts } from "@/lib/data/admin";
 import { cn } from "@/lib/utils";
-import { useSitePathname } from "@/lib/use-site-pathname";
+import { useShownPathname } from "@/lib/on-the-way";
 
 /**
  * Overview ("/admin") is a prefix of every admin route, so it must match
@@ -72,7 +71,7 @@ function NewCount({ item, counts }: { item: AdminNavItem; counts: AdminNavCounts
  * full-screen sheet, as the public nav does.
  */
 export function AdminNavbar({ counts }: { counts: AdminNavCounts }) {
-  const pathname = useSitePathname();
+  const pathname = useShownPathname();
 
   return (
     <header
@@ -123,7 +122,6 @@ export function AdminNavbar({ counts }: { counts: AdminNavCounts }) {
                   >
                     {item.label}
                     <NewCount item={item} counts={counts} />
-                    <LinkPending />
                   </Link>
                 );
               })}
@@ -143,7 +141,7 @@ export function AdminNavbar({ counts }: { counts: AdminNavCounts }) {
  */
 export function AdminMobileNav({ counts }: { counts: AdminNavCounts }) {
   const [open, setOpen] = React.useState(false);
-  const pathname = useSitePathname();
+  const pathname = useShownPathname();
 
   // On a laptop the section row is on screen, so Next prefetches each
   // section's loading state and a click shows its skeleton at once. On a phone
@@ -193,7 +191,6 @@ export function AdminMobileNav({ counts }: { counts: AdminNavCounts }) {
                   >
                     <span>
                       {item.label}
-                      <LinkPending />
                     </span>
                     {value ? (
                       <span

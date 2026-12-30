@@ -996,9 +996,10 @@
     max-width: 808px;
     margin-inline: auto;
   }
-  /* Not painted over but not painted: where the window ends, there is only the background. */
+  /* Not painted over but not painted: where the window ends, there is only the
+     background. The search (⌘K) opens over the window. */
   @media screen {
-    html[data-chat="covers"] body > :not(.chat-root) {
+    html[data-chat="covers"] body > :not(.chat-root, [data-slot="dialog-overlay"], [data-slot="dialog-content"]) {
       visibility: hidden !important;
     }
   }
@@ -1280,8 +1281,10 @@
    short rise-in on page content. `--i` staggers siblings; motion is dropped
    for reduced-motion users. */
 /* An admin editor (EditorShell in components/admin/editor-shell.tsx) fills
-   the work area and brings its own top row, in the admin bar's place. */
-body:has([data-editor-shell]) [data-admin-bar] {
+   the work area and brings its own top row, in the admin bar's place. With the
+   next page's skeleton over it (AdminPageOnTheWay), that one decides. */
+body:has([data-editor-shell]):not(:has([data-on-the-way])) [data-admin-bar],
+body:has([data-on-the-way] [data-editor-shell]) [data-admin-bar] {
   display: none;
 }
 

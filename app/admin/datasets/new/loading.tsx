@@ -1,5 +1,5 @@
-import { EditorSkeleton } from "@/components/admin/admin-skeletons";
+import { adminScreen } from "@/components/admin/admin-screens";
 
 export default function Loading() {
-  return <EditorSkeleton shape="dataset" isNew />;
+  return adminScreen("/admin/datasets/new");
 }

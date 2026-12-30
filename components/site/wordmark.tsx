@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/site/link";
 
 import { Caret } from "@/components/site/caret";
 import { breadcrumb, sharedSegments } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { useShownPathname } from "@/lib/on-the-way";
 import { useSitePathname } from "@/lib/use-site-pathname";
 
 /** Per-character typing speed, and how long the caret lingers afterwards. */
@@ -54,7 +55,10 @@ export function Wordmark({
    */
   compact?: boolean;
 }) {
-  const pathname = useSitePathname();
+  const here = useSitePathname();
+  const onTheWay = useShownPathname();
+  // A page that names itself is only named while it is there.
+  const pathname = lastLabel ? here : onTheWay;
   const crumbs = breadcrumb(pathname);
   if (lastLabel && crumbs.length > 0) {
     crumbs[crumbs.length - 1] = { ...crumbs[crumbs.length - 1], label: lastLabel };
