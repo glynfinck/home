@@ -113,7 +113,7 @@ export function ChatWindow({
   const [wasOpen, setWasOpen] = React.useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setPhase(instant ? "open" : "opening");
+    if (open) setPhase(instant || window.matchMedia(STILL).matches ? "open" : "opening");
   }
   React.useLayoutEffect(() => {
     if (!open) return;
@@ -147,6 +147,13 @@ export function ChatWindow({
       document.documentElement.style.overflow = overflow;
     };
   }, [open, covers]);
+
+  // And out of sight. An iPhone's keyboard is see-through, and the window ends above it.
+  React.useLayoutEffect(() => {
+    if (!open || !covers || phase !== "open") return;
+    document.documentElement.dataset.chat = "covers";
+    return () => void delete document.documentElement.dataset.chat;
+  }, [open, covers, phase]);
 
   React.useLayoutEffect(() => {
     if (following.current) follow();
@@ -229,7 +236,7 @@ export function ChatWindow({
   if (!open) return null;
   const where = pathname === "/" ? "~" : `~${pathname}`;
   return createPortal(
-    <div ref={root} className="print:hidden">
+    <div ref={root} className="chat-root print:hidden">
       <section
         ref={panel}
         role="dialog"
