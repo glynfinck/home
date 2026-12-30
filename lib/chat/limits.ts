@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { checkBotId } from "botid/server";
 
 import type { Usage } from "@/lib/chat/answer";
+import { CAPTCHA } from "@/lib/chat/captcha";
 import { CHAT_MODELS, readChatSettings, type ChatModel, type ChatSettings } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isBot } from "@/lib/visits";
@@ -38,14 +39,23 @@ export async function currentChatSettings(): Promise<ChatSettings> {
   return readChatSettings(data?.value);
 }
 
+/** A script that says so, or says nothing. Free to check, so it comes before the captcha. */
+export const saysItIsAScript = (request: Request): boolean => isBot(request.headers.get("user-agent"));
+
+/** What Vercel charges to look at one question, in dollars. */
+const captchaCost = () => (process.env.VERCEL ? 0.001 : 0);
+
 /**
- * The invisible captcha: Vercel BotID, on every question. Off Vercel (a laptop,
- * the tests) there is nobody to ask, so only the browser's own name counts.
+ * The invisible captcha: Vercel BotID, on every question. Each look costs
+ * money, so the question has to be counted first (takeQuestion). Off Vercel (a
+ * laptop, the tests) there is nobody to ask.
  */
-export async function looksLikeABot(request: Request): Promise<boolean> {
-  if (isBot(request.headers.get("user-agent"))) return true;
-  if (!process.env.VERCEL) return false;
-  return (await checkBotId()).isBot;
+export async function passesCaptcha(): Promise<boolean> {
+  if (!process.env.VERCEL) return true;
+  const verdict = await checkBotId({ advancedOptions: CAPTCHA });
+  // When Vercel can't say, there is no verdict here, and the package reads that as a person.
+  if (typeof verdict.isBot !== "boolean") throw new Error("The captcha gave no verdict");
+  return !verdict.isBot;
 }
 
 /**
@@ -123,7 +133,7 @@ export async function takeQuestion(
       p_page: asked.page,
       p_question: asked.question,
       p_model: settings.model,
-      p_reserve: worstCost(settings.model),
+      p_reserve: worstCost(settings.model) + captchaCost(),
       p_per_conversation: settings.per_conversation,
       // Trying it out shouldn't lock the admin out of it. The rest still holds.
       p_per_asker: mine ? settings.per_day : settings.per_person,
@@ -159,6 +169,20 @@ export async function earlierTurns(conversation: string): Promise<Turn[]> {
   return data.reverse().map((t) => ({ question: t.question, answer: t.answer ?? "" }));
 }
 
+/**
+ * A question the captcha stopped, or couldn't look at. It gives back the money
+ * held for an answer. A bot's stays on its own address's count, so one address
+ * can only be looked at so many times a day, and off the whole site's, so it
+ * can't use up everyone's questions.
+ */
+export async function turnAway(id: string, outcome: "bot" | "failed"): Promise<void> {
+  const { error } = await createAdminClient()
+    .from("chat_questions")
+    .update({ outcome, cost: captchaCost() })
+    .eq("id", id);
+  if (error) console.error("chat refusal not recorded", error.message);
+}
+
 /** What became of a question, and what it really cost. */
 export async function recordAnswer(
   id: string,
@@ -174,7 +198,7 @@ export async function recordAnswer(
       opened: result.opened,
       tokens_in: usage.read + usage.cacheRead + usage.cacheWrite,
       tokens_out: usage.written,
-      cost: Number(costOf(model, usage).toFixed(6)),
+      cost: Number((costOf(model, usage) + captchaCost()).toFixed(6)),
       answered_at: new Date().toISOString(),
     })
     .eq("id", id);

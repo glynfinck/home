@@ -196,15 +196,20 @@ of an opened file, taken from the file and not from the model.
 | Size of the request, and it comes from this site | `app/api/chat/route.ts` | 10 kB |
 | Whether the chat is open | settings | only the admin |
 | Length of the question | settings | 500 characters |
-| Captcha nobody sees, on every question | Vercel BotID, `looksLikeABot` | on, in production |
 | Questions in one conversation, from one visitor a day, from everyone a day | `ask_chat` in Postgres | 15, 20, 100 |
 | Questions a minute from one visitor | `ask_chat` in Postgres | 10 |
 | Dollars a day, and in 30 days | `ask_chat` in Postgres | 2, 20 |
+| Captcha nobody sees, on every question | Vercel BotID with Deep Analysis, `passesCaptcha` | on, in production |
 
 One answer gets 5 lookups, 60,000 tokens to read and 2,000 to write. Its most
 expensive outcome is held back from the day's money before it starts and
 swapped for the real cost after. Any check that can't run is a refusal. A
 budget on the AI Gateway is a second lock on the same door.
+
+The captcha comes last because each look costs $0.001. A question it stops
+stays on that address's count and off the site's, so a bot can neither run up
+that bill nor use up everyone else's questions. `lib/chat/captcha.ts` sets how
+closely it looks, whatever Vercel's dashboard says.
 
 `chat_questions` keeps each question and answer for 30 days. An address is
 only kept as a scrambled id that changes every day (`askerId`).

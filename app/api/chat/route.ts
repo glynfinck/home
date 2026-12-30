@@ -10,9 +10,11 @@ import {
   askerId,
   currentChatSettings,
   earlierTurns,
-  looksLikeABot,
+  passesCaptcha,
   recordAnswer,
+  saysItIsAScript,
   takeQuestion,
+  turnAway,
   type Refusal,
 } from "@/lib/chat/limits";
 import { chatModel } from "@/lib/chat/model";
@@ -66,7 +68,7 @@ export async function POST(request: Request) {
     if (question.length > settings.question_length) return refuse("too-long");
     const mine = await allowed("settings:write");
     if (settings.open === "me" && !mine) return refuse("closed");
-    if (await looksLikeABot(request)) return refuse("bot");
+    if (saysItIsAScript(request)) return refuse("bot");
 
     const taken = await takeQuestion(
       { conversation, asker: askerId(clientIp(request.headers)), page, question },
@@ -74,6 +76,15 @@ export async function POST(request: Request) {
       mine,
     );
     if ("refused" in taken) return refuse(taken.refused);
+
+    const person = await passesCaptcha().catch(async (error) => {
+      await turnAway(taken.id, "failed");
+      throw error;
+    });
+    if (!person) {
+      await turnAway(taken.id, "bot");
+      return refuse("bot");
+    }
 
     const [library, turns] = await Promise.all([getLibrary(), earlierTurns(conversation)]);
     const line = new TextEncoder();

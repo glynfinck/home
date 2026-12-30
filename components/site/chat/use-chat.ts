@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { CAPTCHA } from "@/lib/chat/captcha";
 import type { Catalogue } from "@/lib/chat/catalogue";
 import { runCommand } from "@/lib/chat/commands";
 import type { ChatEvent } from "@/lib/chat/events";
@@ -76,7 +77,7 @@ export function useChat({ page, maxLength, protect }: { page: string; maxLength:
   React.useEffect(() => {
     if (!protect) return;
     guard.current ??= import("botid/client/core")
-      .then(({ initBotId }) => initBotId({ protect: [{ path: "/api/chat", method: "POST" }] }))
+      .then(({ initBotId }) => initBotId({ protect: [{ path: "/api/chat", method: "POST", advancedOptions: CAPTCHA }] }))
       .catch(() => {
         guard.current = null;
       });
