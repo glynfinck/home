@@ -18,6 +18,7 @@ const LIMITS = {
   p_per_day: 100,
   p_day_spend: 100,
   p_month_spend: 100,
+  p_per_minute: 100,
 };
 type Limits = typeof LIMITS;
 
@@ -75,6 +76,25 @@ describe("ask_chat", () => {
     expect((await ask(limits)).over_limit).toBe("day");
     // The ones it refused left nothing behind.
     expect(await count()).toBe(4);
+  });
+
+  it("slows down a visitor who asks faster than anyone could read, and only them", async () => {
+    const [asker, limits] = ["visitor", { p_per_minute: 3 }];
+    const same = await Promise.all(Array.from({ length: 8 }, () => ask(limits, { asker })));
+    expect(same.filter((a) => a.question_id)).toHaveLength(3);
+    expect(same.filter((a) => a.over_limit === "busy")).toHaveLength(5);
+    expect((await ask(limits)).over_limit).toBeNull();
+    // A limit that lasts longer is the one to hear about.
+    expect((await ask({ ...limits, p_per_asker: 3 }, { asker })).over_limit).toBe("asker");
+    // A minute later there is room again.
+    await db.from("chat_questions").update({ asked_at: new Date(Date.now() - 61_000).toISOString() }).eq("asker", asker);
+    expect((await ask(limits, { asker })).over_limit).toBeNull();
+  });
+
+  it("lets ten a minute through when it isn't told how many", async () => {
+    // As the app that is live while the migration runs calls it.
+    const all = await Promise.all(Array.from({ length: 12 }, () => ask({ p_per_minute: undefined }, { asker: "visitor" })));
+    expect(all.filter((a) => a.question_id)).toHaveLength(10);
   });
 
   it("never spends past the day's or the month's money", async () => {

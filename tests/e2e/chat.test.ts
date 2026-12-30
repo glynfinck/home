@@ -100,6 +100,15 @@ describe("turned away before the AI is asked", () => {
     expect(await rows()).toHaveLength(3);
   });
 
+  it("a visitor who asks faster than anyone could read", async () => {
+    // Enough money for all of them, so that isn't what stops any.
+    await set({ open: "everyone", day_spend: 10 });
+    const all = await Promise.all(Array.from({ length: 14 }, () => ask({}, { address: "203.0.113.8" })));
+    const said = await Promise.all(all.map(async (r) => (r.ok ? (await r.text(), "answered") : (await refusal(r)).join(" "))));
+    expect(said.filter((s) => s === "answered")).toHaveLength(10);
+    expect(said.filter((s) => s === "429 busy")).toHaveLength(4);
+  });
+
   it("a flood from one home's many IPv6 addresses, under many names", async () => {
     await set({ open: "everyone", per_person: 2 });
     const all = await Promise.all(

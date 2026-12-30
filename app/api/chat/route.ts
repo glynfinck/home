@@ -35,6 +35,7 @@ const STATUS: Record<Refusal, number> = {
   closed: 503,
   bot: 403,
   conversation: 429,
+  busy: 429,
   asker: 429,
   day: 429,
   month: 429,
@@ -47,8 +48,7 @@ const refuse = (refused: Refusal, status = STATUS[refused]) =>
 /**
  * One question to the visitor chat, answered as a stream of JSON lines
  * (lib/chat/events.ts). The checks run cheapest first and the AI is called
- * only once all of them pass. Vercel's firewall has already turned away
- * anyone asking more than a few times a minute.
+ * only once all of them pass.
  */
 export async function POST(request: Request) {
   // Browsers always say how much they are sending.

@@ -1096,6 +1096,7 @@ export type Database = {
           p_per_asker: number
           p_per_conversation: number
           p_per_day: number
+          p_per_minute?: number
           p_question: string
           p_reserve: number
         }

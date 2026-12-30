@@ -8,7 +8,6 @@ const REFUSALS: Record<string, { text: string; contact?: boolean }> = {
   asker: { text: "That was your last question for today. The count starts again at midnight UTC.", contact: true },
   day: { text: "The chat has reached its limit for today. It opens again at midnight UTC.", contact: true },
   month: { text: "The chat has used up its budget for now.", contact: true },
-  // Vercel's firewall, which answers for itself.
   busy: { text: "That's a lot of questions at once. Wait a minute and ask again." },
   offline: { text: "The site can't be reached. Check your connection and ask again." },
   failed: { text: "Something went wrong and the question wasn't answered. Ask again." },
