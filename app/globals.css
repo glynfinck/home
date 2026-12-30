@@ -1004,7 +1004,7 @@
   }
   .chat-morph {
     position: absolute;
-    z-index: 1;
+    z-index: 2;
     opacity: 0;
     pointer-events: none;
   }
@@ -1050,15 +1050,33 @@
   @media (max-width: 767px), (max-height: 499px) {
     .chat-window,
     .chat-window[data-big] {
-      top: var(--vv-top, 0px);
+      top: 0;
       right: 0;
       bottom: auto;
       width: 100%;
-      height: var(--vv-height, 100dvh);
+      height: 100%;
       border-width: 0;
       border-radius: 0;
       box-shadow: none;
-      transition: none;
+      /* Moved only if iOS slides its view. Never resized (lib/above-keyboard.ts). */
+      translate: 0 var(--slid, 0px);
+      transition: translate 0.2s;
+    }
+    /* The keyboard's own pace, near enough. Below it there is only background:
+       the keyboard is see-through. */
+    .chat-foot {
+      z-index: 1;
+      background: var(--background);
+      transform: translateY(calc(-1 * var(--keys, 0px)));
+      transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+      will-change: transform;
+    }
+    .chat-foot::after {
+      content: "";
+      position: absolute;
+      inset: 100% 0 auto;
+      height: 100vh;
+      background: inherit;
     }
   }
   @media (max-width: 767px) {
@@ -1087,6 +1105,7 @@
     .chat-key,
     .chat-button span,
     .chat-window,
+    .chat-foot,
     .chat-morph,
     .chat-spin > span {
       animation: none !important;

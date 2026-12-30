@@ -117,8 +117,86 @@ const drawnBehind = (page: Page) =>
       .map((el) => el.tagName),
   );
 
+/** Puts a pretend iPhone keyboard under the page. Only the visual viewport hears of one. */
+async function withKeyboard(page: Page) {
+  await page.evaluate(() => {
+    const view = window.visualViewport!;
+    const now = { height: view.height, offsetTop: 0 };
+    Object.defineProperty(view, "height", { get: () => now.height });
+    Object.defineProperty(view, "offsetTop", { get: () => now.offsetTop });
+    view.addEventListener("keyboard", (event) => {
+      Object.assign(now, (event as CustomEvent).detail);
+      view.dispatchEvent(new Event("resize"));
+      view.dispatchEvent(new Event("scroll"));
+    });
+  });
+  const { height } = page.viewportSize()!;
+  return (keys: number, offsetTop = 0) =>
+    page.evaluate(
+      (detail) => void window.visualViewport!.dispatchEvent(new CustomEvent("keyboard", { detail })),
+      { height: height - keys, offsetTop },
+    );
+}
+
+test("the keyboard moves the prompt line up and down, and never the window", async ({ page }) => {
+  const chat = await open(page, "/projects");
+  const { width, height } = page.viewportSize()!;
+  const keyboard = await withKeyboard(page);
+  const input = chat.getByLabel("Your question");
+  const log = chat.getByRole("log");
+  const foot = () => chat.locator("form").evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
+  const whole = { x: 0, y: 0, width, height };
+
+  // iOS slides the page for a field that is tapped, but not for one focused this way.
+  await page.evaluate(() => {
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (options) {
+      if (this instanceof HTMLInputElement) document.body.dataset.still = String(options?.preventScroll);
+      focus.call(this, options);
+    };
+  });
+  await input.tap();
+  await expect(input).toBeFocused();
+  await expect(page.locator("body")).toHaveAttribute("data-still", "true");
+
+  await keyboard(300);
+  await expect.poll(foot).toBe(height - 300);
+  expect(await chat.boundingBox()).toEqual(whole);
+  // The cursor is hidden on the way, and back once there.
+  await expect.poll(() => input.evaluate((el) => el.style.caretColor)).toBe("");
+  // All of the conversation can still be scrolled to.
+  const clear = await log.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    const said = el.firstElementChild!.getBoundingClientRect().bottom;
+    return Math.round(document.querySelector('[role="dialog"] form')!.getBoundingClientRect().top - said);
+  });
+  expect(clear).toBeGreaterThanOrEqual(0);
+
+  // These keep it up.
+  await chat.getByRole("button", { name: "/ commands" }).tap();
+  await expect(input).toBeFocused();
+  const menu = (await chat.getByRole("group", { name: "Commands and pages" }).locator("..").boundingBox())!;
+  expect(menu.y).toBeGreaterThanOrEqual(0);
+
+  // Down without waiting for word of it, which iOS sends late, and up again the same way.
+  await input.evaluate((el) => el.blur());
+  await expect.poll(foot).toBe(height);
+  await keyboard(0);
+  await input.tap();
+  await expect.poll(foot).toBe(height - 300);
+  await keyboard(300);
+
+  // If iOS slides its view all the same, the window goes there in one move.
+  await keyboard(300, 40);
+  await expect.poll(async () => (await chat.boundingBox())!.y).toBe(40);
+  await input.evaluate((el) => el.blur());
+  await keyboard(0);
+  await expect.poll(() => chat.boundingBox()).toEqual(whole);
+});
+
 test("with the keyboard up, the page behind neither moves nor shows", async ({ page }) => {
   const chat = await open(page);
+  const keyboard = await withKeyboard(page);
   // WebKit has no Touch constructor, so a plain event stands in for a finger. Whether it is cancelled is what counts.
   const drag = (name: string) =>
     page.evaluate((name) => {
@@ -134,11 +212,14 @@ test("with the keyboard up, the page behind neither moves nor shows", async ({ p
   expect((await drag("log")).end).toBe(0);
   expect((await drag("log")).stopped).toBe(true);
 
-  // The keyboard is see-through and the window ends above it, so the page isn't drawn at all.
+  // The keyboard is see-through, so the page isn't drawn at all.
   await expect.poll(() => drawnBehind(page)).toEqual([]);
 
   // Room for a few lines, as above a keyboard.
-  await page.evaluate(() => document.documentElement.style.setProperty("--vv-height", "300px"));
+  await chat.getByLabel("Your question").tap();
+  await keyboard(page.viewportSize()!.height - 300);
+  await expect.poll(async () => (await drag("log")).end).toBeGreaterThan(2);
+  await chat.getByRole("log").evaluate((el) => (el.scrollTop = 0));
 
   // The conversation scrolls, and from either end there is always something to scroll.
   const first = await drag("log");
