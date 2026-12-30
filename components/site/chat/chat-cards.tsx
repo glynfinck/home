@@ -116,11 +116,17 @@ const Links = ({ links }: { links: ProofLink[] }) => (
   </span>
 );
 
+/** Only for something that can be opened. What can't says nothing about it. */
 const ProofLine = ({ links }: { links: ProofLink[] }) => (
   <span className="flex gap-[1ch]">
-    <Tick on={links.length > 0} className="text-[length:inherit] leading-[inherit]" />
-    {links.length > 0 ? <Links links={links} /> : "his own account"}
+    <Checkable on />
+    <Links links={links} />
   </span>
+);
+
+/** The tick beside what a visitor can check, and its space beside what they can't, so the names line up. */
+const Checkable = ({ on }: { on: boolean }) => (
+  <Tick on={on} className={cn("text-[length:inherit] leading-[inherit]", !on && "invisible")} />
 );
 
 /** Something that opens a record in the window, by typing the command for it. */
@@ -145,10 +151,10 @@ function RecordCard({ row, all, whole }: { row: ExperienceRow; all: ExperienceRo
   const place = row.organisation ?? (parent && (parent.organisation ?? parent.title));
   const facts: [string, React.ReactNode][] = [["when", years(row)]];
   if (place) facts.push([parent ? "at" : "with", place]);
-  if (row.teamSize) facts.push(["team", row.teamSize === 1 ? "just him" : `${row.teamSize} people`]);
+  if (row.teamSize) facts.push(["team", row.teamSize === 1 ? "just me" : `${row.teamSize} people`]);
   if (row.stack.length > 0) facts.push(["stack", row.stack.join(", ")]);
   if (row.highlights.length > 0) facts.push(["numbers", row.highlights.map((h) => `${h.value} ${h.label}`).join(", ")]);
-  facts.push(["proof", <ProofLine key="proof" links={row.links} />]);
+  if (row.links.length > 0) facts.push(["proof", <ProofLine key="proof" links={row.links} />]);
   facts.push([
     "more",
     <Links key="more" links={[...row.pages, { label: "on the graph", href: `/experience#${row.slug}` }]} />,
@@ -228,7 +234,7 @@ function ProofCard({ ids, catalogue }: { ids: string[]; catalogue: Catalogue }) 
         {items.map((item) => (
           <li key={item.id} className={ROW}>
             <span className="flex min-w-0 gap-[1ch]">
-              <Tick on className="text-[length:inherit] leading-[inherit]" />
+              <Checkable on />
               <Opens id={item.id}>{item.title}</Opens>
             </span>
             <span className="shrink-0">
@@ -250,7 +256,7 @@ function StackCard({ name, catalogue }: { name: string; catalogue: Catalogue }) 
         {uses.map((use) => (
           <li key={use.id} className={ROW}>
             <span className="flex min-w-0 gap-[1ch]">
-              <Tick on={use.links.length > 0} className="text-[length:inherit] leading-[inherit]" />
+              <Checkable on={use.links.length > 0} />
               <Opens id={use.id}>{use.title}</Opens>
             </span>
             <span className="shrink-0 text-muted-foreground">{use.date ? formatWhen(use.date) : null}</span>
@@ -289,7 +295,7 @@ function RecordsCard({ catalogue }: { catalogue: Catalogue }) {
         {newestFirst(catalogue.records).map((row) => (
           <li key={row.id} className={ROW}>
             <span className="flex min-w-0 gap-[1ch]">
-              <Tick on={row.links.length > 0} className="text-[length:inherit] leading-[inherit]" />
+              <Checkable on={row.links.length > 0} />
               <Opens id={recordId(row)}>{row.title}</Opens>
             </span>
             <span className="shrink-0 text-muted-foreground">{formatWhen(row.date)}</span>

@@ -69,6 +69,7 @@ describe("searchLibrary", () => {
     expect(ids("kdb+")).toEqual(["experience/kdb-tools"]);
     expect(ids("time series database")).toEqual(["experience/kdb-tools"]);
     expect(ids("What has he built with KX?")).toEqual(["experience/kdb-tools"]);
+    expect(ids("What have you built with KX?")).toEqual(["experience/kdb-tools"]);
     expect(ids("robots")).toEqual(["experience/robot", "blog/post"]);
   });
 
@@ -114,7 +115,7 @@ describe("a record as text", () => {
     organisation: null, ended: null, parts: [], teamSize: null, highlights: [], stack: [], links: [], pages: [], ...over,
   });
 
-  it("carries the team and the proof, so neither can be left out of an answer", () => {
+  it("carries the team and what can be opened, and doesn't make a point of having nothing", () => {
     const job = row({ id: "2", career: true, title: "Engineering Physics", organisation: "UBC", ended: "2021" });
     const robot = row({
       parent: "2",
@@ -125,14 +126,14 @@ describe("a record as text", () => {
     });
     const text = recordText(robot, [job, robot], "learning");
     expect(text).toContain("Where: at Engineering Physics, UBC");
-    expect(text).toContain("Team: 4 people");
+    expect(text).toContain("Team: 4 of us");
     expect(text).toContain("before: 3 frames");
-    expect(text).toContain("a visitor can check it (code)");
+    expect(text).toContain("A visitor can open: code");
     expect(text).toContain("Part of: learning");
     expect(text).toContain("projects/robot");
     // An address would be one it could repeat.
     expect(text).not.toContain("https://");
-    expect(recordText(job, [job, robot])).toContain("Glyn's own account");
+    expect(recordText(job, [job, robot])).not.toMatch(/proof|own account|visitor/i);
     expect(recordText(job, [job, robot])).toContain("Done there: Trashbot");
   });
 });

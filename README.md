@@ -153,7 +153,9 @@ by `supabase db reset` after `seed.sql`). After that, figures are edited at
 ## The visitor chat
 
 The green button on every public page opens a window that answers questions
-about Glyn's work. `/admin/settings?tab=chat` says who it is open to (nobody,
+about Glyn's work, as Glyn: in the first person and the way he writes
+(`lib/chat/prompt.ts`). The window says it is an AI, and it says so again when
+asked. `/admin/settings?tab=chat` says who it is open to (nobody,
 only the admin, everyone), which model answers, and every limit below. Closing
 it there works from the next question.
 

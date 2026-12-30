@@ -47,7 +47,7 @@ const unique = (words: string[]) => [...new Set(words.map((w) => w.trim()).filte
 
 const lines = (...rows: (string | false | 0 | null | undefined)[]) => rows.filter(Boolean).join("\n");
 
-/** A record as text: what its row on /experience shows once it is open. */
+/** A record as text: what its row on /experience shows once it is open, in Glyn's own voice as the records are. */
 export function recordText(row: ExperienceRow, rows: ExperienceRow[], branch?: string): string {
   const parent = rows.find((r) => r.id === row.parent);
   const under = rows.filter((r) => r.parent === row.id).map((r) => r.title);
@@ -56,7 +56,7 @@ export function recordText(row: ExperienceRow, rows: ExperienceRow[], branch?: s
     `${row.title}${row.organisation ? `, ${row.organisation}` : ""}`,
     row.summary,
     `When: ${formatWhen(row.date)}${row.ended ? ` to ${formatWhen(row.ended)}` : row.career ? ", when it started" : ""}`,
-    parent ? `Where: at ${parent.title}${parent.organisation ? `, ${parent.organisation}` : ""}` : !row.career && "Where: in his own time",
+    parent ? `Where: at ${parent.title}${parent.organisation ? `, ${parent.organisation}` : ""}` : !row.career && "Where: in my own time",
     branch && `Part of: ${branch}`,
     ...row.parts.map((part) =>
       [
@@ -64,13 +64,11 @@ export function recordText(row: ExperienceRow, rows: ExperienceRow[], branch?: s
         ...part.changes.map((c) => `  before: ${c.before}\n  after: ${c.after}`),
       ].join("\n"),
     ),
-    row.teamSize && (row.teamSize === 1 ? "Team: he did it alone" : `Team: ${row.teamSize} people, so credit the team and not only him`),
+    row.teamSize && (row.teamSize === 1 ? "Team: just me" : `Team: ${row.teamSize} of us`),
     row.highlights.length > 0 && `Numbers: ${row.highlights.map((h) => `${h.label} ${h.value}`).join("; ")}`,
     row.stack.length > 0 && `Built with: ${row.stack.join(", ")}`,
     under.length > 0 && `Done there: ${under.join("; ")}`,
-    proof.length > 0
-      ? `Proof: a visitor can check it (${proof.join(", ")})`
-      : "Proof: Glyn's own account. Nothing outside the site backs it up",
+    proof.length > 0 && `A visitor can open: ${proof.join(", ")}`,
     row.pages.length > 0 && `More on the site: ${row.pages.map((p) => idOf(p.href)).join(", ")}`,
   );
 }

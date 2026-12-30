@@ -484,8 +484,8 @@ function Welcome({ where }: { where: string }) {
   return (
     <Boxed label="glyn.dev/ask" brand className="space-y-2.5">
       <p>
-        <strong className="font-medium text-foreground">Ask me about Glyn&apos;s work.</strong>{" "}
-        I&apos;m an AI that can read everything public on this site. I can get things wrong.
+        <strong className="font-medium text-foreground">Ask me about my work.</strong>{" "}
+        {"This is an AI that answers as me, Glyn, from what I've published here. It can get things wrong."}
       </p>
       <Facts
         rows={[
@@ -543,7 +543,7 @@ function TurnLines({
       ) : null}
       {answered ? (
         <p className="text-xs text-muted-foreground">
-          {model}
+          AI answer, {model}
           {read > 0 ? `, read ${read} ${read === 1 ? "page" : "pages"}` : null}
         </p>
       ) : null}
