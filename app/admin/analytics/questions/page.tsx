@@ -7,7 +7,7 @@ import { questionsPage } from "@/components/admin/admin-pages";
 import { AnalyticsToolbar } from "@/components/admin/analytics-toolbar";
 import { ConversationCard } from "@/components/admin/conversation-card";
 import { Kpi, KpiStrip, RankCard } from "@/components/admin/stats";
-import { ListPages, Source } from "@/components/admin/visit-parts";
+import { LIST, ListPages, Source } from "@/components/admin/visit-parts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { adminGetQuestions, type AdminQuestions } from "@/lib/data/visits";
 import { filterHref, narrows, readFilter, type NarrowedBy, type Shown, type VisitFilter } from "@/lib/visit-filter";
@@ -106,6 +106,7 @@ async function QuestionsBody({ filter }: { filter: VisitFilter }) {
         />
       </div>
 
+      <div {...LIST} />
       <section className="admin-rise mt-8" style={{ "--i": 7 } as React.CSSProperties}>
         <Tabs value={filter.show}>
           <TabsList aria-label="Which questions" className="max-sm:flex max-sm:w-full">
@@ -124,7 +125,7 @@ async function QuestionsBody({ filter }: { filter: VisitFilter }) {
           ))}
           {conversations.total === 0 ? <Nothing filter={filter} counts={counts} /> : null}
         </div>
-        <ListPages at={filter.list} more={conversations.more} href={(list) => filterHref(PATH, filter, { list })} />
+        <ListPages list={conversations} href={(list) => filterHref(PATH, filter, { list })} />
       </section>
     </>
   );

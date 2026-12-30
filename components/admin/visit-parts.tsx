@@ -1,6 +1,17 @@
 import * as React from "react";
 import Link from "next/link";
 
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
+import { pagesAround, type Paged } from "@/lib/paging";
+import { cn } from "@/lib/utils";
 import { DEVICES, countryName, wordsOf } from "@/lib/visit-stats";
 import { DIRECT, type Device } from "@/lib/visit-filter";
 
@@ -64,24 +75,45 @@ export function Trail({ pages, q = "" }: { pages: string[]; q?: string }) {
 export const whereabouts = (country: string | null, device: string | null): string =>
   [country && countryName(country), device && DEVICES[device as Device]?.toLowerCase()].filter(Boolean).join(", ");
 
-/** Older and newer, under a list that is longer than a page. */
-export function ListPages({ at, more, href }: { at: number; more: boolean; href: (page: number) => string }) {
-  if (at === 1 && !more) return null;
-  const link = "py-2 text-brand hover:underline";
+/** Where a page's list starts. Its pages link here, below the header that stays at the top. */
+export const LIST = { id: "list", className: "md:scroll-mt-14" };
+
+/** Which part of the list this is, and the way to the others. */
+export function ListPages({ list, href }: { list: Paged; href: (page: number) => string }) {
+  if (list.pages === 1) return null;
+  const { at, pages, first, last, total } = list;
+  const to = (page: number) => `${href(page)}#${LIST.id}`;
+  const size = "size-9 font-mono text-xs tabular-nums max-md:h-11 max-[359px]:w-7";
   return (
-    <nav aria-label="More of the list" className="mt-4 flex justify-between font-mono text-xs">
-      {at > 1 ? (
-        <Link href={href(at - 1)} className={link}>
-          ← newer
-        </Link>
-      ) : (
-        <span />
-      )}
-      {more ? (
-        <Link href={href(at + 1)} className={link}>
-          older →
-        </Link>
-      ) : null}
-    </nav>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <p className="font-mono text-xs text-muted-foreground tabular-nums">
+        {first.toLocaleString("en-US")}–{last.toLocaleString("en-US")} of {total.toLocaleString("en-US")}
+      </p>
+      <Pagination className="-mr-2">
+        <PaginationContent className="gap-0.5">
+          {at > 1 ? (
+            <PaginationItem>
+              <PaginationPrevious href={to(at - 1)} className={size} />
+            </PaginationItem>
+          ) : null}
+          {pagesAround(at, pages).map((page, i) => (
+            <PaginationItem key={page ?? `gap-${i}`}>
+              {page === null ? (
+                <PaginationEllipsis className="w-6 max-[359px]:w-5" />
+              ) : (
+                <PaginationLink href={to(page)} isActive={page === at} aria-label={`Page ${page}`} className={cn(size, page > 999 && "w-auto px-2")}>
+                  {page}
+                </PaginationLink>
+              )}
+            </PaginationItem>
+          ))}
+          {at < pages ? (
+            <PaginationItem>
+              <PaginationNext href={to(at + 1)} className={size} />
+            </PaginationItem>
+          ) : null}
+        </PaginationContent>
+      </Pagination>
+    </div>
   );
 }
