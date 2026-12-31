@@ -968,6 +968,11 @@
     --l: 16px;
     --r: 16px;
     --b: 42px;
+    /* The width of the conversation, the height under the prompt line, and how
+       thick the box's edge is where the window has none. */
+    --c: 100%;
+    --u: 42px;
+    --edge: 0px;
     right: 24px;
     bottom: 24px;
     width: 548px;
@@ -1022,12 +1027,74 @@
   .chat-window[data-phase="closing"] .chat-morph {
     animation: chat-bar-close 0.34s both;
   }
-  /* Out of the home page's box, and back into it. */
+  /* Out of the home page's box, and back into it. The window's edge and prompt
+     line are the box's: only what is between them fades from one to the other.
+     It gets there a little before it goes, so what is swapped is the same. */
   .chat-window[data-from="box"][data-phase="opening"] {
     animation: chat-from-box 0.46s cubic-bezier(0.3, 0, 0.1, 1) backwards;
+    .chat-foot {
+      animation: chat-foot-from-box 0.46s cubic-bezier(0.3, 0, 0.1, 1) backwards;
+    }
+    .chat-line {
+      animation: chat-line-from-box 0.46s cubic-bezier(0.3, 0, 0.1, 1) backwards;
+    }
+    header,
+    aside,
+    [role="log"],
+    .chat-line > *,
+    .chat-line ~ * {
+      animation: chat-fade 0.24s 0.14s linear backwards;
+    }
   }
   .chat-window[data-from="box"][data-phase="closing"] {
-    animation: chat-to-box 0.36s cubic-bezier(0.3, 0, 0.1, 1) both;
+    animation: chat-to-box 0.42s cubic-bezier(0.3, 0, 0.1, 1) both;
+    .chat-foot {
+      animation: chat-foot-to-box 0.42s cubic-bezier(0.3, 0, 0.1, 1) both;
+    }
+    .chat-line {
+      animation: chat-line-to-box 0.42s cubic-bezier(0.3, 0, 0.1, 1) both;
+    }
+    header,
+    aside,
+    [role="log"],
+    .chat-line > *,
+    .chat-line ~ * {
+      animation: chat-fade 0.18s linear reverse both;
+    }
+    /* Beside the conversation in full screen, it would keep the line from the box's width. */
+    aside {
+      animation:
+        chat-fade 0.18s linear reverse both,
+        chat-aside 0.42s cubic-bezier(0.3, 0, 0.1, 1) both;
+    }
+  }
+  .chat-window[data-from="box"]:not([data-phase="open"]) [role="log"] .chat-column {
+    width: var(--c);
+  }
+  [data-ask-box] {
+    transition: border-color 0s 0.33s;
+    > * {
+      transition: opacity 0.16s 0.16s;
+    }
+    > form {
+      transition: opacity 0s 0.33s;
+    }
+    /* The name sits in the edge, so it comes as the window's own edge goes. */
+    > span {
+      transition: opacity 0.09s 0.33s;
+    }
+  }
+  [data-ask-box][data-away] {
+    visibility: hidden;
+    border-color: transparent;
+    transition: visibility 0s 0.14s;
+    > * {
+      opacity: 0;
+      transition: opacity 0.14s;
+    }
+    > form {
+      transition: none;
+    }
   }
   .chat-window[data-from="box"] .chat-morph {
     animation: none !important;
@@ -1059,6 +1126,7 @@
       border-width: 0;
       border-radius: 0;
       box-shadow: none;
+      --edge: 1px;
       /* Moved only if iOS slides its view. Never resized (lib/above-keyboard.ts). */
       translate: 0 var(--slid, 0px);
       transition: translate 0.2s;
@@ -1108,7 +1176,10 @@
     .chat-window,
     .chat-foot,
     .chat-morph,
-    .chat-spin > span {
+    .chat-spin > span,
+    .chat-window *,
+    [data-ask-box],
+    [data-ask-box] > * {
       animation: none !important;
       transition: none !important;
     }
@@ -1148,19 +1219,107 @@
     }
   }
   @keyframes chat-from-box {
-    from {
+    0% {
       width: var(--w);
       height: var(--h);
+      border-color: var(--brand);
       border-radius: 10px;
+      outline: 1px solid var(--brand);
+      outline-offset: -1px;
       translate: var(--x) var(--y);
+      background: transparent;
+    }
+    35% {
+      background: var(--background);
+    }
+    100% {
+      outline: 1px solid transparent;
+      outline-offset: -1px;
     }
   }
   @keyframes chat-to-box {
-    to {
+    0% {
+      outline: 1px solid transparent;
+      outline-offset: -1px;
+    }
+    38% {
+      background: var(--background);
+      animation-timing-function: linear;
+    }
+    72% {
+      background: transparent;
+    }
+    80% {
       width: var(--w);
       height: var(--h);
+      border-color: var(--brand);
       border-radius: 10px;
+      outline: 1px solid var(--brand);
+      outline-offset: -1px;
       translate: var(--x) var(--y);
+      opacity: 1;
+      animation-timing-function: linear;
+    }
+    100% {
+      width: var(--w);
+      height: var(--h);
+      border-color: var(--brand);
+      border-radius: 10px;
+      outline: 1px solid var(--brand);
+      outline-offset: -1px;
+      translate: var(--x) var(--y);
+      background: transparent;
+      opacity: 0;
+    }
+  }
+  /* The box's line is at its foot and as wide as it, and starts with a green square. */
+  @keyframes chat-foot-from-box {
+    0% {
+      padding-inline: var(--edge);
+      background: transparent;
+      translate: 0 calc(var(--u) - var(--edge));
+    }
+    35% {
+      background: var(--background);
+    }
+  }
+  @keyframes chat-foot-to-box {
+    38% {
+      background: var(--background);
+      animation-timing-function: linear;
+    }
+    72% {
+      background: transparent;
+    }
+    80%,
+    100% {
+      padding-inline: var(--edge);
+      background: transparent;
+      translate: 0 calc(var(--u) - var(--edge));
+    }
+  }
+  @keyframes chat-line-from-box {
+    from {
+      border-left-width: 52px;
+      padding-block: 2px;
+    }
+  }
+  @keyframes chat-line-to-box {
+    80%,
+    100% {
+      border-left-width: 52px;
+      padding-block: 2px;
+    }
+  }
+  @keyframes chat-aside {
+    80%,
+    100% {
+      margin-right: -18.75rem;
+    }
+  }
+  @keyframes chat-fade {
+    from {
+      opacity: 0;
     }
   }
   @keyframes chat-unfold {

@@ -7,8 +7,12 @@ import { useSyncExternalStore } from "react";
  */
 const EVENT = "open-chat";
 
-/** `box` is the home page's box, while it is on the page. The chat opens out of it and folds back into it. */
-const state = { here: false, open: false, box: null as HTMLElement | null };
+/**
+ * `box` is the home page's box, while it is on the page. The chat opens out of
+ * it and folds back into it. `up` is while the window is there to stay: not
+ * once it is closing, when the box is already back underneath.
+ */
+const state = { here: false, up: false, box: null as HTMLElement | null };
 const listeners = new Set<() => void>();
 
 export function tellChat(change: Partial<typeof state>) {
@@ -22,7 +26,7 @@ const subscribe = (tell: () => void) => {
 };
 
 export const useChatIsHere = () => useSyncExternalStore(subscribe, () => state.here, () => false);
-export const useChatIsOpen = () => useSyncExternalStore(subscribe, () => state.open, () => false);
+export const useChatIsUp = () => useSyncExternalStore(subscribe, () => state.up, () => false);
 export const useAskBox = () => useSyncExternalStore(subscribe, () => state.box, () => null);
 
 /** Where the tab keeps its conversation (use-chat.ts). */
@@ -35,7 +39,7 @@ const hasTurns = () => {
     return false;
   }
 };
-/** Whether this tab has a conversation to go back to. Looked at again as the window opens and closes. */
+/** Whether this tab has a conversation to go back to. Looked at again when the window says so. */
 export const useHasTalked = () => useSyncExternalStore(subscribe, hasTurns, () => false);
 
 /** The window and all it needs load when someone first opens it, or is about to. */
