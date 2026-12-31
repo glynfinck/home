@@ -113,6 +113,7 @@ export type Database = {
           cost: number
           country: string | null
           device: string | null
+          doubted: boolean
           id: string
           mine: boolean
           model: string
@@ -137,6 +138,7 @@ export type Database = {
           cost: number
           country?: string | null
           device?: string | null
+          doubted?: boolean
           id?: string
           mine?: boolean
           model: string
@@ -161,6 +163,7 @@ export type Database = {
           cost?: number
           country?: string | null
           device?: string | null
+          doubted?: boolean
           id?: string
           mine?: boolean
           model?: string
@@ -1109,6 +1112,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      answer_doubted: {
+        Args: {
+          p_day_spend: number
+          p_id: string
+          p_per_asker: number
+          p_per_day: number
+        }
+        Returns: boolean
+      }
       ask_chat: {
         Args: {
           p_asker: string

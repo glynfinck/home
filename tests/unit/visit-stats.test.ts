@@ -37,6 +37,7 @@ const question = (over: Partial<Question> = {}): Question => ({
   answer: "An arm that sorts recycling.",
   outcome: "answered",
   over_limit: null,
+  doubted: false,
   unsure: false,
   mine: false,
   referrer: null,

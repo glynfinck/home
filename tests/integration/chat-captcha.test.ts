@@ -18,6 +18,7 @@ vi.mock("@/lib/chat/code", () => ({ repoCode: {} }));
 vi.mock("@/lib/chat/answer", () => ({ answerQuestion }));
 
 import { POST } from "@/app/api/chat/route";
+import { askerId } from "@/lib/chat/limits";
 
 const db = adminClient();
 const nobody = "00000000-0000-0000-0000-000000000000";
@@ -50,6 +51,26 @@ const ask = async (address = "203.0.113.20") => {
   return response.ok ? "answered" : (JSON.parse(text) as { refused: string }).refused;
 };
 
+/** Questions already answered today though the captcha doubted them: from the address `ask` uses, or from others. */
+async function doubted({ asker = 0, others = 0, cost = 0.001 }: { asker?: number; others?: number; cost?: number }) {
+  const row = (from: string) => ({
+    conversation_id: randomUUID(),
+    asker: from,
+    question: "earlier",
+    model: "none",
+    outcome: "answered",
+    doubted: true,
+    cost,
+    // Not in the last minute, which has a limit of its own.
+    asked_at: new Date(Math.max(Date.now() - 120_000, new Date().setUTCHours(0, 0, 0, 0))).toISOString(),
+  });
+  const { error } = await db.from("chat_questions").insert([
+    ...Array.from({ length: asker }, () => row(askerId("203.0.113.20"))),
+    ...Array.from({ length: others }, (_, i) => row(`other-${i}`)),
+  ]);
+  if (error) throw error;
+}
+
 let before: unknown;
 beforeAll(async () => {
   before = (await db.from("site_settings").select("value").eq("key", "chat").maybeSingle()).data?.value;
@@ -81,16 +102,40 @@ describe("the captcha", () => {
     expect(await rows()).toEqual([{ outcome: "answered", cost: 0.003, answer: "Yes." }]);
   });
 
-  it("stops a bot before the AI is asked, and gives back the money held for an answer", async () => {
+  it("answers a few of the questions it doubts, since a work network can hide a person", async () => {
     checkBotId.mockResolvedValue({ isBot: true });
+    expect(await ask()).toBe("answered");
+    const { data } = await db.from("chat_questions").select("outcome, doubted");
+    expect(data).toEqual([{ outcome: "answered", doubted: true }]);
+  });
+
+  it("then stops a bot before the AI is asked, and gives back the money held for an answer", async () => {
+    checkBotId.mockResolvedValue({ isBot: true });
+    await doubted({ asker: 10 });
+    answerQuestion.mockClear();
     expect(await ask()).toBe("bot");
     expect(answerQuestion).not.toHaveBeenCalled();
-    expect(await rows()).toEqual([{ outcome: "bot", cost: 0.001, answer: null }]);
+    expect((await rows()).at(-1)).toEqual({ outcome: "bot", cost: 0.001, answer: null });
+    // Someone else has their own.
+    expect(await ask("203.0.113.21")).toBe("answered");
+  });
+
+  it("doubts only so many in all, and for only so much money", async () => {
+    checkBotId.mockResolvedValue({ isBot: true });
+    await doubted({ others: 25 });
+    expect(await ask()).toBe("bot");
+    await clear();
+    await doubted({ others: 2, cost: 0.25 });
+    expect(await ask()).toBe("bot");
+    // Nobody who passes is held back by it.
+    checkBotId.mockResolvedValue({ isBot: false });
+    expect(await ask()).toBe("answered");
   });
 
   it("is only asked about one address so many times", async () => {
     await set({ open: "everyone", per_person: 3 });
     checkBotId.mockResolvedValue({ isBot: true });
+    await doubted({ others: 25 });
     const said: string[] = [];
     for (let i = 0; i < 6; i++) said.push(await ask());
     expect(said).toEqual(["bot", "bot", "bot", "asker", "asker", "asker"]);
@@ -98,8 +143,9 @@ describe("the captcha", () => {
   });
 
   it("doesn't let bots use up everyone else's questions", async () => {
-    await set({ open: "everyone", per_day: 2 });
+    await set({ open: "everyone", per_day: 27 });
     checkBotId.mockResolvedValue({ isBot: true });
+    await doubted({ others: 25 });
     for (let i = 0; i < 4; i++) expect(await ask(`203.0.113.${30 + i}`)).toBe("bot");
     checkBotId.mockResolvedValue({ isBot: false });
     expect(await ask("203.0.113.40")).toBe("answered");

@@ -110,7 +110,9 @@ function EndingChip({ question }: { question: Question }) {
               ? "failed"
               : question.outcome === "asked"
                 ? "being answered"
-                : null;
+                : question.doubted
+                  ? "taken for a bot"
+                  : null;
   if (!words) return null;
   return (
     <Chip
