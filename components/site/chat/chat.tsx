@@ -1,15 +1,20 @@
 "use client";
 
 import * as React from "react";
-import dynamic from "next/dynamic";
 
 import { useDock } from "@/components/site/chat/dock";
-import { loadWindow, onOpenChat, tellChat, useAskBox } from "@/components/site/chat/open-chat";
+import {
+  loadWindow,
+  onOpenChat,
+  tellChat,
+  useAskBox,
+  useChatWindow,
+  warmWindow,
+  type Opening,
+} from "@/components/site/chat/open-chat";
 import { sessionIsAdmin } from "@/lib/actions/session";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-
-const ChatWindow = dynamic(loadWindow, { ssr: false });
 
 /** Whether the window was open when the page was left, and whether the button has had its turn. */
 const OPEN = "glyn-chat-open";
@@ -61,8 +66,10 @@ export function Chat({
   const [open, setOpen] = React.useState(false);
   /** Reopened with the page rather than by a press, so it doesn't play. */
   const [restored, setRestored] = React.useState(false);
-  const [loaded, setLoaded] = React.useState(false);
-  const [question, setQuestion] = React.useState<string>();
+  /** From the first opening on, so that the conversation outlives the window. */
+  const [used, setUsed] = React.useState(false);
+  const [opening, setOpening] = React.useState<Opening>({});
+  const ChatWindow = useChatWindow();
   const button = React.useRef<HTMLButtonElement>(null);
   const box = useAskBox();
   useDock(here ? box : null, button, open);
@@ -89,38 +96,48 @@ export function Chat({
     };
   }, [openTo]);
 
-  const show = React.useCallback((ask?: string) => {
-    setQuestion(ask);
-    setLoaded(true);
-    setRestored(false);
-    setOpen(true);
-    remember(OPEN, true);
-    remember(SEEN, true);
+  const close = React.useCallback(() => {
+    setOpen(false);
+    remember(OPEN, false);
   }, []);
+  const show = React.useCallback(
+    (how: Opening = {}) => {
+      setOpening(how);
+      setUsed(true);
+      setRestored(false);
+      setOpen(true);
+      remember(OPEN, true);
+      remember(SEEN, true);
+      loadWindow().catch(close);
+    },
+    [close],
+  );
 
   React.useEffect(() => {
     tellChat({ here });
     if (!here) return;
     if (remembers(OPEN) && window.matchMedia("(min-width: 768px)").matches) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- what the tab remembers isn't known until it's in the browser
-      setLoaded(true);
+      setUsed(true);
       setRestored(true);
       setOpen(true);
+      loadWindow().catch(close);
     }
     const stopListening = onOpenChat(show);
     return () => {
       tellChat({ here: false });
       stopListening();
     };
-  }, [here, show]);
+  }, [here, show, close]);
 
   // Ready before the first tap, which would show nothing while it loads. Once
-  // the page itself has had its turn.
+  // the page itself has had its turn, which is soon where the box is: that is
+  // the first thing there to press.
   React.useEffect(() => {
     if (!here) return;
-    const timer = setTimeout(() => void loadWindow(), 2000);
+    const timer = setTimeout(warmWindow, box ? 400 : 2000);
     return () => clearTimeout(timer);
-  }, [here]);
+  }, [here, box]);
 
   // It moves when the page opens (it comes that way from the server, or it would
   // be seen whole first) and once more past halfway down, then never again.
@@ -151,18 +168,15 @@ export function Chat({
     if (!el) return;
     return box && el.dataset.has !== "true" ? { of: "box" as const, el: box } : { of: "button" as const, el };
   }, [box]);
-  const close = React.useCallback(() => {
-    setOpen(false);
-    remember(OPEN, false);
-  }, []);
 
   // Closed, however that happened: back to where it came from, once that can be seen again.
   React.useEffect(() => {
     if (!open) return;
     return () => {
       const to = home();
-      // On a phone the keyboard would come up with the box's line.
-      const line = to?.of === "box" && window.matchMedia("(pointer: fine)").matches ? to.el.querySelector("input") : null;
+      // Not on a phone, where the line would look picked from then on.
+      const fine = window.matchMedia("(pointer: fine)").matches;
+      const line = to?.of === "box" && fine ? to.el.querySelector<HTMLElement>("[data-ask-line]") : null;
       requestAnimationFrame(() => (line ?? to?.el)?.focus({ preventScroll: true }));
     };
   }, [open, home]);
@@ -178,7 +192,7 @@ export function Chat({
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={() => show()}
-          onPointerEnter={() => void loadWindow()}
+          onPointerEnter={warmWindow}
           data-chat-button=""
           data-play=""
           // Hidden, not gone, while the window is up: the window opens from
@@ -189,11 +203,13 @@ export function Chat({
           <span>ask glyn.dev</span>
         </button>
       </div>
-      {loaded ? (
+      {used && ChatWindow ? (
+        // eslint-disable-next-line react-hooks/static-components -- the same one every time, once loaded
         <ChatWindow
           open={open}
           instant={restored}
-          question={question}
+          question={opening.question}
+          toWrite={opening.write}
           home={home}
           model={model}
           maxLength={maxLength}
