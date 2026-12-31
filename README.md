@@ -214,6 +214,7 @@ of an opened file, taken from the file and not from the model.
 | Questions a minute from one visitor | `ask_chat` in Postgres | 10 |
 | Dollars a day, and in 30 days | `ask_chat` in Postgres | 2, 20 |
 | Captcha nobody sees, on every question | Vercel BotID with Deep Analysis, `passesCaptcha` | on, in production |
+| Answers a day for people it takes for a bot: from one visitor, in all, in dollars | `answer_doubted` in Postgres | 10, 25, 0.50 |
 
 One answer gets 5 lookups, 60,000 tokens to read and 2,000 to write. Its most
 expensive outcome is held back from the day's money before it starts and
@@ -224,6 +225,10 @@ The captcha comes last because each look costs $0.001. A question it stops
 stays on that address's count and off the site's, so a bot can neither run up
 that bill nor use up everyone else's questions. `lib/chat/captcha.ts` sets how
 closely it looks, whatever Vercel's dashboard says.
+
+It is sometimes wrong about people at work: a company's security proxy hides
+what it looks at. So a few of the questions it doubts are answered each day,
+marked `doubted` in the list, and only the ones past that are refused.
 
 **What was asked.** `/admin/analytics/questions` lists every question with its
 answer and where it came from, next to the visits. `chat_questions` keeps them

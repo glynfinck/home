@@ -57,7 +57,7 @@ const questionsSince = (supabase: DbClient, since: Date): Promise<Question[]> =>
     supabase
       .from("chat_questions")
       .select(
-        "id, conversation_id, asker, visitor, page, question, answer, outcome, over_limit, unsure, mine, referrer, ref_code, country, device, cost, asked_at",
+        "id, conversation_id, asker, visitor, page, question, answer, outcome, over_limit, doubted, unsure, mine, referrer, ref_code, country, device, cost, asked_at",
       )
       .gte("asked_at", since.toISOString())
       .order("asked_at", { ascending: false })

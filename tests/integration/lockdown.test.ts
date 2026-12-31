@@ -49,6 +49,7 @@ const RPCS: [string, Record<string, unknown>][] = [
   ["open_share_link", { p_code: "nope" }],
   ["tag_key", { tag: "C++" }],
   ["connect_experience", { p_branches: [], p_records: [] }],
+  ["answer_doubted", { p_id: "00000000-0000-0000-0000-000000000000", p_per_asker: 1, p_per_day: 1, p_day_spend: 1 }],
   [
     "ask_chat",
     {

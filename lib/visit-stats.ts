@@ -27,6 +27,8 @@ export type Question = {
   answer: string | null;
   outcome: string;
   over_limit: string | null;
+  /** The captcha took them for a bot, and they were answered all the same. */
+  doubted: boolean;
   unsure: boolean;
   mine: boolean;
   referrer: string | null;

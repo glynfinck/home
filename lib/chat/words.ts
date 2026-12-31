@@ -10,7 +10,7 @@ export const unsure = (about = "that"): string =>
 /** What the window says when a question isn't taken, by the reason the route gives. */
 const REFUSALS: Record<string, { text: string; contact?: boolean }> = {
   closed: { text: "The chat is closed right now.", contact: true },
-  bot: { text: "This browser looks automated, so the chat won't answer it. If that's wrong, write to me.", contact: true },
+  bot: { text: "The chat can't tell that you're a person, which happens on some work networks. Try another network, or write to me.", contact: true },
   conversation: { text: "This conversation is full. Type /clear to start a new one." },
   asker: { text: "That was your last question for today. The count starts again at midnight UTC.", contact: true },
   day: { text: "The chat has reached its limit for today. It opens again at midnight UTC.", contact: true },

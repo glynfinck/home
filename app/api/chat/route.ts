@@ -7,6 +7,7 @@ import { repoCode } from "@/lib/chat/code";
 import type { ChatEvent } from "@/lib/chat/events";
 import { getLibrary } from "@/lib/chat/library";
 import {
+  answerAnyway,
   askerId,
   currentChatSettings,
   earlierTurns,
@@ -83,7 +84,7 @@ export async function POST(request: Request) {
       await turnAway(taken.id, "failed");
       throw error;
     });
-    if (!person) {
+    if (!person && !mine && !(await answerAnyway(taken.id))) {
       await turnAway(taken.id, "bot");
       return refuse("bot");
     }

@@ -59,6 +59,20 @@ export async function passesCaptcha(): Promise<boolean> {
 }
 
 /**
+ * Answers a day for people the captcha takes for a bot: from one address, in
+ * all, and in dollars. Company networks can hide what it looks at, so it is
+ * sometimes wrong about somebody at work. This is the most a real bot gets.
+ */
+const DOUBTED = { p_per_asker: 10, p_per_day: 25, p_day_spend: 0.5 };
+
+/** Whether a question the captcha doubts is answered all the same. */
+export async function answerAnyway(id: string): Promise<boolean> {
+  const { data, error } = await createAdminClient().rpc("answer_doubted", { p_id: id, ...DOUBTED });
+  if (error) console.error("chat doubt not counted", error.message);
+  return data === true;
+}
+
+/**
  * The network an address is on. A home or phone is handed a whole /64 of IPv6
  * addresses, so counting them one by one would give it a fresh allowance for
  * each.
