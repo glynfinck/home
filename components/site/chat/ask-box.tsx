@@ -3,7 +3,7 @@
 import * as React from "react";
 import { CornerDownLeft } from "lucide-react";
 
-import { loadWindow, openChat, tellChat, useChatIsHere, useChatIsOpen, useHasTalked } from "@/components/site/chat/open-chat";
+import { loadWindow, openChat, tellChat, useChatIsHere, useChatIsUp, useHasTalked } from "@/components/site/chat/open-chat";
 import { Button } from "@/components/ui/button";
 import { BOX_QUESTIONS } from "@/lib/chat/commands";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,7 @@ export function AskBox({
   className?: string;
 }) {
   const here = useChatIsHere();
-  const open = useChatIsOpen();
+  const up = useChatIsUp();
   const talked = useHasTalked();
   const [text, setText] = React.useState("");
   const box = React.useCallback((el: HTMLElement) => {
@@ -45,14 +45,14 @@ export function AskBox({
     <section
       ref={box}
       data-ask-box=""
+      // It is the window now. The two fade into each other (globals.css).
+      data-away={up || undefined}
       aria-label="Ask me about my work"
       tabIndex={-1}
       onPointerEnter={() => void loadWindow()}
       onFocus={() => void loadWindow()}
       className={cn(
-        "relative rounded-[10px] border border-brand bg-background pt-[18px] font-mono text-[13px] leading-[1.6] text-foreground/80 outline-none",
-        // It is the window now.
-        open && "invisible",
+        "relative rounded-[10px] border border-brand bg-background data-away:border-transparent pt-[18px] font-mono text-[13px] leading-[1.6] text-foreground/80 outline-none",
         className,
       )}
     >

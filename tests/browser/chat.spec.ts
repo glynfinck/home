@@ -412,3 +412,41 @@ test("a question typed on the home page opens the window with it, and there is a
   await box.getByRole("button", { name: "back to our conversation" }).tap();
   await expect(chat.getByText("what did you do with robotics")).toBeVisible();
 });
+
+test("closing, the window has become the box before it goes", async ({ page }) => {
+  const chat = await open(page);
+  // At once: the page scrolls smoothly on its own, and the box would still be on its way.
+  await page.evaluate(() => scrollTo({ top: 120, behavior: "instant" }));
+
+  // Held still when it has got there and only its fading is left.
+  const far = await chat.evaluate(async (window) => {
+    window.querySelector<HTMLElement>("button[aria-label=Close]")!.click();
+    while (window.dataset.phase !== "closing") await new Promise(requestAnimationFrame);
+    const box = document.querySelector<HTMLElement>("[data-ask-box]")!;
+    const moving = document.getAnimations().filter(({ effect }) => {
+      const { target } = effect as KeyframeEffect;
+      return target && (window.contains(target) || box.contains(target));
+    });
+    for (const animation of moving) {
+      animation.pause();
+      animation.currentTime = 0.8 * 420;
+    }
+    const apart = (a: Element, b: Element) => {
+      const [one, other] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+      return Math.max(...(["top", "right", "bottom", "left"] as const).map((side) => Math.abs(one[side] - other[side])));
+    };
+    const seen = {
+      edge: apart(window, box),
+      line: apart(window.querySelector(".chat-line")!, box.querySelector("form")!),
+      words: getComputedStyle(box.querySelector("p")!).opacity,
+      window: getComputedStyle(window).backgroundColor,
+    };
+    for (const animation of moving) animation.play();
+    return seen;
+  });
+  expect(far.edge).toBeLessThanOrEqual(1);
+  expect(far.line).toBeLessThanOrEqual(1);
+  expect(far.words).toBe("1");
+  expect(far.window).toBe("rgba(0, 0, 0, 0)");
+  await expect(chat).toHaveCount(0);
+});

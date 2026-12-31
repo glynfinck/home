@@ -122,11 +122,6 @@ export function Chat({
     return () => clearTimeout(timer);
   }, [here]);
 
-  React.useLayoutEffect(() => {
-    tellChat({ open });
-    return () => tellChat({ open: false });
-  }, [open]);
-
   // It moves when the page opens (it comes that way from the server, or it would
   // be seen whole first) and once more past halfway down, then never again.
   React.useLayoutEffect(() => {

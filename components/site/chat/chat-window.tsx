@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { CornerDownLeft, Maximize2, Minimize2, X } from "lucide-react";
 
 import { Boxed, CardTools, ChatCard, Facts } from "@/components/site/chat/chat-cards";
+import { tellChat } from "@/components/site/chat/open-chat";
 import { useChat } from "@/components/site/chat/use-chat";
 import { Tick } from "@/components/site/experience/proof";
 import { Button } from "@/components/ui/button";
@@ -110,6 +111,9 @@ export function ChatWindow({
     const place = home();
     if (!box || !line || !place) return;
     const from = place.el.getBoundingClientRect();
+    const text = log.current!.clientWidth;
+    const under = foot.current!.offsetHeight - prompt.current!.offsetTop - prompt.current!.offsetHeight;
+    // All of it is read before any of it is set, which starts the opening.
     const set = (name: string, value: number) => panel.current!.style.setProperty(name, `${Math.round(value)}px`);
     panel.current!.dataset.from = place.of;
     set("--e", box.right - from.right);
@@ -119,6 +123,9 @@ export function ChatWindow({
     set("--l", line.left - box.left);
     set("--r", box.right - line.right);
     set("--b", box.bottom - line.bottom);
+    // Its text keeps this width as the window changes size, or it would wrap anew in every frame.
+    set("--c", text);
+    set("--u", under);
     // The window hangs from its right edge, and from the top on a phone or the bottom elsewhere.
     set("--x", from.right - box.right);
     set("--y", window.matchMedia(SMALL).matches ? from.top - box.top : from.bottom - box.bottom);
@@ -142,6 +149,16 @@ export function ChatWindow({
     follow();
     if (!instant || window.matchMedia("(pointer: coarse)").matches) ready();
   }, [open, instant, measure, follow, ready]);
+
+  React.useLayoutEffect(() => {
+    tellChat({ up: open && phase !== "closing" });
+    return () => tellChat({ up: false });
+  }, [open, phase]);
+  // The box offers the way back to a conversation. It changes while it is out of sight.
+  const talked = turns.length > 0;
+  React.useEffect(() => {
+    if (open && phase === "open") tellChat({});
+  }, [open, phase, talked]);
 
   const close = React.useCallback(() => {
     // The keyboard goes as the window does, not once it has gone.
@@ -381,7 +398,7 @@ export function ChatWindow({
             ) : null}
             <div
               ref={prompt}
-              className="flex items-center gap-[1ch] border-l-2 border-brand bg-muted pl-3 text-base max-[359px]:pl-2"
+              className="chat-line flex items-center gap-[1ch] border-l-2 border-brand bg-muted pl-3 text-base max-[359px]:pl-2"
             >
               <span aria-hidden className="text-brand">
                 &gt;
