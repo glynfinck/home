@@ -82,6 +82,7 @@ export function useAboveKeyboard(
 
     let keys = 0;
     let frame = 0;
+    let sinking = 0;
     /** Whether a finger has taken the list over since. */
     let taken = false;
     /** Whether typing here is done on the screen. */
@@ -171,8 +172,9 @@ export function useAboveKeyboard(
     }
 
     function onFocus(event: Event) {
-      if (event.target !== field || zoomed()) return;
-      riseWithKeyboard();
+      if (event.target !== field) return;
+      cancelAnimationFrame(sinking);
+      if (!zoomed()) riseWithKeyboard();
     }
     function riseWithKeyboard() {
       const now = opening ? 0 : covered();
@@ -190,9 +192,12 @@ export function useAboveKeyboard(
         // About to be focused by a tap. This way iOS leaves the view where it is.
         field!.focus({ preventScroll: true });
       } else if (event.target === field) {
-        // The word that the keyboard has gone comes after it has.
+        // The word that the keyboard has gone comes after it has. Not before
+        // the press that took the focus is over: it can be on Close, and the
+        // window folds back from where it is.
         clearTimeout(waiting);
-        rise(least);
+        cancelAnimationFrame(sinking);
+        sinking = requestAnimationFrame(() => rise(least));
         settle();
         if (!to && (onScreen || document.hasFocus())) letGo();
       }
@@ -231,6 +236,7 @@ export function useAboveKeyboard(
     list.addEventListener("pointerdown", take);
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(sinking);
       clearTimeout(settling);
       clearTimeout(waiting);
       viewport.removeEventListener("resize", onResize);
