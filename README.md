@@ -160,9 +160,10 @@ only the admin, everyone), which model answers, and every limit below. Closing
 it there works from the next question.
 
 The home page has a box for it (`ask-box.tsx`) where the graph is without the
-chat, and the window opens out of that. As the box scrolls away its green
-square breaks up into pixels, and the button fills in from pixels in the corner
-(`dock.ts`).
+chat, and the window opens out of that: with one of its questions, or, from a
+press anywhere else on it, ready to write in and with a phone's keyboard up. As
+the box scrolls away its green square breaks up into pixels, and the button
+fills in from pixels in the corner (`dock.ts`).
 
 **What it can see.** Only `lib/chat/library.ts`: published records, projects,
 posts, papers and the About page, read with the same readers the pages use,

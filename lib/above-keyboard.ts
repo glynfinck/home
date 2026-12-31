@@ -13,6 +13,15 @@ function remembered() {
     return 0;
   }
 }
+/**
+ * What to rise by before there is word of a keyboard. An iPhone's word comes
+ * last of all, so the first time it is about what one takes of the page.
+ */
+const expected = () =>
+  remembered() ||
+  (CSS.supports("-webkit-touch-callout", "none") && window.innerHeight > window.innerWidth
+    ? Math.round(window.innerHeight * 0.42)
+    : 0);
 function remember(keys: number) {
   try {
     localStorage.setItem(KEPT, `${window.innerWidth}:${keys}`);
@@ -43,6 +52,10 @@ function remember(keys: number) {
  * a tap on `field` is turned into that. It takes a tap that moves the focus, so
  * `field` must not keep it once the keyboard has gone. In Chrome on an iPhone
  * it would: the keyboard's Done only takes the focus from the page.
+ *
+ * While the window opens or closes (`data-phase`), that alone moves it. It ends
+ * above the keyboard, or starts there, by the `--keys` it began with. Two
+ * movements at once would go up and down again.
  */
 export function useAboveKeyboard(
   active: boolean,
@@ -76,16 +89,29 @@ export function useAboveKeyboard(
     let settling: ReturnType<typeof setTimeout> | undefined;
     let waiting: ReturnType<typeof setTimeout> | undefined;
 
+    let opening = box.dataset.phase === "opening";
+    /** Whether it has yet to start opening, when `--keys` can still be set for that. */
+    let starting = opening;
+    queueMicrotask(() => (starting = false));
+
     const zoomed = () => viewport.scale > 1.01;
+    const closing = () => box.dataset.phase === "closing";
     /** How much of the window's end can't be seen. */
     const covered = () => Math.max(0, Math.round(box.offsetHeight - viewport.height));
     /** How far up the foot is drawn right now, part way through its transition. */
     const risen = () => -new DOMMatrixReadOnly(getComputedStyle(foot).transform).m42;
-    /** What is covered with no keyboard up. One that is up now is on its way out: the home page's box had it. */
+    /** What is covered with no keyboard up. One that is up now is on its way out: the search had it. */
     let least = covered() > BAR ? 0 : covered();
 
-    function rise(to: number) {
-      if (to === keys) return;
+    function rise(to: number, opened = false) {
+      if ((to === keys && !opened) || closing()) return;
+      if (opening) {
+        if (!starting) return;
+        keys = to;
+        box!.style.setProperty("--keys", `${to}px`);
+        field!.style.caretColor = "transparent";
+        return;
+      }
       cancelAnimationFrame(frame);
       taken = false;
       const from = risen();
@@ -122,14 +148,14 @@ export function useAboveKeyboard(
     function settle() {
       clearTimeout(settling);
       settling = setTimeout(() => {
-        if (zoomed()) return;
+        if (zoomed() || closing()) return;
         const slid = keys > BAR ? Math.max(0, Math.round(viewport!.offsetTop)) : 0;
         box!.style.setProperty("--slid", `${slid}px`);
       }, 160);
     }
 
     function onResize() {
-      if (zoomed()) return;
+      if (zoomed() || opening || closing()) return;
       clearTimeout(waiting);
       const now = covered();
       const typing = document.activeElement === field;
@@ -144,13 +170,15 @@ export function useAboveKeyboard(
       settle();
     }
 
-    function onFocus(event: FocusEvent) {
+    function onFocus(event: Event) {
       if (event.target !== field || zoomed()) return;
-      const now = covered();
-      // With Safari's bar at the bottom the word only comes once the keyboard is up.
-      const expected = now > BAR ? now : remembered();
-      if (!expected) return;
-      rise(expected);
+      riseWithKeyboard();
+    }
+    function riseWithKeyboard() {
+      const now = opening ? 0 : covered();
+      const to = now > BAR ? now : expected();
+      if (!to) return;
+      rise(to);
       // No keyboard after all: there is a real one.
       clearTimeout(waiting);
       waiting = setTimeout(() => rise(covered()), 1200);
@@ -177,8 +205,20 @@ export function useAboveKeyboard(
       if (!zoomed() && (kept || !box!.contains(document.activeElement))) letGo();
     }
 
-    /** Only now does the window have its full height to measure. */
-    const onOpened = (event: AnimationEvent) => event.target === box && onResize();
+    /** Only now does the window have its full height, and the list its own to scroll in. */
+    function onOpened(event: AnimationEvent) {
+      if (event.target !== box || !opening) return;
+      opening = false;
+      rise(keys, true);
+      cancelAnimationFrame(frame);
+      const then = () => {
+        // The foot has its transition back once React has heard too.
+        if (box!.dataset.phase === "opening") frame = requestAnimationFrame(then);
+        else if (document.activeElement === field) riseWithKeyboard();
+        else onResize();
+      };
+      frame = requestAnimationFrame(then);
+    }
     const take = () => void (taken = true);
 
     rise(least);

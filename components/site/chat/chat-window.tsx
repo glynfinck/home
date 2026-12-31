@@ -49,6 +49,7 @@ export function ChatWindow({
   open,
   instant,
   question,
+  toWrite,
   home,
   model,
   maxLength,
@@ -59,6 +60,8 @@ export function ChatWindow({
   instant: boolean;
   /** Asked as soon as it opens. */
   question?: string;
+  /** Opened to write in: on a phone the keyboard comes up with it. */
+  toWrite?: boolean;
   /** What the opening comes out of and the closing goes back into: the button, or the home page's box. */
   home: () => { of: "button" | "box"; el: HTMLElement } | undefined;
   model: string;
@@ -108,6 +111,7 @@ export function ChatWindow({
   const measure = React.useCallback(() => {
     const box = panel.current?.getBoundingClientRect();
     const line = prompt.current?.getBoundingClientRect();
+    const edge = panel.current?.clientTop ?? 0;
     const place = home();
     if (!box || !line || !place) return;
     const from = place.el.getBoundingClientRect();
@@ -122,7 +126,8 @@ export function ChatWindow({
     set("--h", from.height);
     set("--l", line.left - box.left);
     set("--r", box.right - line.right);
-    set("--b", box.bottom - line.bottom);
+    // Without the keyboard, which globals.css adds.
+    set("--b", under + edge);
     // Its text keeps this width as the window changes size, or it would wrap anew in every frame.
     set("--c", text);
     set("--u", under);
@@ -131,10 +136,14 @@ export function ChatWindow({
     set("--y", window.matchMedia(SMALL).matches ? from.top - box.top : from.bottom - box.bottom);
   }, [home]);
 
-  /** Puts the cursor in the prompt, but not on a phone: its keyboard would cover the questions to tap. */
-  const ready = React.useCallback(() => {
-    const to = window.matchMedia("(pointer: coarse)").matches ? panel.current : input.current;
-    to?.focus({ preventScroll: true });
+  /**
+   * Puts the cursor in the prompt, but not on a phone unless it is `toWrite`:
+   * its keyboard would cover the questions to tap. Never on a tablet, where the
+   * keyboard would cover the prompt too, and only a tap on it slides it clear.
+   */
+  const ready = React.useCallback((toWrite = false) => {
+    const touch = window.matchMedia("(pointer: coarse)").matches && !(toWrite && window.matchMedia(SMALL).matches);
+    (touch ? panel : input).current?.focus({ preventScroll: true });
   }, []);
 
   // Opening, in the order it has to happen: place it, then put the cursor in it.
@@ -147,8 +156,8 @@ export function ChatWindow({
     if (!open) return;
     measure();
     follow();
-    if (!instant || window.matchMedia("(pointer: coarse)").matches) ready();
-  }, [open, instant, measure, follow, ready]);
+    if (!instant || window.matchMedia("(pointer: coarse)").matches) ready(toWrite);
+  }, [open, instant, toWrite, measure, follow, ready]);
 
   React.useLayoutEffect(() => {
     tellChat({ up: open && phase !== "closing" });
@@ -160,9 +169,11 @@ export function ChatWindow({
     if (open && phase === "open") tellChat({});
   }, [open, phase, talked]);
 
+  // The keyboard goes as the window does, not once it has gone.
+  React.useLayoutEffect(() => {
+    if (phase === "closing" && small) input.current?.blur();
+  }, [phase, small]);
   const close = React.useCallback(() => {
-    // The keyboard goes as the window does, not once it has gone.
-    if (window.matchMedia(SMALL).matches) input.current?.blur();
     if (window.matchMedia(STILL).matches) {
       onClose();
       return;

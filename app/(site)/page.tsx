@@ -67,7 +67,6 @@ export default async function HomePage() {
           {chat.open === "off" ? null : (
             <AskBox
               open={chat.open}
-              maxLength={chat.question_length}
               className="z-10 mt-9 w-full max-w-xl lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-center"
             />
           )}

@@ -305,7 +305,7 @@ export function CommandPalette({
                   stay the one picked. */}
               {canAsk && !loading ? (
                 <CommandGroup heading="Ask">
-                  <CommandItem value={ASK} onSelect={() => run(() => openChat(query))}>
+                  <CommandItem value={ASK} onSelect={() => run(() => openChat({ question: query }))}>
                     <Terminal className="text-brand" />
                     <span className="truncate">{query ? `Ask glyn.dev “${query}”` : "Ask glyn.dev"}</span>
                   </CommandItem>

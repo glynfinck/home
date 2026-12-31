@@ -8,7 +8,8 @@ async function open(page: Page, path = "/") {
   await page.waitForLoadState("networkidle");
   // The home page has a box in the button's place.
   const box = page.getByRole("region", { name: "Ask me about my work" });
-  await (path === "/" ? box.getByRole("button", { name: "Send" }) : page.getByRole("button", { name: "Ask glyn.dev" })).tap();
+  const button = path === "/" ? box.getByRole("button", { name: "ask me about my work" }) : page.getByRole("button", { name: "Ask glyn.dev" });
+  await button.tap();
   const chat = page.getByRole("dialog", { name: "Ask glyn.dev" });
   await expect(chat).toHaveAttribute("data-phase", "open");
   return chat;
@@ -365,8 +366,6 @@ test("the home page starts with the chat, and scrolling hands it to the corner",
   expect(x).toBeGreaterThanOrEqual(24);
   expect(x + width).toBeLessThanOrEqual(screen.width - 24);
   await expect(button).toBeHidden();
-  const size = await box.getByLabel("Your question").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  expect(size).toBeGreaterThanOrEqual(16);
 
   // As the box leaves, its square goes and the button comes, in the corner from the start.
   const square = box.getByText(">", { exact: true });
@@ -393,24 +392,73 @@ test("the home page starts with the chat, and scrolling hands it to the corner",
   await expect(square).toBeVisible();
 });
 
-test("a question typed on the home page opens the window with it, and there is a way back", async ({ page }) => {
+test("a question picked on the home page opens the window with it, and there is a way back", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   const box = page.getByRole("region", { name: "Ask me about my work" });
-  await box.getByLabel("Your question").fill("what did you do with robotics");
-  await box.getByLabel("Your question").press("Enter");
+  await box.getByRole("button", { name: "what have you built with kdb+?" }).tap();
 
   const chat = page.getByRole("dialog", { name: "Ask glyn.dev" });
-  await expect(chat.getByText("what did you do with robotics")).toBeVisible();
-  await expect(chat.getByRole("region", { name: "projects/recycling-robot" })).toBeVisible();
+  await expect(chat.getByText("what have you built with kdb+?")).toBeVisible();
+  // Reading the answer comes first, so no keyboard.
+  await expect(chat.getByLabel("Your question")).not.toBeFocused();
 
-  // Closed, it is the box again, with nothing left in its line.
+  // Closed, it is the box again.
   await chat.getByRole("button", { name: "Close" }).tap();
   await expect(chat).toHaveCount(0);
   await expect(box).toBeVisible();
-  await expect(box.getByLabel("Your question")).toHaveValue("");
   await box.getByRole("button", { name: "back to our conversation" }).tap();
-  await expect(chat.getByText("what did you do with robotics")).toBeVisible();
+  await expect(chat.getByText("what have you built with kdb+?")).toBeVisible();
+});
+
+test("a press on the box opens the chat above the keyboard, and the line never turns back on its way", async ({ page }) => {
+  // Once before, so that its code is here. A press that has to wait for that brings no keyboard.
+  const chat = await open(page);
+  await chat.getByRole("button", { name: "Close" }).tap();
+  await expect(chat).toHaveCount(0);
+
+  const { width, height } = page.viewportSize()!;
+  await page.evaluate((kept) => localStorage.setItem("glyn-keyboard", kept), `${width}:300`);
+  const keyboard = await withKeyboard(page);
+  const box = page.getByRole("region", { name: "Ask me about my work" });
+  /** Notes where the window's line is in each frame, until it is asked for them. */
+  const watch = async () => {
+    await page.evaluate(() => {
+      const seen: number[] = [];
+      Object.assign(window, { seen });
+      const look = () => {
+        const line = document.querySelector(".chat-line");
+        if (line) seen.push(line.getBoundingClientRect().top);
+        if ((window as unknown as { seen: number[] }).seen === seen) requestAnimationFrame(look);
+      };
+      look();
+    });
+    return () =>
+      page.evaluate(() => {
+        const { seen } = window as unknown as { seen: number[] };
+        Object.assign(window, { seen: null });
+        const steps = seen.slice(1).map((at, i) => at - seen[i]);
+        return { up: steps.some((by) => by < -1), down: steps.some((by) => by > 1) };
+      });
+  };
+
+  // Not on the line itself: the box's words are part of the press.
+  const words = (await box.getByText("This is an AI").boundingBox())!;
+  const line = (await box.getByRole("button", { name: "ask me about my work" }).boundingBox())!;
+  const opened = await watch();
+  await page.touchscreen.tap(words.x + 40, words.y + 10);
+  await expect(chat.getByLabel("Your question")).toBeFocused();
+  await expect(chat).toHaveAttribute("data-phase", "open");
+  await keyboard(300);
+  const foot = () => chat.locator("form").evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
+  await expect.poll(foot).toBe(height - 300);
+  expect((await chat.locator(".chat-line").boundingBox())!.y).toBeLessThan(line.y);
+  expect(await opened()).toEqual({ up: true, down: false });
+
+  const closed = await watch();
+  await chat.getByRole("button", { name: "Close" }).tap();
+  await expect(chat).toHaveCount(0);
+  expect(await closed()).toEqual({ up: false, down: true });
 });
 
 test("closing, the window has become the box before it goes", async ({ page }) => {
@@ -437,7 +485,7 @@ test("closing, the window has become the box before it goes", async ({ page }) =
     };
     const seen = {
       edge: apart(window, box),
-      line: apart(window.querySelector(".chat-line")!, box.querySelector("form")!),
+      line: apart(window.querySelector(".chat-line")!, box.querySelector("[data-ask-line]")!),
       words: getComputedStyle(box.querySelector("p")!).opacity,
       window: getComputedStyle(window).backgroundColor,
     };
