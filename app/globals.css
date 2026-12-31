@@ -1068,8 +1068,12 @@
         chat-aside 0.42s cubic-bezier(0.3, 0, 0.1, 1) both;
     }
   }
-  .chat-window[data-from="box"]:not([data-phase="open"]) [role="log"] .chat-column {
-    width: var(--c);
+  .chat-window[data-from="box"]:not([data-phase="open"]) [role="log"] {
+    /* Cut off, not scrolled to: a bar would come and go under it. */
+    overflow: hidden !important;
+    .chat-column {
+      width: var(--c);
+    }
   }
   [data-ask-box] {
     transition: border-color 0s 0.33s;

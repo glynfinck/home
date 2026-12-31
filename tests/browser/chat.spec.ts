@@ -415,7 +415,8 @@ test("a question typed on the home page opens the window with it, and there is a
 
 test("closing, the window has become the box before it goes", async ({ page }) => {
   const chat = await open(page);
-  await page.evaluate(() => scrollTo(0, 120));
+  // At once: the page scrolls smoothly on its own, and the box would still be on its way.
+  await page.evaluate(() => scrollTo({ top: 120, behavior: "instant" }));
 
   // Held still when it has got there and only its fading is left.
   const far = await chat.evaluate(async (window) => {
