@@ -114,7 +114,7 @@ export function ImageLightbox() {
       onKeyDown={onKeyDown}
       // A dark stage in both themes: photos and diagrams read best on it
       className={cn(
-        "fixed inset-0 m-0 h-dvh max-h-none w-dvw max-w-none touch-none overflow-hidden border-0 bg-black/95 p-0 text-white backdrop-blur-md backdrop:bg-transparent",
+        "fixed inset-0 m-0 h-dvh max-h-none w-dvw max-w-none touch-none overflow-hidden border-0 bg-black/95 p-0 text-white backdrop:bg-transparent",
         "open:flex open:flex-col open:animate-in open:fade-in-0 open:duration-150 motion-reduce:animate-none",
       )}
     >

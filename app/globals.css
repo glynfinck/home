@@ -985,12 +985,6 @@
     border-radius: 10px;
     --shadow: 0 24px 70px -18px oklch(0 0 0 / 0.45);
     box-shadow: var(--shadow);
-    transition:
-      width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
-      height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
-      right 0.28s,
-      bottom 0.28s,
-      border-radius 0.28s;
   }
   .chat-window[data-big] {
     right: 0;
@@ -1005,6 +999,30 @@
     width: 100%;
     max-width: 808px;
     margin-inline: auto;
+  }
+  /* On its way to full screen or back (full-screen.ts). The text has the width
+     and place it will have, the line its own, and nothing is beside them yet. */
+  .chat-window[data-sizing] {
+    .chat-column {
+      max-width: none;
+      margin-inline: 0;
+    }
+    [role="log"] {
+      overflow: hidden !important;
+      .chat-column {
+        width: var(--c);
+        margin-left: var(--m);
+      }
+    }
+    aside {
+      position: absolute;
+      inset: 0 0 0 auto;
+    }
+  }
+  /* Its edge, until that is the screen's. */
+  .chat-window[data-big][data-sizing] {
+    outline: 1px solid color-mix(in oklab, var(--foreground) 20%, transparent);
+    outline-offset: -1px;
   }
   /* Not painted over but not painted: where the window ends, there is only the
      background. The search (⌘K) opens over the window. */
@@ -1027,10 +1045,10 @@
   }
   .chat-window[data-phase="closing"] {
     pointer-events: none;
-    animation: chat-close 0.34s both;
+    animation: chat-close 0.38s both;
   }
   .chat-window[data-phase="closing"] .chat-morph {
-    animation: chat-bar-close 0.34s both;
+    animation: chat-bar-close 0.38s both;
   }
   /* Out of the home page's box, and back into it. The window's edge and prompt
      line are the box's: only what is between them fades from one to the other.
@@ -1376,19 +1394,24 @@
       transform: translateX(-100%);
     }
   }
-  /* The button, then the prompt line, then the window. */
+  /* The button, then the prompt line, then the window. Each part starts and ends
+     slowly, also where the window's edge is: what is outside it, its shadow, has
+     a moment of its own. */
   @keyframes chat-open {
     0% {
       border-radius: 0;
       clip-path: inset(
         calc(100% - var(--f) - var(--h)) var(--e) var(--f) calc(100% - var(--e) - var(--w))
       );
-      animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
     }
     40% {
       border-radius: 0;
       clip-path: inset(calc(100% - var(--up) - 48px) var(--r) var(--up) var(--l));
-      animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    92% {
+      clip-path: inset(0);
     }
     100% {
       clip-path: inset(-60px -24px -24px -60px);
@@ -1401,7 +1424,7 @@
       right: var(--e);
       bottom: var(--f);
       height: var(--h);
-      animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
     }
     40% {
       opacity: 1;
@@ -1409,8 +1432,9 @@
       right: var(--r);
       bottom: var(--up);
       height: 48px;
-      animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
+    92%,
     100% {
       opacity: 1;
       left: var(--l);
@@ -1422,12 +1446,16 @@
   @keyframes chat-close {
     0% {
       clip-path: inset(-60px -24px -24px -60px);
-      animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+      animation-timing-function: linear;
+    }
+    6% {
+      clip-path: inset(0);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
     }
     58% {
       border-radius: 0;
       clip-path: inset(calc(100% - var(--up) - 48px) var(--r) var(--up) var(--l));
-      animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
     }
     100% {
       border-radius: 0;
@@ -1443,7 +1471,7 @@
       right: calc(100% - var(--l) - 2px);
       bottom: var(--up);
       height: 48px;
-      animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
     }
     58% {
       opacity: 1;
@@ -1451,7 +1479,7 @@
       right: var(--r);
       bottom: var(--up);
       height: 48px;
-      animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
     }
     100% {
       opacity: 1;
