@@ -6,16 +6,23 @@ export const STILL = "(prefers-reduced-motion: reduce)";
 
 const PACE = { duration: 360, easing: "cubic-bezier(0.3, 0, 0.1, 1)" } as const;
 
-type Place = { window: DOMRect; line: DOMRect; round: string };
+type Place = { window: DOMRect; head: DOMRect; line: DOMRect; round: string };
+
+const placed = (window: HTMLElement, line: HTMLElement): Place => ({
+  window: window.getBoundingClientRect(),
+  head: window.querySelector("header")!.getBoundingClientRect(),
+  line: line.getBoundingClientRect(),
+  round: getComputedStyle(window).borderRadius,
+});
 
 /**
  * The window's full screen, and the way there and back.
  *
  * Left to the browser, the text would wrap anew in every frame and the prompt
- * line would be squeezed by what comes beside it. So only the window's edge and
- * the line move, straight from where they were to where they will be. The text
- * is laid out for the new size at once, and fades in there. `data-sizing` is on
- * the window meanwhile (globals.css).
+ * line would be squeezed by what comes beside it. So only the window's edge, its
+ * buttons and the line move, straight from where they were to where they will
+ * be. The text is laid out for the new size at once, and fades in there.
+ * `data-sizing` is on the window meanwhile (globals.css).
  */
 export function useFullScreen(
   parts: {
@@ -46,12 +53,7 @@ export function useFullScreen(
       const box = parts.window.current;
       const line = parts.line.current;
       if (!box || !line) return;
-      before.current = {
-        window: box.getBoundingClientRect(),
-        line: line.getBoundingClientRect(),
-        round: getComputedStyle(box).borderRadius,
-        keep: hold(),
-      };
+      before.current = { ...placed(box, line), keep: hold() };
       setSizing(!window.matchMedia(STILL).matches);
       setBig(to);
     },
@@ -76,11 +78,7 @@ export function useFullScreen(
     if (window.matchMedia(STILL).matches) return;
 
     const column = list.querySelector<HTMLElement>(".chat-column")!;
-    const now = {
-      window: box.getBoundingClientRect(),
-      line: line.getBoundingClientRect(),
-      round: getComputedStyle(box).borderRadius,
-    };
+    const now = placed(box, line);
     const text = column.getBoundingClientRect();
     const edge = box.clientLeft;
     const { clientWidth, clientHeight } = document.documentElement;
@@ -96,6 +94,7 @@ export function useFullScreen(
       paddingLeft: px(l.left - r.left - edge),
       paddingRight: px(r.right - l.right - edge),
     });
+    const beside = ({ window: r, head }: Place) => ({ marginRight: px(r.right - head.right - edge) });
     box.style.setProperty("--c", px(text.width));
     box.style.setProperty("--m", px(text.left - now.window.left - edge));
     box.dataset.sizing = "";
@@ -104,7 +103,12 @@ export function useFullScreen(
     const fades = [column, ...box.querySelectorAll("aside")].map((el) =>
       el.animate({ opacity: [0, 0, 1], offset: [0, 0.3, 0.85] }, { duration: PACE.duration, easing: "linear" }),
     );
-    const all = [main, foot.animate([inside(was), inside(now)], PACE), ...fades];
+    const all = [
+      main,
+      box.querySelector("header")!.animate([beside(was), beside(now)], PACE),
+      foot.animate([inside(was), inside(now)], PACE),
+      ...fades,
+    ];
     moving.current = all;
     const follow = () => {
       if (moving.current !== all) return;

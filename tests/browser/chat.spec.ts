@@ -498,7 +498,7 @@ test("word of the keyboard bends the way of a window that is still opening", asy
   await expect.poll(() => chat.locator("form").evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBe(height - 300);
 });
 
-test("to full screen and back the prompt line goes straight there, and what was read stays", async ({ page }) => {
+test("to full screen and back the prompt line and the buttons go straight there, and what was read stays", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const chat = await open(page, "/projects");
   await chat.getByRole("button", { name: "/ commands" }).click();
@@ -507,14 +507,15 @@ test("to full screen and back the prompt line goes straight there, and what was 
   await expect(chat.locator("[data-turn]")).toHaveCount(1);
   const places = () =>
     chat.evaluate((window) =>
-      [window, window.querySelector(".chat-line")!, window.querySelector("[data-turn]")!].map((el) => {
+      [".chat-window", ".chat-line", "[data-turn]", "[aria-label=Close]"].map((part) => {
+        const el = part === ".chat-window" ? window : window.querySelector(part)!;
         const { left, top, right, bottom } = el.getBoundingClientRect();
         return [left, top, right, bottom].map(Math.round);
       }),
     );
   const start = await places();
 
-  /** Where the line's two ends are on the way, held still at each of these moments. */
+  /** Where the line's two ends and the Close button are on the way, held still at each of these moments. */
   const way = (name: string) =>
     chat.evaluate(async (window, name) => {
       const frame = () => new Promise(requestAnimationFrame);
@@ -523,31 +524,32 @@ test("to full screen and back the prompt line goes straight there, and what was 
       const moving = window.getAnimations({ subtree: true }).filter((animation) => animation.playState === "running");
       for (const animation of moving) animation.pause();
       const line = window.querySelector(".chat-line")!;
+      const shut = window.querySelector("[aria-label=Close]")!;
       const seen = [0, 60, 120, 180, 240, 300, 359].map((at) => {
         for (const animation of moving) animation.currentTime = at;
         const { left, right } = line.getBoundingClientRect();
-        return { left: Math.round(left), right: Math.round(right) };
+        return { left: Math.round(left), right: Math.round(right), close: Math.round(shut.getBoundingClientRect().left) };
       });
       // The page behind is still there to be seen.
       const behind = document.documentElement.dataset.chat;
       for (const animation of moving) animation.finish();
       while (window.dataset.sizing !== undefined) await frame();
-      return { lefts: seen.map((at) => at.left), rights: seen.map((at) => at.right), behind };
+      return { lefts: seen.map((at) => at.left), rights: seen.map((at) => at.right), close: seen.map((at) => at.close), behind };
     }, name);
 
   const there = await way("Full screen");
   const full = await places();
   expect(full[0]).toEqual([0, 0, 1280, 720]);
   expect(there.behind).toBeUndefined();
-  for (const [ends, end] of [[there.lefts, 0], [there.rights, 2]] as const) {
-    expect(Math.abs(ends[0] - start[1][end])).toBeLessThanOrEqual(1);
-    expect(Math.abs(ends.at(-1)! - full[1][end])).toBeLessThanOrEqual(1);
+  for (const [ends, part, end] of [[there.lefts, 1, 0], [there.rights, 1, 2], [there.close, 3, 0]] as const) {
+    expect(Math.abs(ends[0] - start[part][end])).toBeLessThanOrEqual(1);
+    expect(Math.abs(ends.at(-1)! - full[part][end])).toBeLessThanOrEqual(1);
     expect(ends).toEqual([...ends].sort((a, b) => b - a));
   }
 
   const back = await way("Smaller window");
   expect(await places()).toEqual(start);
-  for (const ends of [back.lefts, back.rights]) expect(ends).toEqual([...ends].sort((a, b) => a - b));
+  for (const ends of [back.lefts, back.rights, back.close]) expect(ends).toEqual([...ends].sort((a, b) => a - b));
 });
 
 test("closing, the window has become the box before it goes", async ({ page }) => {
