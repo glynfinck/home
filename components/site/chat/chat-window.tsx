@@ -88,6 +88,8 @@ export function ChatWindow({
   const foot = React.useRef<HTMLFormElement>(null);
   /** The empty end of the conversation, as tall as a phone's keyboard. */
   const room = React.useRef<HTMLDivElement>(null);
+  /** Shows nothing. Only its height is of use. */
+  const page = React.useRef<HTMLSpanElement>(null);
   /** Whether what is being said is in view, and should stay there. */
   const following = React.useRef(true);
 
@@ -104,7 +106,7 @@ export function ChatWindow({
   }, [lastAsked]);
 
   const keep = React.useRef(() => (following.current ? lastAsked() : undefined));
-  useAboveKeyboard(open && small, { window: panel, field: input, foot, list: log, room, keep });
+  useAboveKeyboard(open && small, { window: panel, field: input, foot, list: log, room, page, keep });
   useTouchesStayInside(panel, open && covers);
 
   /** Tells the opening and closing where the button or the box is, and the prompt, from the window's own edges. */
@@ -302,6 +304,7 @@ export function ChatWindow({
   const where = pathname === "/" ? "~" : `~${pathname}`;
   return createPortal(
     <div ref={root} className="chat-root print:hidden">
+      <span ref={page} aria-hidden className="pointer-events-none invisible fixed inset-y-0 left-0" />
       <section
         ref={panel}
         role="dialog"

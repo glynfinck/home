@@ -418,7 +418,8 @@ test("a press on the box opens the chat above the keyboard, and the line never t
   await expect(chat).toHaveCount(0);
 
   const { width, height } = page.viewportSize()!;
-  await page.evaluate((kept) => localStorage.setItem("glyn-keyboard", kept), `${width}:300`);
+  // Known only from when the browser's bars were folded away. The page was taller, and the keyboard covered more of it.
+  await page.evaluate((kept) => localStorage.setItem("glyn-keyboard", kept), `${width}x${height + 90}:368`);
   const keyboard = await withKeyboard(page);
   const box = page.getByRole("region", { name: "Ask me about my work" });
   /** Notes where the window's line is in each frame, until it is asked for them. */
@@ -454,11 +455,42 @@ test("a press on the box opens the chat above the keyboard, and the line never t
   await expect.poll(foot).toBe(height - 300);
   expect((await chat.locator(".chat-line").boundingBox())!.y).toBeLessThan(line.y);
   expect(await opened()).toEqual({ up: true, down: false });
+  // Both are kept.
+  expect(await page.evaluate(() => localStorage.getItem("glyn-keyboard"))).toBe(`${width}x${height}:300 ${width}x${height + 90}:368`);
 
   const closed = await watch();
   await chat.getByRole("button", { name: "Close" }).tap();
   await expect(chat).toHaveCount(0);
   expect(await closed()).toEqual({ up: false, down: true });
+});
+
+test("word of the keyboard bends the way of a window that is still opening", async ({ page }) => {
+  const chat = await open(page);
+  await chat.getByRole("button", { name: "Close" }).tap();
+  await expect(chat).toHaveCount(0);
+  const { width, height } = page.viewportSize()!;
+  await page.evaluate((kept) => localStorage.setItem("glyn-keyboard", kept), `${width}x${height}:260`);
+  await withKeyboard(page);
+
+  const seen = await page.evaluate(async (height) => {
+    const frame = () => new Promise(requestAnimationFrame);
+    document.querySelector<HTMLElement>("[data-ask-line]")!.click();
+    const window = document.querySelector<HTMLElement>(".chat-window")!;
+    while (window.dataset.phase !== "opening") await frame();
+    for (let i = 0; i < 3; i++) await frame();
+    visualViewport!.dispatchEvent(new CustomEvent("keyboard", { detail: { height: height - 300 } }));
+    const keys: number[] = [];
+    while (window.dataset.phase === "opening") {
+      keys.push(parseFloat(window.style.getPropertyValue("--keys")));
+      await frame();
+    }
+    return keys;
+  }, height);
+  // Bit by bit, and there before the window is.
+  expect(seen[0]).toBeLessThan(300);
+  expect(seen.at(-1)).toBe(300);
+  expect(seen).toEqual([...seen].sort((a, b) => a - b));
+  await expect.poll(() => chat.locator("form").evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBe(height - 300);
 });
 
 test("closing, the window has become the box before it goes", async ({ page }) => {
