@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { CornerDownLeft, Maximize2, Minimize2, X } from "lucide-react";
 
 import { Boxed, CardTools, ChatCard, Facts } from "@/components/site/chat/chat-cards";
+import { STILL, useFullScreen } from "@/components/site/chat/full-screen";
 import { tellChat } from "@/components/site/chat/open-chat";
 import { useChat } from "@/components/site/chat/use-chat";
 import { Tick } from "@/components/site/experience/proof";
@@ -19,7 +20,6 @@ import { cn } from "@/lib/utils";
 
 /** Where the window takes the whole screen: phones, either way up. The same query as in globals.css. */
 const SMALL = "(max-width: 767px), (max-height: 499px)";
-const STILL = "(prefers-reduced-motion: reduce)";
 
 function useMedia(query: string) {
   return React.useSyncExternalStore(
@@ -74,12 +74,9 @@ export function ChatWindow({
   const { turns, catalogue, failed, working } = chat;
 
   const small = useMedia(SMALL);
-  const [big, setBig] = React.useState(false);
   const [phase, setPhase] = React.useState<"opening" | "open" | "closing">("opening");
   const [draft, setDraft] = React.useState("");
   const [selected, setSelected] = React.useState(0);
-  const covers = small || big;
-
   const root = React.useRef<HTMLDivElement>(null);
   const panel = React.useRef<HTMLElement>(null);
   const log = React.useRef<HTMLDivElement>(null);
@@ -104,6 +101,18 @@ export function ChatWindow({
     const el = log.current;
     if (el) el.scrollTop = Math.min(el.scrollHeight - el.clientHeight, lastAsked());
   }, [lastAsked]);
+
+  /** Keeps what is being read in its place as the window changes size: the last of it, or the question at the top. */
+  const hold = React.useCallback(() => {
+    const el = log.current!;
+    const top = () => el.getBoundingClientRect().top;
+    const read = [...el.querySelectorAll("[data-turn]")].find((turn) => turn.getBoundingClientRect().bottom > top());
+    if (following.current || !read) return follow;
+    const from = read.getBoundingClientRect().top - top();
+    return () => void (el.scrollTop += read.getBoundingClientRect().top - top() - from);
+  }, [follow]);
+  const { big, sizing, resize, settle } = useFullScreen({ window: panel, line: prompt, foot, list: log }, hold);
+  const covers = small || big;
 
   const keep = React.useRef(() => (following.current ? lastAsked() : undefined));
   useAboveKeyboard(open && small, { window: panel, field: input, foot, list: log, room, page, keep });
@@ -180,9 +189,10 @@ export function ChatWindow({
       onClose();
       return;
     }
+    settle();
     measure();
     setPhase("closing");
-  }, [measure, onClose]);
+  }, [measure, settle, onClose]);
 
   // Another page came behind it, by Back or the search: out of its way.
   const [behind, setBehind] = React.useState(pathname);
@@ -192,8 +202,8 @@ export function ChatWindow({
     setBehind(pathname);
     if (!open || !covers || phase === "closing") return;
     if (small) close();
-    else setBig(false);
-  }, [behind, pathname, open, covers, phase, small, close]);
+    else resize(false);
+  }, [behind, pathname, open, covers, phase, small, close, resize]);
 
   // Covering the page means the page behind it is out of reach.
   React.useEffect(() => {
@@ -212,10 +222,10 @@ export function ChatWindow({
 
   // And out of sight. An iPhone's keyboard is see-through, and the window ends above it.
   React.useLayoutEffect(() => {
-    if (!open || !covers || phase !== "open") return;
+    if (!open || !covers || sizing || phase !== "open") return;
     document.documentElement.dataset.chat = "covers";
     return () => void delete document.documentElement.dataset.chat;
-  }, [open, covers, phase]);
+  }, [open, covers, sizing, phase]);
 
   React.useLayoutEffect(() => {
     if (following.current) follow();
@@ -268,7 +278,7 @@ export function ChatWindow({
       event.stopPropagation();
       if (working) chat.stop();
       else if (draft) setDraft("");
-      else if (big && !small) setBig(false);
+      else if (big && !small) resize(false);
       else close();
       return;
     }
@@ -292,12 +302,12 @@ export function ChatWindow({
       run: ask,
       onLeave: () => {
         if (small) close();
-        else setBig(false);
+        else resize(false);
       },
       failed,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ask is new each time only because the conversation is
-    [small, close, failed, turns, catalogue],
+    [small, close, resize, failed, turns, catalogue],
   );
 
   if (!open) return null;
@@ -339,7 +349,7 @@ export function ChatWindow({
                   variant="ghost"
                   size="icon"
                   aria-label={big ? "Smaller window" : "Full screen"}
-                  onClick={() => setBig(!big)}
+                  onClick={() => resize(!big)}
                   className="size-9 text-muted-foreground"
                 >
                   {big ? <Minimize2 /> : <Maximize2 />}
