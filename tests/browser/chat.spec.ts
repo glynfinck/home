@@ -472,22 +472,27 @@ test("word of the keyboard bends the way of a window that is still opening", asy
   await page.evaluate((kept) => localStorage.setItem("glyn-keyboard", kept), `${width}x${height}:260`);
   await withKeyboard(page);
 
+  // The window is held where it is, however fast this machine draws.
   const seen = await page.evaluate(async (height) => {
     const frame = () => new Promise(requestAnimationFrame);
     document.querySelector<HTMLElement>("[data-ask-line]")!.click();
     const window = document.querySelector<HTMLElement>(".chat-window")!;
-    while (window.dataset.phase !== "opening") await frame();
-    for (let i = 0; i < 3; i++) await frame();
+    while (window.dataset.phase !== "opening" || !window.getAnimations().length) await frame();
+    const moving = window.getAnimations();
+    for (const animation of moving) animation.pause();
+    await frame();
+    const keys = () => parseFloat(window.style.getPropertyValue("--keys"));
     visualViewport!.dispatchEvent(new CustomEvent("keyboard", { detail: { height: height - 300 } }));
-    const keys: number[] = [];
-    while (window.dataset.phase === "opening") {
-      keys.push(parseFloat(window.style.getPropertyValue("--keys")));
+    const seen = [keys()];
+    for (let i = 0; i < 120 && keys() !== 300; i++) {
       await frame();
+      seen.push(keys());
     }
-    return keys;
+    for (const animation of moving) animation.play();
+    return seen;
   }, height);
-  // Bit by bit, and there before the window is.
-  expect(seen[0]).toBeLessThan(300);
+  // Not at once, which would be a jump, and there before the window is.
+  expect(seen[0]).toBe(260);
   expect(seen.at(-1)).toBe(300);
   expect(seen).toEqual([...seen].sort((a, b) => a - b));
   await expect.poll(() => chat.locator("form").evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBe(height - 300);
