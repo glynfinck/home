@@ -3,28 +3,48 @@ import { useLayoutEffect, type RefObject } from "react";
 /** Covering more than this is a keyboard. Less is a browser's own bar. */
 const BAR = 120;
 
-/** The last keyboard's height, to rise with the next one instead of after it. By width, since a phone can be turned. */
+/**
+ * How much of the page the last keyboards covered, to rise with the next one
+ * instead of after it. Each has the page's width and height with it, because it
+ * isn't the same for both of a browser's states: with its bars folded away the
+ * page goes on further behind the keyboard. "430x751:358 430x841:426".
+ */
 const KEPT = "glyn-keyboard";
-function remembered() {
+function kept() {
   try {
-    const [width, keys] = (localStorage.getItem(KEPT) ?? "").split(":").map(Number);
-    return width === window.innerWidth && keys > BAR && keys < window.innerHeight * 0.75 ? keys : 0;
+    return (localStorage.getItem(KEPT) ?? "")
+      .split(" ")
+      .map((one) => one.split(/[x:]/).map(Number))
+      .filter((one) => one.length === 3 && one.every((part) => part > 0));
   } catch {
-    return 0;
+    return [];
   }
+}
+function remembered(height: number) {
+  const [near] = kept()
+    .filter(([width]) => width === window.innerWidth)
+    .sort((a, b) => Math.abs(a[1] - height) - Math.abs(b[1] - height));
+  if (!near) return 0;
+  // For a height not seen before: most of what a browser's bars take is at the
+  // page's end. In Chrome on an iPhone it is 68 pixels of 90.
+  const keys = Math.round(near[2] + (height - near[1]) * 0.75);
+  return keys > BAR && keys < height * 0.75 ? keys : 0;
 }
 /**
  * What to rise by before there is word of a keyboard. An iPhone's word comes
- * last of all, so the first time it is about what one takes of the page.
+ * late, so the first time it is about what one takes of the page, and rather
+ * less than more: further up is the way the line is going already.
  */
-const expected = () =>
-  remembered() ||
-  (CSS.supports("-webkit-touch-callout", "none") && window.innerHeight > window.innerWidth
-    ? Math.round(window.innerHeight * 0.42)
-    : 0);
-function remember(keys: number) {
+const expected = (height: number) =>
+  remembered(height) ||
+  (CSS.supports("-webkit-touch-callout", "none") && height > window.innerWidth ? Math.round(height * 0.46) : 0);
+function remember(height: number, keys: number) {
+  const size = `${window.innerWidth}x${height}`;
+  const others = kept()
+    .map(([width, tall, covered]) => `${width}x${tall}:${covered}`)
+    .filter((one) => !one.startsWith(`${size}:`));
   try {
-    localStorage.setItem(KEPT, `${window.innerWidth}:${keys}`);
+    localStorage.setItem(KEPT, [`${size}:${keys}`, ...others.slice(0, 5)].join(" "));
   } catch {
     // Not allowed. The next one is waited for.
   }
@@ -54,8 +74,8 @@ function remember(keys: number) {
  * it would: the keyboard's Done only takes the focus from the page.
  *
  * While the window opens or closes (`data-phase`), that alone moves it. It ends
- * above the keyboard, or starts there, by the `--keys` it began with. Two
- * movements at once would go up and down again.
+ * above the keyboard, or starts there, by `--keys`. Two movements at once would
+ * go up and down again. Word that comes while it opens bends its way.
  */
 export function useAboveKeyboard(
   active: boolean,
@@ -65,20 +85,23 @@ export function useAboveKeyboard(
     foot: RefObject<HTMLElement | null>;
     list: RefObject<HTMLElement | null>;
     room: RefObject<HTMLElement | null>;
+    /** As tall as the page, also while the window isn't yet. */
+    page: RefObject<HTMLElement | null>;
     /** Where the list should be scrolled to once `keys` pixels are covered, or undefined to keep its last line in view. */
     keep: RefObject<((keys: number) => number | undefined) | null>;
   },
 ) {
   useLayoutEffect(() => {
     const viewport = window.visualViewport;
-    const { window: box, field, foot, list, room } = {
+    const { window: box, field, foot, list, room, page } = {
       window: parts.window.current,
       field: parts.field.current,
       foot: parts.foot.current,
       list: parts.list.current,
       room: parts.room.current,
+      page: parts.page.current,
     };
-    if (!active || !viewport || !box || !field || !foot || !list || !room) return;
+    if (!active || !viewport || !box || !field || !foot || !list || !room || !page) return;
 
     let keys = 0;
     let frame = 0;
@@ -86,7 +109,10 @@ export function useAboveKeyboard(
     /** Whether a finger has taken the list over since. */
     let taken = false;
     /** Whether typing here is done on the screen. */
-    let onScreen = remembered() > 0;
+    let onScreen = remembered(page.offsetHeight) > 0;
+    /** The page's height when the field got the focus, and when that was. */
+    let whole = page.offsetHeight;
+    let since = 0;
     let settling: ReturnType<typeof setTimeout> | undefined;
     let waiting: ReturnType<typeof setTimeout> | undefined;
 
@@ -97,30 +123,45 @@ export function useAboveKeyboard(
 
     const zoomed = () => viewport.scale > 1.01;
     const closing = () => box.dataset.phase === "closing";
-    /** How much of the window's end can't be seen. */
-    const covered = () => Math.max(0, Math.round(box.offsetHeight - viewport.height));
+    /** How much of the page's end can't be seen. */
+    const covered = () => Math.max(0, Math.round(page.offsetHeight - viewport.height));
     /** How far up the foot is drawn right now, part way through its transition. */
     const risen = () => -new DOMMatrixReadOnly(getComputedStyle(foot).transform).m42;
     /** What is covered with no keyboard up. One that is up now is on its way out: the search had it. */
     let least = covered() > BAR ? 0 : covered();
 
+    function cover(to: number) {
+      keys = to;
+      box!.style.setProperty("--keys", `${to}px`);
+    }
+
+    /** On its way already, the window would jump if the end of that were elsewhere at once. */
+    function bend(to: number) {
+      const from = keys;
+      const began = performance.now();
+      const step = () => {
+        const left = Math.max(0, 1 - (performance.now() - began) / 200);
+        cover(to + (from - to) * left * left);
+        if (left > 0) frame = requestAnimationFrame(step);
+      };
+      frame = requestAnimationFrame(step);
+    }
+
     function rise(to: number, opened = false) {
       if ((to === keys && !opened) || closing()) return;
+      cancelAnimationFrame(frame);
       if (opening) {
-        if (!starting) return;
-        keys = to;
-        box!.style.setProperty("--keys", `${to}px`);
         field!.style.caretColor = "transparent";
+        if (starting) cover(to);
+        else bend(to);
         return;
       }
-      cancelAnimationFrame(frame);
       taken = false;
       const from = risen();
       const top = list!.scrollTop;
       const height = list!.clientHeight;
       const said = list!.scrollHeight - room!.offsetHeight;
-      keys = to;
-      box!.style.setProperty("--keys", `${to}px`);
+      cover(to);
       // iOS draws the cursor itself, and leaves it behind while the line moves.
       field!.style.caretColor = "transparent";
       room!.style.height = `${Math.max(to, from)}px`;
@@ -156,16 +197,19 @@ export function useAboveKeyboard(
     }
 
     function onResize() {
-      if (zoomed() || opening || closing()) return;
-      clearTimeout(waiting);
+      if (zoomed() || closing()) return;
       const now = covered();
       const typing = document.activeElement === field;
+      // Of something else: the page itself, as a browser's bars unfold.
+      if (opening && !(typing && now > BAR)) return;
+      clearTimeout(waiting);
       // Late word of a keyboard that is already leaving.
       if (!typing && now > BAR) return;
       if (!typing) least = now;
       else if (now > BAR) {
         onScreen = true;
-        remember(now);
+        // A browser's bars can move as the keyboard comes, so it is kept by the height it was expected from.
+        if (page!.offsetHeight === whole || performance.now() - since < 1500) remember(whole, now);
       }
       rise(now);
       settle();
@@ -174,11 +218,13 @@ export function useAboveKeyboard(
     function onFocus(event: Event) {
       if (event.target !== field) return;
       cancelAnimationFrame(sinking);
+      whole = page!.offsetHeight;
+      since = performance.now();
       if (!zoomed()) riseWithKeyboard();
     }
     function riseWithKeyboard() {
-      const now = opening ? 0 : covered();
-      const to = now > BAR ? now : expected();
+      const now = covered();
+      const to = now > BAR ? now : expected(whole);
       if (!to) return;
       rise(to);
       // No keyboard after all: there is a real one.
